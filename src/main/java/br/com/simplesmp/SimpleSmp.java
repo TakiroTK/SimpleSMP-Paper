@@ -284,7 +284,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             guilds.put(key, g);
         }
         theme = data.getString("settings.theme", "crimson");
-        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash").contains(theme)) theme = "crimson";
+        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "crimson";
         font = data.getString("settings.font", "smallcaps");
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
@@ -427,6 +427,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     p.sendActionBar("§c" + authPrompt(p) + " §7(" + Math.max(0, (AUTH_TIMEOUT_MS - now + loginStarted.getOrDefault(id, now)) / 1000) + "s)");
                 }
             } else {
+                if (profile(p).vanished) {
+                    PotionEffect invisibility = p.getPotionEffect(PotionEffectType.INVISIBILITY);
+                    if (invisibility == null || invisibility.getAmplifier() != 1 || invisibility.getDuration() < 1_000_000)
+                        p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+                }
                 renderHud(p);
             }
         }
@@ -445,6 +450,23 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             Bukkit.broadcastMessage(PREFIX + "§eClearLag em 30 segundos.");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 10) {
             Bukkit.broadcastMessage(PREFIX + "§eClearLag em 10 segundos.");
+        }
+    }
+
+    void applyVanish(Player p, boolean enabled) {
+        if (enabled) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+            p.setPlayerListName("");
+            for (Player viewer : Bukkit.getOnlinePlayers()) {
+                if (viewer != p) viewer.hidePlayer(this, p);
+                if (viewer != p && profile(viewer).vanished) p.hidePlayer(this, viewer);
+            }
+        } else {
+            p.removePotionEffect(PotionEffectType.INVISIBILITY);
+            p.setPlayerListName(null);
+            for (Player viewer : Bukkit.getOnlinePlayers()) {
+                if (viewer != p && !profile(viewer).vanished) viewer.showPlayer(this, p);
+            }
         }
     }
 
@@ -478,10 +500,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 + "§6✦ ◈  " + frame + "⎯⎯⎯⎯⎯⎯⎯⎯  §6❖ ◈ ✦";
         p.setPlayerListHeader(header);
         p.setPlayerListFooter(footer);
-        String clan = pr.clan == null ? "" : " §6[" + pr.clan + "]";
-        p.setPlayerListName(rankTagLegacy(pr.rank) + clan + " §8│ "
-                + (p.hasPermission("simplesmp.staff") ? "§6🛡 " : "")
-                + (pr.afk ? "§7[AFK] " : "") + "§f" + p.getName());
+        if (pr.vanished) {
+            p.setPlayerListName("");
+        } else {
+            String clan = pr.clan == null ? "" : " §6[" + stylize(pr.clan, font) + "]";
+            p.setPlayerListName(rankTagLegacy(pr.rank) + clan + " §8│ "
+                    + (p.hasPermission("simplesmp.staff") ? "§6🛡 " : "")
+                    + (pr.afk ? "§7[AFK] " : "") + "§f" + p.getName());
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -498,8 +524,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
         String currentHash = currentIpHash(p);
-        boolean remembered = pr.autoLogin && pr.lastIpHash != null && currentHash != null
-                && constantEquals(pr.lastIpHash, currentHash) && System.currentTimeMillis() - pr.lastAuth <= AUTH_TTL_MS;
+        boolean remembered = !p.hasPermission("simplesmp.staff") && pr.autoLogin
+                && pr.lastIpHash != null && currentHash != null
+                && constantEquals(pr.lastIpHash, currentHash)
+                && pr.lastAuth > 0 && System.currentTimeMillis() - pr.lastAuth <= AUTH_TTL_MS;
         if (pr.passwordHash == null) {
             lock(p);
         } else if (p.hasPermission("simplesmp.staff")) {
@@ -515,8 +543,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         } else {
             lock(p);
         }
+        if (pr.vanished) applyVanish(p, true);
         for (Player other : Bukkit.getOnlinePlayers()) if (other != p && profile(other).vanished) p.hidePlayer(this, other);
-        for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p && profile(p).vanished) viewer.hidePlayer(this, p);
     }
 
     @EventHandler
@@ -704,7 +732,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             saveData();
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
-            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
+            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 12 -> "gold"; case 13 -> "amethyst"; case 14 -> "ash"; case 15 -> "ocean"; case 16 -> "forest"; case 20 -> "rose"; case 22 -> "midnight"; case 24 -> "ice"; default -> null; };
             if (picked != null) { theme = picked; saveData(); p.sendMessage(PREFIX + "Tema alterado: " + picked); openThemes(p); }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
@@ -944,13 +972,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openThemes(Player p) {
-        Inventory inv = createMenu(p, "themes", 27, "§5🎨 Temas SimpleSMP 🎨", null);
+        Inventory inv = createMenu(p, "themes", 54, "§5🎨 Temas SimpleSMP 🎨", null);
         decorate(inv);
-        put(inv, 10, Material.NETHER_STAR, "§8Obsidiana Real" + ("obsidian".equals(theme) ? " §a✔" : ""));
-        put(inv, 11, Material.RED_NETHER_BRICKS, "§4§lCarmesim Imperial" + ("crimson".equals(theme) ? " §a✔" : ""));
-        put(inv, 13, Material.GOLD_BLOCK, "§6Sombra Dourada" + ("gold".equals(theme) ? " §a✔" : ""));
-        put(inv, 15, Material.AMETHYST_SHARD, "§5Ametista & Sangue" + ("amethyst".equals(theme) ? " §a✔" : ""));
-        put(inv, 16, Material.REDSTONE_BLOCK, "§cCinza & Carmesim" + ("ash".equals(theme) ? " §a✔" : ""));
+        String[] ids = {"obsidian", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice"};
+        String[] labels = {"Obsidiana Real", "Carmesim Imperial", "Sombra Dourada", "Ametista & Sangue", "Cinza & Carmesim", "Oceano Profundo", "Floresta Arcana", "Rosa Imperial", "Meia-noite", "Gelo Ártico"};
+        Material[] icons = {Material.NETHER_STAR, Material.RED_NETHER_BRICKS, Material.GOLD_BLOCK, Material.AMETHYST_SHARD, Material.REDSTONE_BLOCK, Material.PRISMARINE_CRYSTALS, Material.MOSS_BLOCK, Material.PINK_DYE, Material.OBSIDIAN, Material.PACKED_ICE};
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 22, 24};
+        for (int i = 0; i < ids.length; i++) put(inv, slots[i], icons[i], "§f" + labels[i] + (ids[i].equals(theme) ? " §a✔ ATIVO" : ""));
         p.openInventory(inv);
     }
 
@@ -984,9 +1012,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 even = Material.RED_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "eclipse" -> {
+            case "eclipse", "amethyst" -> {
                 corner = Material.MAGENTA_STAINED_GLASS_PANE;
-                even = Material.RED_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
             case "gold" -> {
@@ -994,10 +1022,25 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 even = Material.ORANGE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "ash" -> {
+            case "ash", "midnight", "obsidian" -> {
                 corner = Material.GRAY_STAINED_GLASS_PANE;
                 even = Material.RED_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
+            }
+            case "ocean", "ice" -> {
+                corner = Material.PRISMARINE_CRYSTALS;
+                even = Material.CYAN_STAINED_GLASS_PANE;
+                odd = Material.BLUE_STAINED_GLASS_PANE;
+            }
+            case "forest" -> {
+                corner = Material.MOSS_BLOCK;
+                even = Material.LIME_STAINED_GLASS_PANE;
+                odd = Material.GREEN_STAINED_GLASS_PANE;
+            }
+            case "rose" -> {
+                corner = Material.PINK_DYE;
+                even = Material.PINK_STAINED_GLASS_PANE;
+                odd = Material.RED_STAINED_GLASS_PANE;
             }
             default -> {
                 corner = Material.REDSTONE_BLOCK;
@@ -1161,10 +1204,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String gradientLegacy(String text, String themeName) {
         String[] colors = switch (themeName) {
-            case "eclipse", "crimson" -> new String[]{"§4", "§c", "§c", "§6"};
+            case "eclipse", "crimson", "rose" -> new String[]{"§4", "§c", "§c", "§6"};
             case "gold" -> new String[]{"§6", "§e", "§c", "§6"};
             case "amethyst", "purple" -> new String[]{"§5", "§d", "§c", "§6"};
-            case "ash" -> new String[]{"§8", "§7", "§c", "§4"};
+            case "ash", "midnight" -> new String[]{"§8", "§7", "§c", "§4"};
+            case "ocean", "ice" -> new String[]{"§3", "§b", "§f", "§9"};
+            case "forest" -> new String[]{"§2", "§a", "§e", "§6"};
             default -> new String[]{"§c", "§d", "§5", "§6"};
         };
         StringBuilder out = new StringBuilder();
@@ -1178,11 +1223,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String themeFrameColor() {
         return switch (theme) {
-            case "eclipse", "crimson" -> "§4";
-            case "gold" -> "§8";
-            case "amethyst" -> "§8";
-            case "ash" -> "§8";
-            default -> "§8";
+            case "eclipse", "crimson", "rose" -> "§4";
+            case "gold" -> "§6";
+            case "amethyst" -> "§5";
+            case "ocean", "ice" -> "§3";
+            case "forest" -> "§2";
+            case "ash", "midnight", "obsidian" -> "§8";
+            default -> "§4";
         };
     }
 
