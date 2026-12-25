@@ -1304,8 +1304,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
         if (wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
-            // Allow the pickup and let the existing inventory normalizer return only the excess to the ground.
-            Bukkit.getScheduler().runTask(this, () -> { if (player.isOnline()) enforceItemRules(player); });
+            event.setCancelled(true);
+            player.sendMessage("§cLimite atingido para " + stack.getType().name() + ".");
         }
     }
 

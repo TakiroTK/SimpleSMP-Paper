@@ -1,3 +1,9 @@
+items:
+  limits:
+    totem: 2
+    mace: 1
+  banned: []
+
 network:
   fastping:
     enabled: true
