@@ -133,6 +133,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     final VisualEngine visuals = new VisualEngine(this);
     final AuthFlow authFlow = new AuthFlow(this);
+    ConfigCache configCache;
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
     final Set<UUID> passwordVerified = new HashSet<>();
@@ -208,6 +209,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         saveDefaultConfig();
+        configCache = new ConfigCache(this);
         startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
@@ -567,11 +569,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
 
     private void startFastPingMonitor() {
-        if (!getConfig().getBoolean("network.fastping.enabled", true)) return;
-        long period = Math.max(30L, getConfig().getLong("network.fastping.interval-seconds", 60L));
+        if (configCache == null || !configCache.fastPingEnabled) return;
+        long period = configCache.fastPingIntervalSeconds;
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
-            List<String> targets = getConfig().getStringList("network.fastping.targets");
-            int timeout = Math.max(200, Math.min(5_000, getConfig().getInt("network.fastping.timeout-ms", 1_000)));
+            List<String> targets = configCache.fastPingTargets;
+            int timeout = configCache.fastPingTimeoutMs;
             long best = Long.MAX_VALUE;
             String bestName = "";
             for (String entry : targets) {
@@ -597,9 +599,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void updateAdaptivePerformance(long now) {
-        if (!getConfig().getBoolean("performance.adaptive.enabled", true)) {
+        if (configCache == null || !configCache.adaptivePerformance) {
             performanceProfile = "manual";
-            hudRefreshIntervalMs = Math.max(1_000L, getConfig().getLong("performance.hud-refresh-ms", 2_000L));
+            hudRefreshIntervalMs = configCache == null ? 2_000L : configCache.manualHudRefreshMs;
             return;
         }
         double tps = Bukkit.getTPS()[0];
