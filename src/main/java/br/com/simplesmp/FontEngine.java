@@ -35,7 +35,8 @@ final class FontEngine {
     );
     private final SimpleSmp plugin;
     private final Set<UUID> packSent = new HashSet<>();
-    private boolean generated;\n    private byte[] generatedPackHash;
+    private boolean generated;
+    private byte[] generatedPackHash;
 
     FontEngine(SimpleSmp plugin) { this.plugin = plugin; }
 
