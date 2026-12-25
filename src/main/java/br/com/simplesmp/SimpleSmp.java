@@ -544,17 +544,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
             if (!isAuthed(p)) {
-                p.setPlayerListName(" ");
-                p.sendActionBar("§c🔒 " + stylize(authPrompt(p), font) + " §7• AUTENTIQUE-SE PARA CONTINUAR");
-                if (now % 2_000L < 1_000L) {
-                    String authTitle = themeFrameColor() + "✦ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ✦";
-                    p.sendTitle(authTitle, themeFrameColor() + stylize(authPrompt(p), font), 0, 30, 0);
-                    Location center = p.getLocation().add(0, 1.0, 0);
-                    for (int i = 0; i < 8; i++) {
-                        double angle = (Math.PI * 2.0 * i) / 8.0;
-                        p.spawnParticle(Particle.END_ROD, center.clone().add(Math.cos(angle) * 0.8, Math.sin(angle) * 0.35, Math.sin(angle) * 0.8), 1, 0, 0, 0, 0);
-                    }
-                }
+                visuals.renderLogin(p);
+                if (now % 2_000L < 1_000L) visuals.ambient3d(p, now / 50L);
             } else if (refreshHud) {
                 renderHud(p);
             }
