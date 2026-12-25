@@ -518,7 +518,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         savedGameModes.remove(id);
         lastChat.remove(id);
         lastMessage.remove(id);
+        lastReply.remove(id);
+        lastLocations.remove(id);
         tpaRequests.remove(id);
+        guildInvites.remove(id);
+        guiTypes.remove(id);
+        guiInventories.remove(id);
+        guiTargets.remove(id);
+        savedVanish.remove(id);
         saveData();
     }
 
