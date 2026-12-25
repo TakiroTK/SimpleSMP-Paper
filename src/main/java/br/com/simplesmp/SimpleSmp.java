@@ -167,7 +167,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     Location spawn;
     Location eventSpawn;
     String theme = "crimson";
-    String font = "pixel";
+    String font = "bitmap";
     String themeMode = "auto";
     String fontMode = "auto";
     long nextThemeCheck;
@@ -462,8 +462,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             else theme = "forest";
         }
         if ("auto".equals(fontMode)) {
-            font = configCache == null ? "pixel" : configCache.defaultFont;
-            if (!Set.of("pixel", "elegant", "techno", "mono").contains(font)) font = "pixel";
+            font = "bitmap";
         }
         return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
