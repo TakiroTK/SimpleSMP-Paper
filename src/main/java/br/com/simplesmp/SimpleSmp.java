@@ -475,7 +475,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
     String displayTag(Player player) {
         String tag = profile(player).customTag;
-        return tag == null || tag.isBlank() ? "" : "§8[§d" + stylize(tag, font) + "§8] ";
+        if (tag == null || tag.isBlank()) return "";
+        VisualEngine.Palette palette = visuals.palette();
+        return palette.muted() + "[" + palette.accent() + stylize(tag, font) + palette.muted() + "] ";
     }
     String tabName(Player player) {
         if (!isAuthed(player) || profile(player).vanished) return "";
@@ -926,7 +928,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         lastChat.put(p.getUniqueId(), now);
         lastMessage.put(p.getUniqueId(), message.trim());
         String prefix = (pr.rank == null ? "Viajante" : pr.rank);
-        String clan = pr.clan == null ? "" : "§6[" + pr.clan + "] ";
+        String clan = pr.clan == null ? "" : visuals.palette().highlight() + "[" + stylize(pr.clan, font) + "] ";
         String rankTag = rankTagLegacy(prefix);
         String customTag = displayTag(p);
         String nick = gradientLegacy(stylize(displayNick(p), font), theme);
