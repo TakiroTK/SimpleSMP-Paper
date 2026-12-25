@@ -55,6 +55,11 @@ final class ResourcePackServer implements AutoCloseable {
     String publicUrl() { return publicUrl; }
 
     private void serve(HttpExchange exchange) throws IOException {
+        if (!security.allowResourcePackRequest(exchange)) {
+            exchange.sendResponseHeaders(429, -1);
+            exchange.close();
+            return;
+        }
         if (!"GET".equals(exchange.getRequestMethod()) && !"HEAD".equals(exchange.getRequestMethod())) {
             exchange.getResponseHeaders().set("Allow", "GET, HEAD");
             exchange.sendResponseHeaders(405, -1);
