@@ -670,7 +670,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             p.kickPlayer("Servidor em manutenção.");
             return;
         }
-        String currentHash = currentIpHash(p);
+        if (resourcePackServer != null) resourcePackServer.offerPack(p);\n        String currentHash = currentIpHash(p);
         boolean remembered = !p.hasPermission("simplesmp.staff") && pr.autoLogin
                 && pr.lastIpHash != null && currentHash != null
                 && constantEquals(pr.lastIpHash, currentHash)
