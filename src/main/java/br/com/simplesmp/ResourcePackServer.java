@@ -27,6 +27,7 @@ final class ResourcePackServer implements AutoCloseable {
     private final SecurityCore security = new SecurityCore();
     private final Map<String, Path> packs = new ConcurrentHashMap<>();
     private final Map<String, String> hashes = new ConcurrentHashMap<>();
+    private final Map<String, String> sha256Hashes = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> accepted = ConcurrentHashMap.newKeySet();
     private final java.util.Set<UUID> requested = ConcurrentHashMap.newKeySet();
     private final Map<UUID, List<String>> deliveryUrls = new ConcurrentHashMap<>();
@@ -59,8 +60,18 @@ final class ResourcePackServer implements AutoCloseable {
                     Files.copy(input, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
                 packs.put(version, target);
-                hashes.put(version, java.util.HexFormat.of().formatHex(
-                    MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(target))));
+                byte[] packBytes = Files.readAllBytes(target);
+                String sha1 = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(packBytes));
+                String sha256 = java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(packBytes));
+                String expectedSha256 = config.resourcePackExpectedSha256.get(version);
+                if (expectedSha256 != null && !expectedSha256.isBlank()
+                        && !expectedSha256.equalsIgnoreCase(sha256)) {
+                    throw new IOException("SHA-256 divergente para o pack " + version
+                        + ": esperado " + expectedSha256 + ", obtido " + sha256);
+                }
+                hashes.put(version, sha1);
+                sha256Hashes.put(version, sha256);
+                plugin.getLogger().info("Resource pack " + version + " | SHA-1=" + sha1 + " | SHA-256=" + sha256);
             }
             server = HttpServer.create(new InetSocketAddress(config.resourcePackBindAddress, config.resourcePackPort), 32);
             server.createContext(ROUTE, this::serve);
@@ -86,6 +97,7 @@ final class ResourcePackServer implements AutoCloseable {
             plugin.getLogger().severe("Falha ao preparar resource packs: " + ex.getMessage());
             packs.clear();
             hashes.clear();
+            sha256Hashes.clear();
             close();
         }
     }
