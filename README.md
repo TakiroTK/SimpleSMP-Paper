@@ -23,7 +23,7 @@ O JAR é gerado em `target/simplesmp-paper-1.2.0-1.jar`. O workflow do GitHub Ac
 - AutoLogin opcional por HMAC do endereço IP apresentado pelo Paper, com validade de 12 horas.
 - HUD, TAB, login e scorebar com renderizadores separados.
 - Temas automáticos e temas configuráveis por paleta em `visual.themes`.
-- Fontes Unicode estilizadas sem resource pack, com preservação de cores legacy, acentos e caracteres sem equivalente.
+- Fonte bitmap real `simplesmp:ui`, distribuída em quatro ports de resource pack para Minecraft 26.1–26.4, com acentos portugueses e larguras de glifo consistentes.
 - Partículas 3D nativas, de baixa frequência, sem entidades persistentes.
 - Economia, ranks, kits, loja, venda e pagamentos.
 - Clãs com convites, banco, oficiais, alianças, guerras, base e ranking.
@@ -53,7 +53,7 @@ Use `/theme pumpkin` para ativar uma paleta configurada. Use `/theme auto` para 
 
 ## Fontes e resource packs
 
-As famílias `pixel`, `elegant`, `techno`, `mono`, `bold`, `italic`, `bolditalic`, `double` e `smallcaps` são transformações Unicode feitas no Java. Não instalam uma fonte nova no cliente, não geram nem enviam ZIP e não exigem aceitação de pacote. Caracteres acentuados, emojis, símbolos e letras sem equivalente permanecem inalterados.
+A tipografia personalizada `simplesmp:ui` são transformações Unicode feitas no Java. Não instalam uma fonte nova no cliente, não geram nem enviam ZIP e não exigem aceitação de pacote. Caracteres acentuados, emojis, símbolos e letras sem equivalente permanecem inalterados.
 
 Uma fonte bitmap genuinamente nova no Minecraft exige um resource pack PNG/JSON compatível com a versão exata do cliente e aceito pelo jogador. Este build mantém o modo source-only como padrão e não inclui um resource pack bitmap funcional. Não configure `required: true` esperando que o plugin crie um pacote automaticamente.
 
@@ -91,7 +91,7 @@ Cada destino usa `Nome|host|porta`. As sondagens são executadas fora da thread 
 ## Comandos úteis
 
 - `/theme auto|<id>` — tema automático ou tema manual.
-- `/font auto|<família>` — fonte automática ou transformação Unicode.
+- `/font auto|bitmap` — seleciona a fonte bitmap oficial do servidor.
 - `/themes` — seletor visual de temas.
 - `/login`, `/register`, `/2fa` — autenticação.
 - `/autologin status|on|off` — sessão lembrada opcional.
