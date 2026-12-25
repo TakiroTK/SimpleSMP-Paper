@@ -53,9 +53,9 @@ Use `/theme pumpkin` para ativar uma paleta configurada. Use `/theme auto` para 
 
 ## Fontes e resource packs
 
-A tipografia personalizada `simplesmp:ui` são transformações Unicode feitas no Java. Não instalam uma fonte nova no cliente, não geram nem enviam ZIP e não exigem aceitação de pacote. Caracteres acentuados, emojis, símbolos e letras sem equivalente permanecem inalterados.
+O plugin usa uma fonte bitmap verdadeira chamada `simplesmp:ui`. As letras não são convertidas em alfabetos Unicode matemáticos, evitando espaçamento exagerado e preservando acentos portugueses. O atlas contém caracteres latinos, acentos, números e símbolos básicos. Use `/font bitmap` ou `/font auto`.
 
-Uma fonte bitmap genuinamente nova no Minecraft exige um resource pack PNG/JSON compatível com a versão exata do cliente e aceito pelo jogador. Este build mantém o modo source-only como padrão e não inclui um resource pack bitmap funcional. Não configure `required: true` esperando que o plugin crie um pacote automaticamente.
+Os quatro pacotes de cliente são gerados no CI e incorporados ao JAR. O plugin identifica o protocolo do cliente, seleciona o ZIP correspondente e exige que ele seja carregado antes de liberar o acesso ao jogo.
 
 ## Recursos gráficos incluídos no JAR
 
