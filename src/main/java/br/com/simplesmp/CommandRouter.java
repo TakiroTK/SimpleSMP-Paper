@@ -325,6 +325,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.updateAutomaticAppearance();
             plugin.saveData();
             Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
+            plugin.refreshOpenMenus();
             sender.sendMessage("§aFonte automática ativada.");
             return;
         }
@@ -334,6 +335,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         plugin.fontMode = "manual";
         plugin.saveData();
         Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
+            plugin.refreshOpenMenus();
         sender.sendMessage("§aFonte manual alterada para " + value + ".");
     }
 
@@ -798,6 +800,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.updateAutomaticAppearance();
             plugin.saveData();
             Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
+            plugin.refreshOpenMenus();
             sender.sendMessage("§aTema automático ativado; clima, dimensão e horário controlam a aparência.");
             return;
         }
@@ -808,6 +811,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         plugin.updateAutomaticAppearance();
         plugin.saveData();
         Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
+            plugin.refreshOpenMenus();
         sender.sendMessage("§aTema manual: " + plugin.theme);
     }
 
