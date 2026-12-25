@@ -45,6 +45,9 @@ import org.bukkit.scheduler.BukkitTask;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -352,9 +355,19 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         out.set("settings.chat-locked", chatLocked);
         out.set("settings.sounds", sounds);
         out.set("settings.slow-chat", slowChat);
-        try { out.save(dataFile); }
-        catch (IOException ex) { getLogger().severe("Não foi possível salvar data.yml: " + ex.getMessage()); }
-        data = out;
+        try {
+            File temporaryFile = new File(getDataFolder(), "data.yml.tmp");
+            Files.writeString(temporaryFile.toPath(), out.saveToString(), StandardCharsets.UTF_8);
+            try {
+                Files.move(temporaryFile.toPath(), dataFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporaryFile.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            data = out;
+        } catch (IOException ex) {
+            getLogger().severe("Não foi possível salvar data.yml com segurança: " + ex.getMessage());
+        }
     }
 
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
