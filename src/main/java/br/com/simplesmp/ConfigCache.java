@@ -21,6 +21,7 @@ final class ConfigCache {
     final String resourcePackBindAddress;
     final int resourcePackPort;
     final String resourcePackPublicBaseUrl;
+    final List<String> resourcePackMirrors;
     final boolean resourcePackRequired;
     final int resourcePackFormat;
     final String defaultFont;
@@ -45,6 +46,7 @@ final class ConfigCache {
         resourcePackBindAddress = config.getString("visual.fonts.server.bind-address", "127.0.0.1");
         resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));
         resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
+        resourcePackMirrors = List.copyOf(config.getStringList("visual.fonts.server.https-mirrors"));
         resourcePackRequired = config.getBoolean("visual.fonts.required", false);
         resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));
         defaultFont = config.getString("visual.fonts.default", "bitmap");
