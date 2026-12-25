@@ -718,10 +718,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
             resourcePackServer.markAccepted(event.getPlayer());
             renderHud(event.getPlayer());
-        } else if (configCache != null && configCache.resourcePackRequired
-                && (event.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED
-                || event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD)) {
-            event.getPlayer().kickPlayer("O pacote visual SimpleSMP é obrigatório para entrar.");
+        } else if (configCache != null && configCache.resourcePackRequired) {
+            if (event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD) {
+                if (!resourcePackServer.retryAfterDownloadFailure(event.getPlayer())) {
+                    getLogger().warning("Todos os endpoints do resource pack falharam para "
+                            + event.getPlayer().getName() + ". Verifique HTTPS, status HTTP 200, ZIP e SHA-1.");
+                    event.getPlayer().kickPlayer("Falha ao baixar o pacote visual obrigatório. Tente novamente em instantes ou avise a equipe.");
+                }
+            } else if (event.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED) {
+                event.getPlayer().kickPlayer("O pacote visual SimpleSMP é obrigatório para entrar.");
+            }
         }
     }
 
