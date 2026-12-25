@@ -48,7 +48,7 @@ final class ConfigCache {
         resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));
         resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
         resourcePackMirrors = java.util.stream.Stream.concat(
-            java.util.stream.Stream.of("https://raw.githubusercontent.com/TakiroTK/SimpleSMP-Paper/7b78ac81923df2f1d5e1506470c046a75f380c7e/public-resourcepacks"),
+            java.util.stream.Stream.of("https://raw.githubusercontent.com/TakiroTK/SimpleSMP-Paper/7449c55dc14e65032652e69b0e7d4dda7a64c0b5/public-resourcepacks"),
             config.getStringList("visual.fonts.server.https-mirrors").stream()
         ).distinct().toList();
         Map<String, String> expected = new LinkedHashMap<>();
