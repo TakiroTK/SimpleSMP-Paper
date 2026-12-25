@@ -143,3 +143,22 @@ Use `/font pixel|elegant|techno|mono`. `/font smallcaps|bold|italic|runic` ofere
 
 ### Temas e símbolos
 `/theme custom` lê as cinco cores em `visual.custom`. Os temas predefinidos incluem Crimson, Obsidian, Gold, Amethyst, Ocean, Forest, Rose, Midnight, Ash e Ice. O catálogo semântico de símbolos cobre marca, segurança, economia, clãs, ranks, eventos, ferramentas, menus e estado de jogadores.
+
+
+### Distribuição automática do resource pack (1.2.0-1)
+
+O plugin agora pode servir o ZIP gerado por um endpoint HTTP interno e enviar o pacote aos jogadores com SHA-1 de integridade e prompt. Configure no `config.yml`:
+
+```yaml
+visual:
+  fonts:
+    resource-pack-url: ""
+    required: false
+    server:
+      enabled: true
+      bind-address: "0.0.0.0"
+      port: 8765
+      public-base-url: "https://packs.seudominio.com"
+```
+
+Aponte o domínio HTTPS/reverse proxy para a porta configurada no servidor (rota `/simplesmp/resourcepack.zip`). A URL pública deve ser acessível pelos clientes. O plugin não abre portas no firewall, não cria DNS nem emite certificados TLS; isso precisa estar configurado na hospedagem. Se já houver uma URL de CDN/host, use `resource-pack-url` e deixe `public-base-url` vazio. O resource pack é opcional por padrão; altere `required` para `true` apenas se quiser exigir a aceitação.
