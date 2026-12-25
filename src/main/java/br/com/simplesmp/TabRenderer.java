@@ -19,6 +19,6 @@ final class TabRenderer {
             +"\n"+c.accent()+icons.get("online")+" "+fonts.transform("ONLINE")+" "+c.text()+Bukkit.getOnlinePlayers().size()+"/"+Bukkit.getMaxPlayers()
             +"   "+c.accent()+icons.get("ping")+" "+fonts.transform("PING")+" "+ping+player.getPing()+"ms"
             +"\n"+c.accent()+icons.get("tps")+" "+fonts.transform("TPS")+" "+c.text()+String.format(Locale.ROOT,"%.1f",Bukkit.getTPS()[0]);
-        player.setPlayerListHeader(fonts.component(header));player.setPlayerListFooter(fonts.component(footer));
+        player.sendPlayerListHeaderAndFooter(fonts.component(header),fonts.component(footer));
     }
 }
