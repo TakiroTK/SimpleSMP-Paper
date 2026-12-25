@@ -131,6 +131,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             "APPLE", "STONE_SWORD", "STONE_PICKAXE", "GOLDEN_CARROT", "IRON_HOE", "BONE_MEAL"
     );
 
+    final VisualEngine visuals = new VisualEngine(this);
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
     final Set<UUID> passwordVerified = new HashSet<>();
@@ -667,45 +668,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
-    void renderHud(Player p) {
-        PlayerProfile pr = profile(p);
-        if (pr.hud || pr.frozen) {
-            String text = rankTagLegacy(pr.rank) + " " + rankMiniProgress(pr)
-                    + " §8• §6✦ $" + pr.balance;
-            if (pr.clan != null) text += " §8• §6[" + stylize(pr.clan, font) + "]";
-            if (pr.vanished) text += " §8• §5👻 VANISH";
-            else if (p.hasPermission("simplesmp.staff") && isAuthed(p)) text += " §8• §a🛡 2FA";
-            if (pr.frozen) text = "§b❄ CONGELADO PARA TELAGEM — AGUARDE A STAFF ❄";
-            p.sendActionBar(text);
-        }
-        String frame = themeFrameColor();
-        String title;
-        if (!eventNameIsEmpty()) title = frame + "§l✦ " + gradientLegacy(stylize(eventName, font), theme) + " ✦";
-        else if ("eclipse".equals(logo)) title = frame + "§l⚔ " + gradientLegacy(stylize("CARMESIM ROYAL", font), theme) + " ⚔";
-        else if ("arcane".equals(logo)) title = frame + "§l❖ " + gradientLegacy(stylize("ARCANO & OURO", font), theme) + " ❖";
-        else title = frame + "§l♛ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ♛";
-        String header = "\n" + frame + "✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
-                + frame + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
-        String banner = eventBanner();
-        if (banner != null) header += frame + banner + "\n";
-        header += frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯";
-        String pingColor = p.getPing() <= 70 ? "§a" : p.getPing() <= 150 ? "§6" : "§c";
-        String footer = "\n" + frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n"
-                + frame + "♛ " + stylize("Online", font) + " §f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
-                + "  §8•  " + frame + "⚡ " + stylize("Ping", font) + " " + pingColor + p.getPing() + "ms\n"
-                + frame + "⚙ " + stylize("TPS", font) + " §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + "\n"
-                + "§6✦ ◈  " + frame + "⎯⎯⎯⎯⎯⎯⎯⎯  " + frame + "❖ ◈ ✦";
-        p.setPlayerListHeader(header);
-        p.setPlayerListFooter(footer);
-        if (pr.vanished) {
-            p.setPlayerListName("");
-        } else {
-            String clan = pr.clan == null ? "" : " §6[" + stylize(pr.clan, font) + "]";
-            p.setPlayerListName(rankTagLegacy(pr.rank) + clan + " §8│ "
-                    + (p.hasPermission("simplesmp.staff") ? "§6🛡 " : "")
-                    + (pr.afk ? "§7[AFK] " : "") + "§f" + p.getName());
-        }
-    }
+    void renderHud(Player p) { visuals.render(p); }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onJoin(PlayerJoinEvent event) {
@@ -1530,31 +1493,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         };
     }
 
-    String stylize(String text, String fontName) {
-        if (text == null) return "";
-        if ("clean".equals(fontName) || "normal".equals(fontName)) return text;
-        if ("serif".equals(fontName)) return text.toUpperCase(Locale.ROOT);
-        StringBuilder out = new StringBuilder();
-        String runes = "ᚨᛒᚲᛞᛖᚠᚷᚺᛁᛃᚲᛚᛗᚾᛟᛈᛩᚱᛊᛏᚢᚡᚹᛪᛦᛉ";
-        for (char c : text.toCharArray()) {
-            char lower = Character.toLowerCase(c);
-            if ("runic".equals(fontName) && lower >= 'a' && lower <= 'z') {
-                out.append(runes.charAt(lower - 'a'));
-            } else if ("bold".equals(fontName) && lower >= 'a' && lower <= 'z') {
-                out.appendCodePoint(0x1D41A + lower - 'a');
-            } else if ("bold".equals(fontName) && lower >= '0' && lower <= '9') {
-                out.appendCodePoint(0x1D7CE + lower - '0');
-            } else if ("monospace".equals(fontName) && lower >= 'a' && lower <= 'z') {
-                out.appendCodePoint(0x1D68A + lower - 'a');
-            } else if ("monospace".equals(fontName) && lower >= '0' && lower <= '9') {
-                out.appendCodePoint(0x1D7F6 + lower - '0');
-            } else if (lower >= 'a' && lower <= 'z') {
-                String[] small = {"ᴀ","ʙ","ᴄ","ᴅ","ᴇ","ғ","ɢ","ʜ","ɪ","ᴊ","ᴋ","ʟ","ᴍ","ɴ","ᴏ","ᴘ","ǫ","ʀ","s","ᴛ","ᴜ","ᴠ","ᴡ","x","ʏ","ᴢ"};
-                out.append(small[lower - 'a']);
-            } else out.append(c);
-        }
-        return out.toString();
-    }
+    String stylize(String text, String fontName) { return visuals.font(text); }
 
     String stylizeLegacy(String input) {
         if (input == null || input.isEmpty()) return "";
@@ -1567,37 +1506,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return out.toString();
     }
 
-    String gradientLegacy(String text, String themeName) {
-        String[] colors = switch (themeName) {
-            case "eclipse", "crimson", "rose" -> new String[]{"§4", "§c", "§c", "§6"};
-            case "obsidian" -> new String[]{"§8", "§7", "§c", "§8"};
-            case "gold" -> new String[]{"§6", "§e", "§c", "§6"};
-            case "amethyst", "purple" -> new String[]{"§5", "§d", "§c", "§6"};
-            case "ash", "midnight" -> new String[]{"§8", "§7", "§c", "§4"};
-            case "ocean", "ice" -> new String[]{"§3", "§b", "§f", "§9"};
-            case "forest" -> new String[]{"§2", "§a", "§e", "§6"};
-            default -> new String[]{"§c", "§d", "§5", "§6"};
-        };
-        StringBuilder out = new StringBuilder();
-        int i = 0;
-        for (char c : text.toCharArray()) {
-            if (!Character.isWhitespace(c)) out.append(colors[i++ % colors.length]);
-            out.append(c);
-        }
-        return out.toString();
-    }
+    String gradientLegacy(String text, String themeName) { return visuals.gradient(text); }
 
-    String themeFrameColor() {
-        return switch (theme) {
-            case "eclipse", "crimson", "rose" -> "§4";
-            case "gold" -> "§6";
-            case "amethyst" -> "§5";
-            case "ocean", "ice" -> "§3";
-            case "forest" -> "§2";
-            case "ash", "midnight", "obsidian" -> "§8";
-            default -> "§4";
-        };
-    }
+    String themeFrameColor() { return visuals.palette().primary(); }
 
     String eventBanner() {
         if (eventNameIsEmpty()) return null;
