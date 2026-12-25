@@ -900,15 +900,15 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 updateAutomaticAppearance();
                 saveData();
                 Bukkit.getOnlinePlayers().forEach(this::renderHud);
+                refreshOpenMenus();
                 p.sendMessage(prefix() + "Tema manual: " + picked);
-                openThemes(p);
             } else if (slot == 31) {
                 themeMode = "auto";
                 updateAutomaticAppearance();
                 saveData();
                 Bukkit.getOnlinePlayers().forEach(this::renderHud);
+                refreshOpenMenus();
                 p.sendMessage(prefix() + "Tema automático ativado.");
-                openThemes(p);
             }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
