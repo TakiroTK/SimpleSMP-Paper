@@ -280,7 +280,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             g.rivals.addAll(sec.getStringList("rivals"));
             guilds.put(key, g);
         }
-        theme = data.getString("settings.theme", "crimson");\n        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash").contains(theme)) theme = "crimson";
+        theme = data.getString("settings.theme", "crimson");
+        if ("obsidian".equals(theme)) theme = "crimson";
+        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash").contains(theme)) theme = "crimson";
         font = data.getString("settings.font", "smallcaps");
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
@@ -447,12 +449,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             p.sendActionBar(text);
         }
         String title;
-        if (theme.equals("eclipse") && !eventNameIsEmpty()) title = "§c§l🩸 ECLIPSE ESCARLATE 🩸";
-        else if ("eclipse".equals(logo)) title = "§c§l⚔ ECLIPSE ROYAL ⚔";
+        if ((theme.equals("eclipse") || theme.equals("crimson")) && !eventNameIsEmpty()) title = "§4§l🩸 ECLIPSE CARMESIM 🩸";
+        else if ("eclipse".equals(logo)) title = "§4§l⚔ CARMESIM ROYAL ⚔";
         else if ("arcane".equals(logo)) title = "§5§l❖ ARCANO & OURO ❖";
         else title = "§6§l♛ SIMPLESMP ♛";
         String frame = themeFrameColor();
-        String header = "\n" + "§6✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
+        String header = "\n" + "§4✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
                 + "§7" + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
         String banner = eventBanner();
         if (banner != null) header += frame + banner + "\n";
@@ -681,7 +683,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             saveData();
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
-            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "eclipse"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
+            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
             if (picked != null) { theme = picked; saveData(); p.sendMessage(PREFIX + "Tema alterado: " + picked); openThemes(p); }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
@@ -931,8 +933,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     void openThemes(Player p) {
         Inventory inv = createMenu(p, "themes", 27, "§5🎨 Temas SimpleSMP 🎨", null);
         decorate(inv);
-        put(inv, 10, Material.NETHER_STAR, "§6Obsidiana Real (Padrão)" + ("obsidian".equals(theme) ? " §a✔" : ""));
-        put(inv, 11, Material.RED_NETHER_BRICKS, "§cEclipse Escarlate" + ("eclipse".equals(theme) ? " §a✔" : ""));
+        put(inv, 10, Material.NETHER_STAR, "§8Obsidiana Real" + ("obsidian".equals(theme) ? " §a✔" : ""));
+        put(inv, 11, Material.RED_NETHER_BRICKS, "§4§lCarmesim Imperial" + ("crimson".equals(theme) ? " §a✔" : ""));
         put(inv, 13, Material.GOLD_BLOCK, "§6Sombra Dourada" + ("gold".equals(theme) ? " §a✔" : ""));
         put(inv, 15, Material.AMETHYST_SHARD, "§5Ametista & Sangue" + ("amethyst".equals(theme) ? " §a✔" : ""));
         put(inv, 16, Material.REDSTONE_BLOCK, "§cCinza & Carmesim" + ("ash".equals(theme) ? " §a✔" : ""));
