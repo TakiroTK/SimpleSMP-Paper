@@ -32,6 +32,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -652,6 +653,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 Location lock = lockedLocations.get(p.getUniqueId());
                 if (lock != null && !p.getWorld().equals(lock.getWorld())) p.teleport(lock);
             }
+            return;
+        }
+        // Teleports are not ordinary movement and must not generate speed flags.
+        if (event instanceof PlayerTeleportEvent) {
+            antiCheatStates.remove(p.getUniqueId());
             return;
         }
         // OP bypass applies only to SimpleSMP movement checks, never to account authentication.
