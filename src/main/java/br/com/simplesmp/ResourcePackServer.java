@@ -5,6 +5,8 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -35,11 +37,11 @@ final class ResourcePackServer implements AutoCloseable {
         var config = plugin.configCache;
         if (config == null || !config.resourcePackServerEnabled) return;
         try {
-            if (config.resourcePackPublicBaseUrl != null && !config.resourcePackPublicBaseUrl.isBlank()) {
+            if (config.resourcePackPublicBaseUrl != null && !config.resourcePackPublicBaseUrl.isBlank()
+                    && !"auto".equalsIgnoreCase(config.resourcePackPublicBaseUrl)) {
                 var uri = java.net.URI.create(config.resourcePackPublicBaseUrl);
-                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-                    throw new IllegalArgumentException("public-base-url precisa ser uma URL HTTPS pública.");
-                }
+                if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme())) || uri.getHost() == null)
+                    throw new IllegalArgumentException("public-base-url precisa ser uma URL HTTP(S) válida.");
                 publicBaseUrl = config.resourcePackPublicBaseUrl.replaceAll("/+$", "");
             }
             Path folder = plugin.getDataFolder().toPath().resolve("resource-packs");
@@ -67,10 +69,14 @@ final class ResourcePackServer implements AutoCloseable {
             plugin.getLogger().info("Quatro resource packs extraídos; servidor interno em "
                 + config.resourcePackBindAddress + ":" + config.resourcePackPort);
             if (publicBaseUrl.isBlank()) {
-                plugin.getLogger().severe("Falta visual.fonts.server.public-base-url HTTPS. Jogadores serão recusados até a configuração.");
-            } else {
-                plugin.getLogger().info("Origem HTTPS do resource pack: " + publicBaseUrl + ROUTE + "{26.1|26.2|26.3|26.4}.zip");
+                publicBaseUrl = discoverPublicBaseUrl(config.resourcePackPort);
+                plugin.getLogger().info("URL pública automática do resource pack: " + publicBaseUrl);
+                plugin.getConfig().set("visual.fonts.server.public-base-url", publicBaseUrl);
+                plugin.saveConfig();
+                plugin.configCache = new ConfigCache(plugin);
             }
+            plugin.getLogger().info("Resource packs: " + publicBaseUrl + ROUTE + "{26.1|26.2|26.3|26.4}.zip");
+            plugin.getLogger().warning("A porta " + config.resourcePackPort + " precisa estar acessível pela internet. Libere/encaminhe a porta se houver NAT ou firewall.");
         } catch (Exception ex) {
             plugin.getLogger().severe("Falha ao preparar resource packs: " + ex.getMessage());
             packs.clear();
@@ -79,6 +85,22 @@ final class ResourcePackServer implements AutoCloseable {
         }
     }
 
+    private String discoverPublicBaseUrl(int port) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL("https://api.ipify.org").openConnection();
+        connection.setConnectTimeout(3500);
+        connection.setReadTimeout(3500);
+        connection.setRequestMethod("GET");
+        try {
+            String address;
+            try (var input = connection.getInputStream()) {
+                address = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
+            }
+            if (!address.matches("[0-9a-fA-F:.]+")) throw new IOException("Endereço IP público inválido.");
+            return "http://" + (address.contains(":") ? "[" + address + "]" : address) + ":" + port;
+        } finally {
+            connection.disconnect();
+        }
+    }
     boolean isReady(org.bukkit.entity.Player player) {
         return plugin.configCache == null || !plugin.configCache.resourcePackRequired || accepted.contains(player.getUniqueId());
     }
