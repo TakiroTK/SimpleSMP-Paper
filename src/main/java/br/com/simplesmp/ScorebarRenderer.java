@@ -15,6 +15,6 @@ final class ScorebarRenderer {
         bar+=" "+c.muted()+icons.get("separator")+" "+c.accent()+icons.get("ping")+" "+player.getPing()+"ms";
         if(profile.vanished)bar+=" "+c.muted()+icons.get("separator")+" §5◈ VANISH";
         if(profile.frozen)bar=c.accent()+"❄ "+fonts.transform("CONGELADO — AGUARDE A STAFF")+" ❄";
-        player.sendActionBar(bar);
+        player.sendActionBar(fonts.component(bar));
     }
 }
