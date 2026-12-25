@@ -15,7 +15,9 @@ import java.util.concurrent.Executors;
 final class ResourcePackServer implements AutoCloseable {
     private static final String ROUTE = "/simplesmp/resourcepack.zip";
     private final SimpleSmp plugin;
-    private HttpServer server;\n    private java.util.concurrent.ExecutorService executor;\n    private final SecurityCore security = new SecurityCore();
+    private HttpServer server;
+    private java.util.concurrent.ExecutorService executor;
+    private final SecurityCore security = new SecurityCore();
     private String publicUrl = "";
 
     ResourcePackServer(SimpleSmp plugin) { this.plugin = plugin; }
