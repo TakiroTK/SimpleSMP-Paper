@@ -37,6 +37,12 @@ O JAR fica em `target/simplesmp-paper-1.0.7.jar`. Use-o em `plugins/` de um serv
 - Eventos temporizados, spawn/warp/home, TPA, HUD, chat moderado, ferramentas staff e auditoria.
 - Menus protegidos contra cliques/arrastes fora do inventário ativo e transações de loja com verificação de espaço.
 
+
+
+### AutoLogin atrás de proxy
+
+O AutoLogin compara o endereço IP que o Paper recebe na conexão. Se usar Velocity, configure corretamente o modern forwarding (e o forwarding-secret) no proxy e habilite o modo de forwarding correspondente no Paper. Sem isso, o servidor pode enxergar apenas o IP do proxy, o que não identifica os jogadores individualmente. O SimpleSMP não armazena IP em texto puro.
+
 Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são hashes PBKDF2; o IP do AutoLogin é armazenado apenas como HMAC. Sessões automáticas antigas foram revogadas na migração para 1.0.4.
 
 ## Comandos
