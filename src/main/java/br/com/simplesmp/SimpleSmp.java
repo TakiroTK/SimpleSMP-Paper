@@ -167,7 +167,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     Location spawn;
     Location eventSpawn;
     String theme = "crimson";
-    String font = "bitmap";
+    String font = "pixel";
     String themeMode = "auto";
     String fontMode = "auto";
     long nextThemeCheck;
