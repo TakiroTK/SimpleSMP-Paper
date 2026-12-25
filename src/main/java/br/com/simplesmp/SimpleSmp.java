@@ -503,7 +503,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
     boolean isAuthed(Player p) { return authFlow.authenticated(p); }
-    boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
+    boolean staffVerified(Player p) { return (p.isOp() || p.hasPermission("simplesmp.staff")) && verifiedStaff.contains(p.getUniqueId()); }
 
     void lock(Player p) {
         p.playerListName(visuals.component(" "));
@@ -850,6 +850,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (other == p || !profile(other).vanished) continue;
             p.hidePlayer(this, other);
             try { p.unlistPlayer(other); } catch (IllegalStateException ignored) { }
+            p.sendEquipmentChange(other, EquipmentSlot.HAND, null);
+            p.sendEquipmentChange(other, EquipmentSlot.OFF_HAND, null);
         }
     }
 
