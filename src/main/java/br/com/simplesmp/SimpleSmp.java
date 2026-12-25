@@ -25,6 +25,9 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.Particle;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
@@ -163,6 +166,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     long nextHudRefresh;
     long nextAdaptiveCheck;
     long nextTransientCleanup;
+    volatile String fastPingBestTarget = "";
+    volatile long fastPingBestMs = -1L;
+    volatile long fastPingLastCheck;
     long hudRefreshIntervalMs = 2_000L;
     String performanceProfile = "balanced";
     String logo = "simple";
@@ -197,6 +203,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         saveDefaultConfig();
+        startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
@@ -461,13 +468,17 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
 
     void lock(Player p) {
+        p.setPlayerListName(" ");
+        p.setPlayerListHeader(themeFrameColor() + "\n✦ ◈ ❖  " + gradientLegacy(stylize("SIMPLESMP", font), theme) + "  ❖ ◈ ✦\n"
+                + themeFrameColor() + stylize("ACESSO PROTEGIDO • AUTENTICAÇÃO", font));
+        p.setPlayerListFooter(themeFrameColor() + "\n" + stylize("Sua conta está protegida", font) + "\n§7Conclua o login para jogar.");
         savedGameModes.putIfAbsent(p.getUniqueId(), p.getGameMode());
         p.setGameMode(GameMode.ADVENTURE);
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 1_000_000, 1, false, false, false));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 1_000_000, 127, false, false, false));
-        String stageTheme = p.hasPermission("simplesmp.staff") ? "§c" : "§6";
-        p.sendTitle("§6❖ " + gradientLegacy("SIMPLESMP", theme) + " §6❖", stageTheme + stylize(authPrompt(p), font), 5, 80, 10);
-        p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7(" + authSeconds(p) + "s)");
+        String stageTheme = p.hasPermission("simplesmp.staff") ? "§c" : themeFrameColor();
+        p.sendTitle(stageTheme + "✦ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ✦", stageTheme + stylize(authPrompt(p), font), 0, 40, 0);
+        p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7• AUTENTICAÇÃO OBRIGATÓRIA");
     }
 
     String authPrompt(Player p) {
@@ -481,6 +492,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     void unlock(Player p) {
         authenticated.add(p.getUniqueId());
+        p.setPlayerListName(null);
         loginStarted.remove(p.getUniqueId());
         lockedLocations.remove(p.getUniqueId());
         p.removePotionEffect(PotionEffectType.BLINDNESS);
@@ -528,10 +540,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
             if (!isAuthed(p)) {
-                if (now - loginStarted.getOrDefault(id, now) > AUTH_TIMEOUT_MS) {
-                    p.kickPlayer("Tempo de autenticação esgotado (90s).");
-                } else {
-                    p.sendActionBar("§c" + authPrompt(p) + " §7(" + Math.max(0, (AUTH_TIMEOUT_MS - now + loginStarted.getOrDefault(id, now)) / 1000) + "s)");
+                p.setPlayerListName(" ");
+                p.sendActionBar("§c🔒 " + stylize(authPrompt(p), font) + " §7• AUTENTIQUE-SE PARA CONTINUAR");
+                if (now % 2_000L < 1_000L) {
+                    String authTitle = themeFrameColor() + "✦ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ✦";
+                    p.sendTitle(authTitle, themeFrameColor() + stylize(authPrompt(p), font), 0, 30, 0);
+                    Location center = p.getLocation().add(0, 1.0, 0);
+                    for (int i = 0; i < 8; i++) {
+                        double angle = (Math.PI * 2.0 * i) / 8.0;
+                        p.spawnParticle(Particle.END_ROD, center.clone().add(Math.cos(angle) * 0.8, Math.sin(angle) * 0.35, Math.sin(angle) * 0.8), 1, 0, 0, 0, 0);
+                    }
                 }
             } else if (refreshHud) {
                 renderHud(p);
@@ -560,6 +578,36 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
+
+    private void startFastPingMonitor() {
+        if (!getConfig().getBoolean("network.fastping.enabled", true)) return;
+        long period = Math.max(30L, getConfig().getLong("network.fastping.interval-seconds", 60L));
+        Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
+            List<String> targets = getConfig().getStringList("network.fastping.targets");
+            int timeout = Math.max(200, Math.min(5_000, getConfig().getInt("network.fastping.timeout-ms", 1_000)));
+            long best = Long.MAX_VALUE;
+            String bestName = "";
+            for (String entry : targets) {
+                String[] parts = entry.split("\\|", 3);
+                if (parts.length != 3) continue;
+                try {
+                    String name = parts[0].trim();
+                    String host = parts[1].trim();
+                    int port = Integer.parseInt(parts[2].trim());
+                    if (host.isEmpty() || port < 1 || port > 65535) continue;
+                    long start = System.nanoTime();
+                    try (java.net.Socket socket = new java.net.Socket()) {
+                        socket.connect(new java.net.InetSocketAddress(host, port), timeout);
+                    }
+                    long ms = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
+                    if (ms < best) { best = ms; bestName = name; }
+                } catch (Exception ignored) { }
+            }
+            fastPingBestMs = best == Long.MAX_VALUE ? -1L : best;
+            fastPingBestTarget = bestName;
+            fastPingLastCheck = System.currentTimeMillis();
+        }, 20L, period * 20L);
+    }
 
     private void updateAdaptivePerformance(long now) {
         if (!getConfig().getBoolean("performance.adaptive.enabled", true)) {
