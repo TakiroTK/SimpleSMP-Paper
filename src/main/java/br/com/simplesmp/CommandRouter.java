@@ -124,6 +124,32 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "maintenance" -> { verifiedStaff(sender); plugin.maintenance = !plugin.maintenance; plugin.saveData(); sendStyled(sender, "§6Manutenção " + (plugin.maintenance ? "ATIVA" : "OFF")); }
                 case "salvar" -> { verifiedStaff(sender); plugin.saveData(); sendStyled(sender, "§aBanco salvo em disco."); }
                 case "som" -> { verifiedStaff(sender); plugin.sounds = !plugin.sounds; plugin.saveData(); sendStyled(sender, "§aSons " + (plugin.sounds ? "ON" : "OFF")); }
+                case "day" -> setWorldTime(sender, 1000L);
+                case "noon" -> setWorldTime(sender, 6000L);
+                case "sunset" -> setWorldTime(sender, 12000L);
+                case "night" -> setWorldTime(sender, 13000L);
+                case "midnight" -> setWorldTime(sender, 18000L);
+                case "sun" -> setWeather(sender, false, false);
+                case "rain" -> setWeather(sender, true, false);
+                case "thunder" -> setWeather(sender, true, true);
+                case "fly" -> flight(sender, args);
+                case "speed" -> speed(sender, args);
+                case "ptime" -> playerTime(sender, args);
+                case "workbench" -> { Player p = authed(sender); p.openWorkbench(null, true); }
+                case "anvil" -> { Player p = authed(sender); p.openAnvil(null, true); }
+                case "grindstone" -> { Player p = authed(sender); p.openGrindstone(null, true); }
+                case "stonecutter" -> { Player p = authed(sender); p.openStonecutter(null, true); }
+                case "cartography" -> { Player p = authed(sender); p.openCartographyTable(null, true); }
+                case "loom" -> { Player p = authed(sender); p.openLoom(null, true); }
+                case "smithing" -> { Player p = authed(sender); p.openSmithingTable(null, true); }
+                case "hat" -> hat(sender);
+                case "near" -> near(sender, args);
+                case "whois" -> whois(sender, args);
+                case "ext" -> extinguish(sender, args);
+                case "feedall" -> feedAll(sender);
+                case "healall" -> healAll(sender);
+                case "repair" -> repair(sender, args);
+                case "ptime-reset" -> { Player p = authed(sender); p.resetPlayerTime(); sendStyled(p, "§aHorário visual sincronizado com o servidor."); }
                 default -> sendStyled(sender, "§cComando ainda não implementado.");
             }
         } catch (UserError ex) {
@@ -1020,6 +1046,96 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " evoluiu para " + pr.rank + "!");
     }
 
+    private void setWorldTime(CommandSender sender, long time) {
+        verifiedStaff(sender);
+        int changed = 0;
+        for (var world : Bukkit.getWorlds()) { world.setTime(time); changed++; }
+        sendStyled(sender, "§aHorário alterado em " + changed + " mundos.");
+    }
+
+    private void setWeather(CommandSender sender, boolean storm, boolean thunder) {
+        verifiedStaff(sender);
+        for (var world : Bukkit.getWorlds()) {
+            world.setStorm(storm); world.setThundering(thunder); world.setWeatherDuration(12_000); world.setThunderDuration(12_000);
+        }
+        sendStyled(sender, storm ? (thunder ? "§cTempestade ativada." : "§bChuva ativada.") : "§eTempo limpo ativado.");
+    }
+
+    private void flight(CommandSender sender, String[] args) {
+        Player target = args.length == 0 ? authed(sender) : (verifiedStaff(sender) != null ? online(args[0]) : null);
+        boolean enabled = !target.getAllowFlight();
+        target.setAllowFlight(enabled);
+        if (!enabled && target.isFlying()) target.setFlying(false);
+        sendStyled(sender, "§aVoo " + (enabled ? "ativado" : "desativado") + " para " + target.getName() + ".");
+        if (target != sender) sendStyled(target, "§eSeu voo foi " + (enabled ? "ativado" : "desativado") + " pela equipe.");
+    }
+
+    private void speed(CommandSender sender, String[] args) {
+        Player target = args.length >= 2 ? (verifiedStaff(sender) != null ? online(args[1]) : null) : authed(sender);
+        need(args, 1, "/speed <1-10> [jogador]");
+        int amount = Integer.parseInt(args[0]);
+        if (amount < 1 || amount > 10) throw new UserError("Velocidade deve ficar entre 1 e 10.");
+        float value = amount / 10.0f;
+        target.setWalkSpeed(value); target.setFlySpeed(value);
+        sendStyled(sender, "§aVelocidade definida para " + amount + "/10 em " + target.getName() + ".");
+    }
+
+    private void playerTime(CommandSender sender, String[] args) {
+        Player p = authed(sender); need(args, 1, "/ptime <day|night|reset>");
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "day" -> p.setPlayerTime(1000L, false);
+            case "night" -> p.setPlayerTime(13000L, false);
+            case "reset" -> p.resetPlayerTime();
+            default -> throw new UserError("Use day, night ou reset.");
+        }
+        sendStyled(p, "§aHorário pessoal atualizado.");
+    }
+
+    private void hat(CommandSender sender) {
+        Player p = authed(sender); ItemStack hand = p.getInventory().getItemInMainHand();
+        if (hand.getType().isAir()) throw new UserError("Segure um item para colocá-lo na cabeça.");
+        ItemStack old = p.getInventory().getHelmet();
+        p.getInventory().setHelmet(hand.clone()); p.getInventory().setItemInMainHand(old);
+        sendStyled(p, "§aItem equipado como chapéu.");
+    }
+
+    private void near(CommandSender sender, String[] args) {
+        Player p = authed(sender); double radius = args.length == 0 ? 100.0 : Double.parseDouble(args[0]);
+        if (radius < 1 || radius > 1000) throw new UserError("Raio deve ficar entre 1 e 1000 blocos.");
+        String nearby = Bukkit.getOnlinePlayers().stream().filter(q -> q.getWorld().equals(p.getWorld()) && q != p)
+            .filter(q -> q.getLocation().distanceSquared(p.getLocation()) <= radius * radius)
+            .sorted(Comparator.comparingDouble(q -> q.getLocation().distanceSquared(p.getLocation())))
+            .map(q -> q.getName() + " (" + (int) q.getLocation().distance(p.getLocation()) + "m)")
+            .collect(Collectors.joining(", "));
+        sendStyled(p, "§6Jogadores próximos: §f" + (nearby.isEmpty() ? "ninguém" : nearby));
+    }
+
+    private void whois(CommandSender sender, String[] args) {
+        verifiedStaff(sender); need(args, 1, "/whois <jogador>"); Player p = online(args[0]);
+        PlayerProfile profile = plugin.profile(p);
+        sendStyled(sender, "§6" + p.getName() + " §8• §fUUID: " + p.getUniqueId());
+        sendStyled(sender, "§7Mundo: " + p.getWorld().getName() + " • XYZ: " + p.getLocation().getBlockX() + ", " + p.getLocation().getBlockY() + ", " + p.getLocation().getBlockZ());
+        sendStyled(sender, "§7Modo: " + p.getGameMode() + " • Ping: " + p.getPing() + "ms • Rank: " + profile.rank + " • Clã: " + (profile.clan == null ? "-" : profile.clan));
+    }
+
+    private void extinguish(CommandSender sender, String[] args) {
+        Player target = args.length == 0 ? authed(sender) : (verifiedStaff(sender) != null ? online(args[0]) : null);
+        target.setFireTicks(0); sendStyled(sender, "§aFogo apagado.");
+    }
+
+    private void feedAll(CommandSender sender) { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) { p.setFoodLevel(20); p.setSaturation(20f); } sendStyled(sender, "§aTodos os jogadores foram alimentados."); }
+    private void healAll(CommandSender sender) { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) { p.setHealth(p.getMaxHealth()); p.setFireTicks(0); } sendStyled(sender, "§aTodos os jogadores foram curados."); }
+
+    private void repair(CommandSender sender, String[] args) {
+        Player p = authed(sender); ItemStack item = args.length > 0 && args[0].equalsIgnoreCase("all") ? null : p.getInventory().getItemInMainHand();
+        if (args.length > 0 && args[0].equalsIgnoreCase("all")) {
+            verifiedStaff(sender); int count = 0;
+            for (ItemStack stack : p.getInventory().getContents()) if (stack != null && stack.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable d && d.hasDamage()) { d.setDamage(0); stack.setItemMeta((org.bukkit.inventory.meta.ItemMeta) d); count++; }
+            sendStyled(p, "§aItens reparados: " + count); return;
+        }
+        if (item.getType().isAir() || !(item.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable d) || !d.hasDamage()) throw new UserError("Segure um item danificado.");
+        d.setDamage(0); item.setItemMeta((org.bukkit.inventory.meta.ItemMeta) d); sendStyled(p, "§aItem reparado.");
+    }
     private void info(CommandSender sender) {
         sendStyled(sender, "§6§lSimpleSMP Paper §8• §fPort para Paper 1.21+");
         sendStyled(sender, "§7Auth 2FA • Clãs • Eventos • Menus • Economia • Moderação");
@@ -1032,7 +1148,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§fConta: /register /login /2fa /changepass /autologin /logout");
         sendStyled(sender, "§fEconomia: /shop /sell /sellall /kit /bal /pay /baltop /rank /rankup");
         sendStyled(sender, "§fClãs: /clan /c <mensagem> • Teleporte: /spawn /home /warp /tpa /back");
-        sendStyled(sender, "§fSocial: /msg /reply /afk /report • Eventos: /evento status|entrar");
+        sendStyled(sender, "§fSocial: /msg /reply /afk /report /near • Eventos: /evento status|entrar");
+        sendStyled(sender, "§fUtilidades: /day /night /sun /rain /thunder /fly /speed /ptime /hat /workbench /anvil /repair");
     }
 
     private void staffHelp(CommandSender sender) {
@@ -1042,6 +1159,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§f/vanish /gm /tp /tphere /tpall /heal /feed /freeze /kick /ban /mute");
         sendStyled(sender, "§f/lockchat /clearchat /slowchat /maintenance /eco /setrank /setspawn /setwarp");
         sendStyled(sender, "§f/opguard /seclog /anticheat /passe /salvar /som /font /logo /theme");
+        sendStyled(sender, "§fMundo: /day /noon /sunset /night /midnight /sun /rain /thunder");
+        sendStyled(sender, "§fAdmin: /fly <jogador> /speed <1-10> [jogador] /whois /feedall /healall /ext");
     }
 
     private void validatePassword(String player, String pass) {
