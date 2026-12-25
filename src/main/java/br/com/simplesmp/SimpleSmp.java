@@ -323,7 +323,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         font = data.getString("settings.font", "pixel");
         fontMode = data.getString("settings.font-mode", "auto");
         if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";
-        if (!Set.of("pixel", "custom", "clean", "normal", "smallcaps", "bold", "italic", "runic", "monospace", "serif").contains(font)) font = "smallcaps";
+        if (!Set.of("pixel", "custom", "clean", "normal", "smallcaps", "bold", "italic", "runic", "monospace", "serif").contains(font)) font = "pixel";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
         chatLocked = data.getBoolean("settings.chat-locked");
@@ -461,7 +461,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 case "obsidian", "midnight" -> "monospace";
                 case "amethyst", "rose" -> "bold";
                 case "ocean", "ice", "ash", "gold" -> "clean";
-                default -> "smallcaps";
+                default -> "pixel";
             };
         }
         return !previousTheme.equals(theme) || !previousFont.equals(font);
