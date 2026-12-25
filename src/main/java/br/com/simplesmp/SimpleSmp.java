@@ -457,12 +457,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             else theme = "forest";
         }
         if ("auto".equals(fontMode)) {
-            font = switch (theme) {
-                case "obsidian", "midnight" -> "monospace";
-                case "amethyst", "rose" -> "bold";
-                case "ocean", "ice", "ash", "gold" -> "clean";
-                default -> "pixel";
-            };
+            font = "pixel"; // Same custom bitmap face across every automatic theme.
         }
         return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
