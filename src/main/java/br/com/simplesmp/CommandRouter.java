@@ -317,13 +317,23 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setFont(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/font <clean|smallcaps|bold|runic|monospace|serif>");
+        need(args, 1, "/font <auto|clean|smallcaps|bold|runic|monospace|serif>");
         String value = args[0].toLowerCase(Locale.ROOT);
+        if (value.equals("auto")) {
+            plugin.fontMode = "auto";
+            plugin.updateAutomaticAppearance();
+            plugin.saveData();
+            Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
+            sender.sendMessage("§aFonte automática ativada.");
+            return;
+        }
         if (!Set.of("clean", "normal", "smallcaps", "bold", "runic", "monospace", "serif").contains(value))
-            throw new UserError("Fontes: clean, smallcaps, bold, runic, monospace, serif.");
+            throw new UserError("Fontes: auto, clean, smallcaps, bold, runic, monospace, serif.");
         plugin.font = value;
+        plugin.fontMode = "manual";
         plugin.saveData();
-        sender.sendMessage("§aFonte global alterada para " + value + ".");
+        Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
+        sender.sendMessage("§aFonte manual alterada para " + value + ".");
     }
 
     private void logout(CommandSender sender) {
@@ -780,13 +790,23 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void theme(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/theme <crimson|obsidian|eclipse|gold|amethyst|ash>");
+        need(args, 1, "/theme <auto|crimson|obsidian|gold|amethyst|ash|ocean|forest|rose|midnight|ice>");
         String value = args[0].toLowerCase(Locale.ROOT);
+        if (value.equals("auto")) {
+            plugin.themeMode = "auto";
+            plugin.updateAutomaticAppearance();
+            plugin.saveData();
+            Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
+            sender.sendMessage("§aTema automático ativado; clima, dimensão e horário controlam a aparência.");
+            return;
+        }
         if (!Set.of("obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value))
-            throw new UserError("Temas: obsidian, crimson, gold, amethyst, ash, ocean, forest, rose, midnight, ice.");
+            throw new UserError("Temas: auto, obsidian, crimson, gold, amethyst, ash, ocean, forest, rose, midnight, ice.");
         plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
+        plugin.themeMode = "manual";
         plugin.saveData();
-        sender.sendMessage("§aTema: " + plugin.theme);
+        Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
+        sender.sendMessage("§aTema manual: " + plugin.theme);
     }
 
     private void gamemode(CommandSender sender, String[] args) {
@@ -1058,8 +1078,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
-            case "font" -> List.of("clean", "smallcaps", "bold", "runic", "monospace", "serif");
+            case "theme", "themes" -> List.of("auto", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
+            case "font" -> List.of("auto", "clean", "smallcaps", "bold", "runic", "monospace", "serif");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         };
