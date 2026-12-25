@@ -192,7 +192,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void login(CommandSender sender, String[] args) throws GeneralSecurityException {
         Player p = player(sender);
         if (plugin.isAuthed(p)) throw new UserError("Você já está autenticado. Use /logout para bloquear sua sessão.");
-        if (p.hasPermission("simplesmp.staff") && plugin.passwordVerified.contains(p.getUniqueId()) && !plugin.staffVerified(p))
+        if ((p.isOp() || p.hasPermission("simplesmp.staff")) && plugin.passwordVerified.contains(p.getUniqueId()) && !plugin.staffVerified(p))
             throw new UserError("Sua senha já foi validada. Conclua o /2fa antes de tentar outro login.");
         need(args, 1, "/login <senha>");
         PlayerProfile pr = plugin.profile(p);
@@ -220,7 +220,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.lastAuth = System.currentTimeMillis();
         pr.lastIpHash = currentIpHash(p);
         plugin.passwordVerified.add(p.getUniqueId());
-        if (p.hasPermission("simplesmp.staff")) {
+        if (p.isOp() || p.hasPermission("simplesmp.staff")) {
             sendStyled(sender, plugin.prefix() + (pr.pinHash == null ? "Defina seu PIN com /2fa <novo_pin>." : "Confirme sua equipe com /2fa <pin>."));
             p.sendTitle("§c§lVERIFICAÇÃO STAFF", "§6Use /2fa <pin>", 5, 70, 10);
         } else {
@@ -265,7 +265,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         }
         if (plugin.staffVerified(p)) throw new UserError("Seu 2FA já foi concluído nesta sessão. Use /2fa trocar <antigo> <novo> para alterar o PIN.");
         need(args, 1, "/2fa <pin>");
-        if (!p.hasPermission("simplesmp.staff")) throw new UserError("2FA disponível apenas para equipe.");
+        if (!p.isOp() && !p.hasPermission("simplesmp.staff")) throw new UserError("2FA disponível apenas para equipe.");
         PlayerProfile pr = plugin.profile(p);
         long authNow = System.currentTimeMillis();
         if (pr.loginLockedUntil > authNow) throw new UserError("Autenticação temporariamente bloqueada. Aguarde " + ((pr.loginLockedUntil - authNow + 999) / 1000) + "s.");
