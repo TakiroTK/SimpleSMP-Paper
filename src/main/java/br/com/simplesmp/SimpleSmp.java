@@ -1505,7 +1505,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         long span = Math.max(1, RANK_XP[i + 1] - RANK_XP[i]);
         long done = Math.max(0, Math.min(span, p.xp - RANK_XP[i]));
         int filled = (int) Math.min(5, done * 5 / span);
-        return "§5[" + "▪".repeat(filled) + "▫".repeat(5 - filled) + "]";
+        return visuals.palette().primary() + "[" + "▪".repeat(filled) + "▫".repeat(5 - filled) + "]";
     }
 
     String rankTagLegacy(String rank) {
