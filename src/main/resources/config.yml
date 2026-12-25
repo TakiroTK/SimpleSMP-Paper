@@ -2,6 +2,7 @@ network:
   fastping:
     enabled: true
     timeout-ms: 1000
+    interval-seconds: 60
     # Formato: Nome|host|porta. Configure apenas servidores sob sua administração.
     targets: []
 performance:
