@@ -134,6 +134,8 @@ final class FontEngine {
         Files.writeString(jsonPath, json, StandardCharsets.UTF_8);
     }
 
+    void forget(Player player) { packSent.remove(player.getUniqueId()); }
+
     void offerPack(Player player) {
         generatePack();
         var config = plugin.configCache;
