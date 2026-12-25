@@ -347,21 +347,21 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setFont(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/font <auto|pixel|elegant|mono|techno|clean|italic|serif>");
+        need(args, 1, "/font <auto|smallcaps|serif|runic|clean>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (value.equals("auto")) {
             plugin.fontMode = "auto";
             plugin.updateAutomaticAppearance();
         } else {
-            if (!Set.of("pixel", "bitmap", "elegant", "mono", "monospace", "techno",
-                    "clean", "normal", "custom", "italic", "serif", "runic", "bold", "smallcaps").contains(value))
-                throw new UserError("Fonte desconhecida. Use pixel, elegant, mono, techno, clean, italic, serif ou auto.");
+            if (!Set.of("smallcaps", "caps", "simple", "serif", "bold", "serifbold",
+                    "runic", "gothic", "clean", "normal", "custom", "pixel", "bitmap",
+                    "elegant", "techno", "mono", "monospace", "italic").contains(value))
+                throw new UserError("Fonte desconhecida. Use smallcaps, serif, runic, clean ou auto.");
             plugin.font = switch (value) {
-                case "bitmap" -> "pixel";
-                case "monospace" -> "mono";
-                case "normal", "custom" -> "clean";
-                case "runic" -> "serif";
-                case "bold", "smallcaps" -> "techno";
+                case "caps", "simple", "pixel", "bitmap", "techno" -> "smallcaps";
+                case "bold", "serifbold", "elegant" -> "serif";
+                case "gothic" -> "runic";
+                case "normal", "custom", "mono", "monospace", "italic" -> "clean";
                 default -> value;
             };
             plugin.fontMode = "manual";
@@ -370,8 +370,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
         plugin.refreshOpenMenus();
         sendStyled(sender, value.equals("auto")
-            ? "§aTipografia automática ativada."
-            : "§aFonte SimpleSMP alterada para: §c" + plugin.font + "§a.");
+            ? "§aTipografia automática PumpkinMC ativada."
+            : "§aFonte Unicode SimpleSMP: §c" + plugin.font + "§a.");
     }
 
     private void logout(CommandSender sender) {
@@ -879,7 +879,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void theme(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/theme <auto|custom|tema-configurado>");
+        need(args, 1, "/theme <auto|obsidian|scarlet|gold|amethyst|ash|custom>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (value.equals("auto")) {
             plugin.themeMode = "auto";
@@ -890,11 +890,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             sendStyled(sender, "§aTema automático ativado; clima, dimensão e horário controlam a aparência.");
             return;
         }
-        boolean builtIn = Set.of("custom", "obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value);
+        boolean builtIn = Set.of("custom", "obsidian", "royal", "simplesmp", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimsonash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value);
         boolean configured = plugin.configCache != null && plugin.configCache.customThemes.containsKey(value);
         if (!builtIn && !configured)
             throw new UserError("Tema desconhecido. Use um tema padrão ou adicione uma paleta em visual.themes no config.yml.");
-        plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
+        plugin.theme = switch (value) { case "royal", "simplesmp" -> "obsidian"; case "eclipse", "crimson" -> "scarlet"; case "gilded" -> "gold"; case "purple" -> "amethyst"; case "crimsonash" -> "ash"; default -> value; };
         plugin.themeMode = "manual";
         plugin.updateAutomaticAppearance();
         plugin.saveData();
@@ -1269,8 +1269,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("auto", "scarlet", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
-            case "font" -> List.of("auto", "pixel", "elegant", "mono", "techno", "clean", "italic", "serif");
+            case "theme", "themes" -> List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash");
+            case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
