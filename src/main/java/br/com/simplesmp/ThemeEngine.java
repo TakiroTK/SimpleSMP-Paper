@@ -43,23 +43,29 @@ final class ThemeEngine {
     }
 
     String gradient(String input) {
+        return shimmer(input, (int)(System.currentTimeMillis() / 1000L));
+    }
+
+    /** Same moving RGB gradient and gold shimmer phase used by PumpkinMC. */
+    String shimmer(String input, int phase) {
         if (input == null || input.isEmpty()) return "";
         RgbPalette p = THEMES.getOrDefault(plugin.theme == null ? "obsidian" : plugin.theme.toLowerCase(Locale.ROOT), THEMES.get("obsidian"));
         StringBuilder out = new StringBuilder(input.length() * 14);
-        int visible = 0;
         int total = (int) input.codePoints().filter(cp -> cp != '§' && !Character.isWhitespace(cp)).count();
+        int visible = 0;
+        double shift = Math.floorMod(phase, 14) / 14.0;
         for (int i = 0; i < input.length();) {
             int cp = input.codePointAt(i);
             i += Character.charCount(cp);
             if (cp == '§' && i < input.length()) { out.append('§').append(input.charAt(i++)); continue; }
             if (Character.isWhitespace(cp)) { out.appendCodePoint(cp); continue; }
-            double pos = total <= 1 ? 0 : (double) visible / (total - 1);
-            double w = Math.abs(pos - 0.5) * 2.0;
-            int r = blend(p.ar,p.br,w), g = blend(p.ag,p.bg,w), b = blend(p.ab,p.bb,w);
-            if (visible % Math.max(1,total) == 0 && visible > 0) {
-                r = (r + p.gr) / 2; g = (g + p.gg) / 2; b = (b + p.gb) / 2;
+            double pos = total <= 1 ? 0.0 : (double) visible / (total - 1);
+            double w = Math.abs(((pos + shift) % 1.0) - 0.5) * 2.0;
+            int red = blend(p.ar,p.br,w), green = blend(p.ag,p.bg,w), blue = blend(p.ab,p.bb,w);
+            if (phase > 0 && Math.floorMod(visible + phase, Math.max(1,total)) == 0) {
+                red = (red + p.gr) / 2; green = (green + p.gg) / 2; blue = (blue + p.gb) / 2;
             }
-            out.append(hex(r,g,b)).appendCodePoint(cp);
+            out.append(hex(red,green,blue)).appendCodePoint(cp);
             visible++;
         }
         return out.toString();
