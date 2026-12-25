@@ -8,11 +8,11 @@ final class SymbolRegistry {
     SymbolRegistry(SimpleSmp plugin) { this.plugin = plugin; }
     private boolean enabled() { return plugin.configCache == null || plugin.configCache.iconsEnabled; }
     private static final Map<String,String> ICONS = Map.ofEntries(
-        Map.entry("brand","✦"), Map.entry("online","♟"), Map.entry("ping","⚡"),
-        Map.entry("tps","◉"), Map.entry("rank","♛"), Map.entry("money","◆"),
-        Map.entry("clan","❖"), Map.entry("security","🔒"), Map.entry("success","✓"),
-        Map.entry("warning","⚠"), Map.entry("error","✕"), Map.entry("separator","│"),
-        Map.entry("star","✧"), Map.entry("shield","⬡"), Map.entry("arrow","➜"),
+        Map.entry("brand","✦"), Map.entry("online","♛"), Map.entry("ping","⚡"),
+        Map.entry("tps","⚙"), Map.entry("rank","♛"), Map.entry("money","✦"),
+        Map.entry("clan","❖"), Map.entry("security","🛡"), Map.entry("success","✔"),
+        Map.entry("warning","⚠"), Map.entry("error","✖"), Map.entry("separator","•"),
+        Map.entry("star","✧"), Map.entry("shield","⬡"), Map.entry("arrow","›"),
         Map.entry("home","⌂"), Map.entry("shop","▣"), Map.entry("kit","⚒"),
         Map.entry("event","✺"), Map.entry("settings","⚙"), Map.entry("vault","▤"),
         Map.entry("key","⚿"), Map.entry("lock","▣"), Map.entry("unlock","▢"),
