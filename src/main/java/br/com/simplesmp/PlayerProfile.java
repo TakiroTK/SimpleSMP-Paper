@@ -21,7 +21,7 @@ final class PlayerProfile {
     boolean afk;
     boolean spy;
     boolean hud = true;
-    boolean autoLogin = true;
+    boolean autoLogin = false;
     String passwordHash;
     String pinHash;
     String recoveryHash;

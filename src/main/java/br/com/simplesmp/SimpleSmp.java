@@ -67,10 +67,9 @@ import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 public final class SimpleSmp extends JavaPlugin implements Listener {
-    static final String PREFIX = "§8┃ §c§lSimpleSMP §6› §f";
     static final long AUTH_TIMEOUT_MS = 90_000L;
     static final long AUTH_TTL_MS = 43_200_000L;
-    static final int PASSWORD_ITERATIONS = 30_000;
+    static final int PASSWORD_ITERATIONS = 210_000;
     static final int MAX_PASSWORD_ITERATIONS = 500_000;
     static final String[] RANKS = {"Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real"};
     static final long[] RANK_XP = {0, 180, 550, 1_300, 2_800, 5_500, 11_000};
@@ -200,6 +199,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void loadData() {
         String encodedSalt = data.getString("security.ip-salt", "");
         String savedPassSecret = data.getString("security.pass-secret", "");
+        int authVersion = data.getInt("security.auth-version", 0);
         try {
             ipSalt = encodedSalt.isEmpty() ? randomBytes(24) : Base64.getDecoder().decode(encodedSalt);
         } catch (IllegalArgumentException ex) {
@@ -229,7 +229,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     p.afk = s.getBoolean("afk");
                     p.spy = s.getBoolean("spy");
                     p.hud = s.getBoolean("hud", true);
-                    p.autoLogin = s.getBoolean("auto-login", true);
+                    p.autoLogin = s.getBoolean("auto-login", false);
                     p.passwordHash = s.getString("password-hash");
                     p.pinHash = s.getString("pin-hash");
                     p.recoveryHash = s.getString("recovery-hash");
@@ -254,6 +254,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 } catch (IllegalArgumentException ex) {
                     getLogger().warning("Ignorando perfil com UUID inválido: " + key);
                 }
+            }
+        }
+        if (authVersion < 2) {
+            for (PlayerProfile p : profiles.values()) {
+                p.autoLogin = false;
+                p.lastIpHash = null;
+                p.lastAuth = 0L;
             }
         }
         spawn = readLocation(data.getConfigurationSection("spawn"));
@@ -284,8 +291,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             guilds.put(key, g);
         }
         theme = data.getString("settings.theme", "crimson");
-        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash").contains(theme)) theme = "crimson";
+        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "crimson";
         font = data.getString("settings.font", "smallcaps");
+        if (!Set.of("clean", "normal", "smallcaps", "bold", "runic", "monospace", "serif").contains(font)) font = "smallcaps";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
         chatLocked = data.getBoolean("settings.chat-locked");
@@ -295,13 +303,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             try { trustedOperators.add(UUID.fromString(trusted)); }
             catch (IllegalArgumentException ex) { getLogger().warning("Ignorando UUID inválido em security.trusted-ops: " + trusted); }
         }
-        if (encodedSalt.isEmpty() || savedPassSecret.isEmpty()) saveData();
+        if (encodedSalt.isEmpty() || savedPassSecret.isEmpty() || authVersion < 2) saveData();
     }
 
     void saveData() {
         YamlConfiguration out = new YamlConfiguration();
         out.set("security.ip-salt", Base64.getEncoder().encodeToString(ipSalt));
         out.set("security.pass-secret", passSecret);
+        out.set("security.auth-version", 2);
         out.set("security.trusted-ops", trustedOperators.stream().map(UUID::toString).toList());
         for (Map.Entry<UUID, PlayerProfile> entry : profiles.entrySet()) {
             String root = "profiles." + entry.getKey();
@@ -370,6 +379,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
+    String prefix() { return "§8┃ " + gradientLegacy(stylize("SimpleSMP", font), theme) + " §6› §f"; }
+
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
     boolean isAuthed(Player p) { return authenticated.contains(p.getUniqueId()); }
@@ -403,8 +414,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         GameMode previous = savedGameModes.remove(p.getUniqueId());
         if (previous != null) p.setGameMode(previous);
         p.sendTitle(gradientLegacy("BEM-VINDO", theme), "§aSessão autenticada com sucesso!", 5, 45, 15);
-        p.sendMessage(PREFIX + "Bem-vindo de volta!");
-        p.sendMessage(PREFIX + "Abra a Central com /menu ou veja /ajuda.");
+        p.sendMessage(prefix() + "Bem-vindo de volta!");
+        p.sendMessage(prefix() + "Abra a Central com /menu ou veja /ajuda.");
     }
 
     boolean isBlocked(Player p) {
@@ -429,22 +440,47 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             } else {
                 renderHud(p);
             }
+            if (profile(p).vanished) {
+                PotionEffect invisibility = p.getPotionEffect(PotionEffectType.INVISIBILITY);
+                if (invisibility == null || invisibility.getAmplifier() != 1 || invisibility.getDuration() < 1_000_000)
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+            }
         }
         if (!eventNameIsEmpty()) {
             if (--eventSeconds <= 0) advanceEvent();
             else if (eventSeconds <= 5 || eventSeconds == 10 || eventSeconds == 15 || eventSeconds == 30 || eventSeconds == 60) {
-                Bukkit.broadcastMessage(PREFIX + "§e" + eventName + ": restam " + eventSeconds + "s!");
+                Bukkit.broadcastMessage(prefix() + "§e" + eventName + ": restam " + eventSeconds + "s!");
                 if (sounds && eventSeconds <= 5) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, .5f, 1.3f));
             }
         }
         if (clearLagSeconds > 0 && !Bukkit.getOnlinePlayers().isEmpty() && --clearLagCountdown <= 0) {
             clearLagCountdown = clearLagSeconds;
             clearDroppedItems();
-            Bukkit.broadcastMessage(PREFIX + "§eClearLag: itens do chão limpos!");
+            Bukkit.broadcastMessage(prefix() + "§eClearLag: itens do chão limpos!");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 30) {
-            Bukkit.broadcastMessage(PREFIX + "§eClearLag em 30 segundos.");
+            Bukkit.broadcastMessage(prefix() + "§eClearLag em 30 segundos.");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 10) {
-            Bukkit.broadcastMessage(PREFIX + "§eClearLag em 10 segundos.");
+            Bukkit.broadcastMessage(prefix() + "§eClearLag em 10 segundos.");
+        }
+    }
+
+    void applyVanish(Player p, boolean enabled) {
+        if (enabled) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+            p.setPlayerListName("");
+            for (Player viewer : Bukkit.getOnlinePlayers()) {
+                if (viewer != p) viewer.hidePlayer(this, p);
+                if (viewer != p && profile(viewer).vanished) p.hidePlayer(this, viewer);
+            }
+        } else {
+            p.removePotionEffect(PotionEffectType.INVISIBILITY);
+            p.setPlayerListName(null);
+            for (Player viewer : Bukkit.getOnlinePlayers()) {
+                if (viewer != p) {
+                    viewer.showPlayer(this, p);
+                    if (profile(viewer).vanished) p.hidePlayer(this, viewer);
+                }
+            }
         }
     }
 
@@ -459,29 +495,33 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (pr.frozen) text = "§b❄ CONGELADO PARA TELAGEM — AGUARDE A STAFF ❄";
             p.sendActionBar(text);
         }
-        String title;
-        if ((theme.equals("eclipse") || theme.equals("crimson")) && !eventNameIsEmpty()) title = "§4§l🩸 ECLIPSE CARMESIM 🩸";
-        else if ("eclipse".equals(logo)) title = "§4§l⚔ CARMESIM ROYAL ⚔";
-        else if ("arcane".equals(logo)) title = "§5§l❖ ARCANO & OURO ❖";
-        else title = "§6§l♛ SIMPLESMP ♛";
         String frame = themeFrameColor();
-        String header = "\n" + "§4✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
-                + "§7" + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
+        String title;
+        if (!eventNameIsEmpty()) title = frame + "§l✦ " + gradientLegacy(stylize(eventName, font), theme) + " ✦";
+        else if ("eclipse".equals(logo)) title = frame + "§l⚔ " + gradientLegacy(stylize("CARMESIM ROYAL", font), theme) + " ⚔";
+        else if ("arcane".equals(logo)) title = frame + "§l❖ " + gradientLegacy(stylize("ARCANO & OURO", font), theme) + " ❖";
+        else title = frame + "§l♛ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ♛";
+        String header = "\n" + frame + "✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
+                + frame + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
         String banner = eventBanner();
         if (banner != null) header += frame + banner + "\n";
         header += frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯";
         String pingColor = p.getPing() <= 70 ? "§a" : p.getPing() <= 150 ? "§6" : "§c";
         String footer = "\n" + frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n"
-                + "§6♛ Online " + "§f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
-                + "  §8•  §6⚡ Ping " + pingColor + p.getPing() + "ms\n"
-                + "§6⚙ TPS §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + "\n"
-                + "§6✦ ◈  " + frame + "⎯⎯⎯⎯⎯⎯⎯⎯  §6❖ ◈ ✦";
+                + frame + "♛ " + stylize("Online", font) + " §f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
+                + "  §8•  " + frame + "⚡ " + stylize("Ping", font) + " " + pingColor + p.getPing() + "ms\n"
+                + frame + "⚙ " + stylize("TPS", font) + " §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + "\n"
+                + "§6✦ ◈  " + frame + "⎯⎯⎯⎯⎯⎯⎯⎯  " + frame + "❖ ◈ ✦";
         p.setPlayerListHeader(header);
         p.setPlayerListFooter(footer);
-        String clan = pr.clan == null ? "" : " §6[" + pr.clan + "]";
-        p.setPlayerListName(rankTagLegacy(pr.rank) + clan + " §8│ "
-                + (p.hasPermission("simplesmp.staff") ? "§6🛡 " : "")
-                + (pr.afk ? "§7[AFK] " : "") + "§f" + p.getName());
+        if (pr.vanished) {
+            p.setPlayerListName("");
+        } else {
+            String clan = pr.clan == null ? "" : " §6[" + stylize(pr.clan, font) + "]";
+            p.setPlayerListName(rankTagLegacy(pr.rank) + clan + " §8│ "
+                    + (p.hasPermission("simplesmp.staff") ? "§6🛡 " : "")
+                    + (pr.afk ? "§7[AFK] " : "") + "§f" + p.getName());
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -492,31 +532,30 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
-        event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(PREFIX + p.getName() + " entrou no servidor."));
+        if (pr.vanished) event.joinMessage(null);
+        else event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(prefix() + p.getName() + " entrou no servidor."));
         if (maintenance && !p.hasPermission("simplesmp.staff")) {
             p.kickPlayer("Servidor em manutenção.");
             return;
         }
         String currentHash = currentIpHash(p);
-        boolean remembered = pr.autoLogin && pr.lastIpHash != null && currentHash != null
-                && constantEquals(pr.lastIpHash, currentHash) && System.currentTimeMillis() - pr.lastAuth <= AUTH_TTL_MS;
+        boolean remembered = !p.hasPermission("simplesmp.staff") && pr.autoLogin
+                && pr.lastIpHash != null && currentHash != null
+                && constantEquals(pr.lastIpHash, currentHash)
+                && pr.lastAuth > 0 && System.currentTimeMillis() - pr.lastAuth <= AUTH_TTL_MS;
         if (pr.passwordHash == null) {
             lock(p);
         } else if (p.hasPermission("simplesmp.staff")) {
-            if (remembered && trustedOperators.contains(id) && pr.pinHash != null) {
-                passwordVerified.add(id);
-                lock(p);
-            } else {
-                lock(p);
-            }
+            // Staff never bypass password or 2FA through AutoLogin.
+            lock(p);
         } else if (remembered) {
             authenticated.add(id);
             unlock(p);
         } else {
             lock(p);
         }
+        if (pr.vanished) applyVanish(p, true);
         for (Player other : Bukkit.getOnlinePlayers()) if (other != p && profile(other).vanished) p.hidePlayer(this, other);
-        for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p && profile(p).vanished) viewer.hidePlayer(this, p);
     }
 
     @EventHandler
@@ -639,8 +678,26 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         getLogger().info("[CHAT] [" + prefix + "] " + p.getName() + ": " + message);
     }
 
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void redactSensitiveCommands(PlayerCommandPreprocessEvent event) {
+        String raw = event.getMessage();
+        String trimmed = raw.stripLeading();
+        if (!trimmed.startsWith("/")) return;
+        String[] parts = trimmed.substring(1).split("\\s+", 3);
+        String label = parts[0].toLowerCase(Locale.ROOT);
+        boolean sensitive = Set.of("register", "reg", "login", "l", "2fa", "pin", "changepass").contains(label)
+                || (label.equals("autologin") && parts.length > 1
+                && Set.of("on", "ativar", "ligar").contains(parts[1].toLowerCase(Locale.ROOT)));
+        if (!sensitive) return;
+        Player player = event.getPlayer();
+        event.setMessage("/" + label + " [REDACTED]");
+        event.setCancelled(true);
+        Bukkit.getScheduler().runTask(this, () -> Bukkit.dispatchCommand(player, trimmed.substring(1)));
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommand(PlayerCommandPreprocessEvent event) {
+        if (event.isCancelled()) return;
         Player p = event.getPlayer();
         if (isAuthed(p)) return;
         String cmd = event.getMessage().split(" ", 2)[0].toLowerCase(Locale.ROOT);
@@ -704,8 +761,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             saveData();
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
-            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
-            if (picked != null) { theme = picked; saveData(); p.sendMessage(PREFIX + "Tema alterado: " + picked); openThemes(p); }
+            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 12 -> "gold"; case 13 -> "amethyst"; case 14 -> "ash"; case 15 -> "ocean"; case 16 -> "forest"; case 20 -> "rose"; case 22 -> "midnight"; case 24 -> "ice"; default -> null; };
+            if (picked != null) { theme = picked; saveData(); p.sendMessage(prefix() + "Tema alterado: " + picked); openThemes(p); }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
         }
@@ -803,7 +860,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             final long totalBonus = bonus;
             Bukkit.getScheduler().runTask(this, () -> {
                 p.sendTitle("§6§l♛ " + nextRank, "§eBônus de evolução: +$" + totalBonus + " Rubis!", 5, 50, 15);
-                Bukkit.broadcastMessage(PREFIX + p.getName() + " evoluiu para " + nextRank + "!");
+                Bukkit.broadcastMessage(prefix() + p.getName() + " evoluiu para " + nextRank + "!");
             });
         }
     }
@@ -832,7 +889,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             case "torneio", "arena" -> { eventName = "TORNEIO DA COROA"; eventSeconds = 30; eventGrace = 10; eventActive = Math.max(60, seconds); eventMultiplier = 1; eventKind = "torneio"; }
             default -> { eventName = preset.toUpperCase(Locale.ROOT); eventSeconds = 20; eventActive = Math.max(30, seconds); }
         }
-        Bukkit.broadcastMessage(PREFIX + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
+        Bukkit.broadcastMessage(prefix() + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
         if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
         if ("eclipse".equals(preset) || "lua".equals(preset) || "bloodmoon".equals(preset)) {
             for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(gradientLegacy(eventName, "eclipse"),
@@ -850,7 +907,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             stopEvent();
             return;
         }
-        Bukkit.broadcastMessage(PREFIX + "§6" + eventName + " • Fase: " + eventPhase);
+        Bukkit.broadcastMessage(prefix() + "§6" + eventName + " • Fase: " + eventPhase);
         Bukkit.getOnlinePlayers().forEach(p -> p.sendTitle("§c" + eventName, "§6Fase: " + eventPhase, 8, 55, 15));
     }
 
@@ -860,7 +917,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         eventPhase = null;
         eventKind = null;
         eventSeconds = 0;
-        Bukkit.broadcastMessage(PREFIX + "§6Evento encerrado: " + name);
+        Bukkit.broadcastMessage(prefix() + "§6Evento encerrado: " + name);
     }
 
     private void clearDroppedItems() {
@@ -875,7 +932,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (location == null || location.getWorld() == null) { p.sendMessage("§cDestino ainda não foi definido."); return; }
         lastLocations.put(p.getUniqueId(), p.getLocation().clone());
         p.teleportAsync(location).thenAccept(ok -> {
-            if (ok) p.sendMessage(PREFIX + "Teleportado.");
+            if (ok) p.sendMessage(prefix() + "Teleportado.");
             else p.sendMessage("§cFalha no teleporte.");
         });
     }
@@ -908,7 +965,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             int amount = Integer.parseInt(OFFERS[i][1]);
             ItemStack item = new ItemStack(material, Math.min(amount, material.getMaxStackSize()));
             ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName((sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
+            meta.setDisplayName(stylizeLegacy(sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
                     : "§6🛒 " + OFFERS[i][4] + " — $" + OFFERS[i][2]));
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER, i);
             item.setItemMeta(meta);
@@ -944,13 +1001,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openThemes(Player p) {
-        Inventory inv = createMenu(p, "themes", 27, "§5🎨 Temas SimpleSMP 🎨", null);
+        Inventory inv = createMenu(p, "themes", 54, "§5🎨 Temas SimpleSMP 🎨", null);
         decorate(inv);
-        put(inv, 10, Material.NETHER_STAR, "§8Obsidiana Real" + ("obsidian".equals(theme) ? " §a✔" : ""));
-        put(inv, 11, Material.RED_NETHER_BRICKS, "§4§lCarmesim Imperial" + ("crimson".equals(theme) ? " §a✔" : ""));
-        put(inv, 13, Material.GOLD_BLOCK, "§6Sombra Dourada" + ("gold".equals(theme) ? " §a✔" : ""));
-        put(inv, 15, Material.AMETHYST_SHARD, "§5Ametista & Sangue" + ("amethyst".equals(theme) ? " §a✔" : ""));
-        put(inv, 16, Material.REDSTONE_BLOCK, "§cCinza & Carmesim" + ("ash".equals(theme) ? " §a✔" : ""));
+        String[] ids = {"obsidian", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice"};
+        String[] labels = {"Obsidiana Real", "Carmesim Imperial", "Sombra Dourada", "Ametista & Sangue", "Cinza & Carmesim", "Oceano Profundo", "Floresta Arcana", "Rosa Imperial", "Meia-noite", "Gelo Ártico"};
+        Material[] icons = {Material.NETHER_STAR, Material.RED_NETHER_BRICKS, Material.GOLD_BLOCK, Material.AMETHYST_SHARD, Material.REDSTONE_BLOCK, Material.PRISMARINE_CRYSTALS, Material.MOSS_BLOCK, Material.PINK_DYE, Material.OBSIDIAN, Material.PACKED_ICE};
+        int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 22, 24};
+        for (int i = 0; i < ids.length; i++) put(inv, slots[i], icons[i], "§f" + labels[i] + (ids[i].equals(theme) ? " §a✔ ATIVO" : ""));
         p.openInventory(inv);
     }
 
@@ -965,13 +1022,29 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private Inventory createMenu(Player p, String type, int size, String title, String target) {
-        Inventory inventory = Bukkit.createInventory(p, size, title);
+        Inventory inventory = Bukkit.createInventory(p, size, stylizeLegacy(title));
+        playThemeEffect(p);
         UUID id = p.getUniqueId();
         guiTypes.put(id, type);
         guiInventories.put(id, inventory);
         if (target != null) guiTargets.put(id, target);
         else guiTargets.remove(id);
         return inventory;
+    }
+
+    private void playThemeEffect(Player p) {
+        if (!sounds) return;
+        Sound sound = switch (theme) {
+            case "crimson", "rose" -> Sound.BLOCK_BEACON_POWER_SELECT;
+            case "obsidian", "midnight" -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
+            case "gold" -> Sound.BLOCK_NOTE_BLOCK_BELL;
+            case "amethyst" -> Sound.BLOCK_AMETHYST_BLOCK_CHIME;
+            case "ocean" -> Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE;
+            case "forest" -> Sound.BLOCK_AZALEA_LEAVES_HIT;
+            case "ice" -> Sound.BLOCK_GLASS_BREAK;
+            default -> Sound.BLOCK_NOTE_BLOCK_BIT;
+        };
+        p.playSound(p.getLocation(), sound, 0.55f, 1.15f);
     }
 
     private void decorate(Inventory inv) {
@@ -984,9 +1057,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 even = Material.RED_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "eclipse" -> {
+            case "eclipse", "amethyst" -> {
                 corner = Material.MAGENTA_STAINED_GLASS_PANE;
-                even = Material.RED_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
             case "gold" -> {
@@ -994,10 +1067,25 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 even = Material.ORANGE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "ash" -> {
+            case "ash", "midnight", "obsidian" -> {
                 corner = Material.GRAY_STAINED_GLASS_PANE;
                 even = Material.RED_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
+            }
+            case "ocean", "ice" -> {
+                corner = Material.PRISMARINE_CRYSTALS;
+                even = Material.CYAN_STAINED_GLASS_PANE;
+                odd = Material.BLUE_STAINED_GLASS_PANE;
+            }
+            case "forest" -> {
+                corner = Material.MOSS_BLOCK;
+                even = Material.LIME_STAINED_GLASS_PANE;
+                odd = Material.GREEN_STAINED_GLASS_PANE;
+            }
+            case "rose" -> {
+                corner = Material.PINK_DYE;
+                even = Material.PINK_STAINED_GLASS_PANE;
+                odd = Material.RED_STAINED_GLASS_PANE;
             }
             default -> {
                 corner = Material.REDSTONE_BLOCK;
@@ -1018,7 +1106,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void put(Inventory inv, int slot, Material material, String name) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(name);
+        meta.setDisplayName(stylizeLegacy(name));
         item.setItemMeta(meta);
         inv.setItem(slot, item);
     }
@@ -1040,7 +1128,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             pr.balance -= price;
         }
         saveData();
-        p.sendMessage(PREFIX + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
+        p.sendMessage(prefix() + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
         openShop(p, sell);
     }
 
@@ -1146,12 +1234,22 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String stylize(String text, String fontName) {
         if (text == null) return "";
         if ("clean".equals(fontName) || "normal".equals(fontName)) return text;
-        if ("bold".equals(fontName) || "serif".equals(fontName)) return text.toUpperCase(Locale.ROOT);
-        if ("runic".equals(fontName)) return text.toUpperCase(Locale.ROOT);
+        if ("serif".equals(fontName)) return text.toUpperCase(Locale.ROOT);
         StringBuilder out = new StringBuilder();
+        String runes = "ᚨᛒᚲᛞᛖᚠᚷᚺᛁᛃᚲᛚᛗᚾᛟᛈᛩᚱᛊᛏᚢᚡᚹᛪᛦᛉ";
         for (char c : text.toCharArray()) {
             char lower = Character.toLowerCase(c);
-            if (lower >= 'a' && lower <= 'z') {
+            if ("runic".equals(fontName) && lower >= 'a' && lower <= 'z') {
+                out.append(runes.charAt(lower - 'a'));
+            } else if ("bold".equals(fontName) && lower >= 'a' && lower <= 'z') {
+                out.appendCodePoint(0x1D41A + lower - 'a');
+            } else if ("bold".equals(fontName) && lower >= '0' && lower <= '9') {
+                out.appendCodePoint(0x1D7CE + lower - '0');
+            } else if ("monospace".equals(fontName) && lower >= 'a' && lower <= 'z') {
+                out.appendCodePoint(0x1D68A + lower - 'a');
+            } else if ("monospace".equals(fontName) && lower >= '0' && lower <= '9') {
+                out.appendCodePoint(0x1D7F6 + lower - '0');
+            } else if (lower >= 'a' && lower <= 'z') {
                 String[] small = {"ᴀ","ʙ","ᴄ","ᴅ","ᴇ","ғ","ɢ","ʜ","ɪ","ᴊ","ᴋ","ʟ","ᴍ","ɴ","ᴏ","ᴘ","ǫ","ʀ","s","ᴛ","ᴜ","ᴠ","ᴡ","x","ʏ","ᴢ"};
                 out.append(small[lower - 'a']);
             } else out.append(c);
@@ -1159,12 +1257,26 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return out.toString();
     }
 
+    String stylizeLegacy(String input) {
+        if (input == null || input.isEmpty()) return "";
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (c == 167 && i + 1 < input.length()) { out.append(c).append(input.charAt(++i)); continue; }
+            out.append(stylize(String.valueOf(c), font));
+        }
+        return out.toString();
+    }
+
     String gradientLegacy(String text, String themeName) {
         String[] colors = switch (themeName) {
-            case "eclipse", "crimson" -> new String[]{"§4", "§c", "§c", "§6"};
+            case "eclipse", "crimson", "rose" -> new String[]{"§4", "§c", "§c", "§6"};
+            case "obsidian" -> new String[]{"§8", "§7", "§c", "§8"};
             case "gold" -> new String[]{"§6", "§e", "§c", "§6"};
             case "amethyst", "purple" -> new String[]{"§5", "§d", "§c", "§6"};
-            case "ash" -> new String[]{"§8", "§7", "§c", "§4"};
+            case "ash", "midnight" -> new String[]{"§8", "§7", "§c", "§4"};
+            case "ocean", "ice" -> new String[]{"§3", "§b", "§f", "§9"};
+            case "forest" -> new String[]{"§2", "§a", "§e", "§6"};
             default -> new String[]{"§c", "§d", "§5", "§6"};
         };
         StringBuilder out = new StringBuilder();
@@ -1178,11 +1290,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String themeFrameColor() {
         return switch (theme) {
-            case "eclipse", "crimson" -> "§4";
-            case "gold" -> "§8";
-            case "amethyst" -> "§8";
-            case "ash" -> "§8";
-            default -> "§8";
+            case "eclipse", "crimson", "rose" -> "§4";
+            case "gold" -> "§6";
+            case "amethyst" -> "§5";
+            case "ocean", "ice" -> "§3";
+            case "forest" -> "§2";
+            case "ash", "midnight", "obsidian" -> "§8";
+            default -> "§4";
         };
     }
 
@@ -1221,6 +1335,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         mac.init(new SecretKeySpec(passSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         byte[] digest = mac.doFinal(label.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
         return "SMP-" + hex(digest).substring(0, 8).toUpperCase(Locale.ROOT);
+    }
+
+    boolean needsRehash(String stored) {
+        if (stored == null) return false;
+        String[] parts = stored.split("\\$", -1);
+        try { return parts.length != 4 || !parts[0].equals("pbkdf2") || Integer.parseInt(parts[1]) < PASSWORD_ITERATIONS; }
+        catch (NumberFormatException ex) { return true; }
     }
 
     boolean verifySecret(String secret, String stored) {

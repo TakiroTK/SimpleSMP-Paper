@@ -41,7 +41,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "login" -> login(sender, args);
                 case "2fa" -> twofa(sender, args);
                 case "changepass" -> changePass(sender, args);
-                case "autologin" -> autoLogin(sender);
+                case "autologin" -> autoLogin(sender, args);
                 case "logout" -> logout(sender);
                 case "opguard" -> opguard(sender, args);
                 case "seclog" -> { staff(sender); sender.sendMessage(plugin.audit.isEmpty() ? "§aSem incidentes." : String.join("\n", plugin.audit)); }
@@ -57,7 +57,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "staffajuda" -> staffHelp(sender);
                 case "ec" -> { Player p = authed(sender); plugin.openVault(p, p.getUniqueId()); }
                 case "spawn" -> { Player p = authed(sender); plugin.teleport(p, plugin.spawn); }
-                case "setspawn" -> { verifiedStaff(sender); plugin.spawn = player(sender).getLocation().clone(); plugin.saveData(); sender.sendMessage(SimpleSmp.PREFIX + "Spawn salvo."); }
+                case "setspawn" -> { verifiedStaff(sender); plugin.spawn = player(sender).getLocation().clone(); plugin.saveData(); sender.sendMessage(plugin.prefix() + "Spawn salvo."); }
                 case "sethome" -> setHome(sender, args);
                 case "home" -> home(sender, args);
                 case "delhome" -> delHome(sender, args);
@@ -90,7 +90,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "setrank" -> setRank(sender, args);
                 case "theme" -> theme(sender, args);
                 case "themes" -> { verifiedStaff(sender); plugin.openThemes(player(sender)); }
-                case "font" -> { verifiedStaff(sender); need(args, 1, "/font <smallcaps|bold|runic|clean>"); plugin.font = args[0].toLowerCase(Locale.ROOT); plugin.saveData(); sender.sendMessage("§aFonte alterada."); }
+                case "font" -> setFont(sender, args);
                 case "logo" -> { verifiedStaff(sender); need(args, 1, "/logo <simple|eclipse|arcane>"); plugin.logo = args[0].toLowerCase(Locale.ROOT); plugin.saveData(); sender.sendMessage("§aLogo alterada."); }
                 case "hud" -> { Player p = authed(sender); plugin.profile(p).hud = !plugin.profile(p).hud; sender.sendMessage("§aHUD " + (plugin.profile(p).hud ? "ON" : "OFF")); }
                 case "tps" -> sender.sendMessage("§6TPS: §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + " §8• §6Online: §f" + Bukkit.getOnlinePlayers().size());
@@ -115,7 +115,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "bc" -> broadcast(sender, args);
                 case "clearlag" -> { verifiedStaff(sender); clearLag(); sender.sendMessage("§aClearLag executado."); }
                 case "lockchat" -> { verifiedStaff(sender); plugin.chatLocked = !plugin.chatLocked; plugin.saveData(); sender.sendMessage("§6Chat " + (plugin.chatLocked ? "TRAVADO" : "ABERTO")); }
-                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) p.sendMessage(""); Bukkit.broadcastMessage(SimpleSmp.PREFIX + "§eChat limpo pela equipe."); }
+                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) p.sendMessage(""); Bukkit.broadcastMessage(plugin.prefix() + "§eChat limpo pela equipe."); }
                 case "slowchat" -> { verifiedStaff(sender); need(args, 1, "/slowchat <segundos>"); plugin.slowChat = Math.max(0, Integer.parseInt(args[0])); plugin.saveData(); sender.sendMessage("§aSlowChat: " + plugin.slowChat + "s."); }
                 case "maintenance" -> { verifiedStaff(sender); plugin.maintenance = !plugin.maintenance; plugin.saveData(); sender.sendMessage("§6Manutenção " + (plugin.maintenance ? "ATIVA" : "OFF")); }
                 case "salvar" -> { verifiedStaff(sender); plugin.saveData(); sender.sendMessage("§aBanco salvo em disco."); }
@@ -150,7 +150,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.lastIpHash = currentIpHash(p);
         if (p.hasPermission("simplesmp.staff")) {
             plugin.passwordVerified.add(p.getUniqueId());
-            sender.sendMessage(SimpleSmp.PREFIX + "Conta registrada. Defina seu PIN usando /2fa <novo_pin>.");
+            sender.sendMessage(plugin.prefix() + "Conta registrada. Defina seu PIN usando /2fa <novo_pin>.");
         } else {
             plugin.unlock(p);
         }
@@ -159,6 +159,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void login(CommandSender sender, String[] args) throws GeneralSecurityException {
         Player p = player(sender);
+        if (plugin.isAuthed(p)) throw new UserError("Você já está autenticado. Use /logout para bloquear sua sessão.");
+        if (p.hasPermission("simplesmp.staff") && plugin.passwordVerified.contains(p.getUniqueId()) && !plugin.staffVerified(p))
+            throw new UserError("Sua senha já foi validada. Conclua o /2fa antes de tentar outro login.");
         need(args, 1, "/login <senha>");
         PlayerProfile pr = plugin.profile(p);
         if (pr.passwordHash == null) throw new UserError("Conta não registrada. Use /register.");
@@ -179,13 +182,14 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.record(p.getName() + " | Senha incorreta");
             throw new UserError("Senha incorreta (" + pr.failedLogins + "/5).");
         }
+        if (plugin.needsRehash(pr.passwordHash)) pr.passwordHash = plugin.hashSecret(args[0]);
         pr.failedLogins = 0;
         pr.loginLockedUntil = 0;
         pr.lastAuth = System.currentTimeMillis();
         pr.lastIpHash = currentIpHash(p);
         plugin.passwordVerified.add(p.getUniqueId());
         if (p.hasPermission("simplesmp.staff")) {
-            sender.sendMessage(SimpleSmp.PREFIX + (pr.pinHash == null ? "Defina seu PIN com /2fa <novo_pin>." : "Confirme sua equipe com /2fa <pin>."));
+            sender.sendMessage(plugin.prefix() + (pr.pinHash == null ? "Defina seu PIN com /2fa <novo_pin>." : "Confirme sua equipe com /2fa <pin>."));
             p.sendTitle("§c§lVERIFICAÇÃO STAFF", "§6Use /2fa <pin>", 5, 70, 10);
         } else {
             plugin.unlock(p);
@@ -200,20 +204,44 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             if (!plugin.staffVerified(p)) throw new UserError("Conclua /login e /2fa antes de trocar o PIN.");
             validatePin(args[2]);
             PlayerProfile changing = plugin.profile(p);
-            if (changing.pinHash == null || !plugin.verifySecret(args[1], changing.pinHash)) throw new UserError("PIN atual inválido.");
+            long changeNow = System.currentTimeMillis();
+            if (changing.loginLockedUntil > changeNow) throw new UserError("Autenticação bloqueada. Aguarde " + ((changing.loginLockedUntil - changeNow + 999) / 1000) + "s.");
+            if (changing.pinHash == null || !plugin.verifySecret(args[1], changing.pinHash)) {
+                changing.failedLogins++;
+                plugin.record(p.getName() + " | Falha ao trocar PIN 2FA");
+                if (changing.failedLogins >= 5) {
+                    changing.failedLogins = 0;
+                    changing.loginLockedUntil = changeNow + 300_000L;
+                    plugin.authenticated.remove(p.getUniqueId());
+                    plugin.passwordVerified.remove(p.getUniqueId());
+                    plugin.verifiedStaff.remove(p.getUniqueId());
+                    plugin.loginStarted.put(p.getUniqueId(), changeNow);
+                    plugin.lockedLocations.put(p.getUniqueId(), p.getLocation().clone());
+                    plugin.lock(p);
+                    plugin.saveData();
+                    throw new UserError("5 PINs incorretos. Sessão bloqueada por 5 minutos; entre novamente após o prazo.");
+                }
+                plugin.saveData();
+                throw new UserError("PIN atual inválido (" + changing.failedLogins + "/5).");
+            }
+            changing.failedLogins = 0;
+            changing.loginLockedUntil = 0L;
             changing.pinHash = plugin.hashSecret(args[2]);
             plugin.saveData();
             sender.sendMessage("§aPIN 2FA alterado.");
             return;
         }
+        if (plugin.staffVerified(p)) throw new UserError("Seu 2FA já foi concluído nesta sessão. Use /2fa trocar <antigo> <novo> para alterar o PIN.");
         need(args, 1, "/2fa <pin>");
         if (!p.hasPermission("simplesmp.staff")) throw new UserError("2FA disponível apenas para equipe.");
         PlayerProfile pr = plugin.profile(p);
+        long authNow = System.currentTimeMillis();
+        if (pr.loginLockedUntil > authNow) throw new UserError("Autenticação temporariamente bloqueada. Aguarde " + ((pr.loginLockedUntil - authNow + 999) / 1000) + "s.");
         if (!plugin.passwordVerified.contains(p.getUniqueId())) throw new UserError("Faça /login <senha> antes de confirmar o 2FA.");
         if (pr.pinHash == null) {
             validatePin(args[0]);
             pr.pinHash = plugin.hashSecret(args[0]);
-            byte[] raw = new byte[4];
+            byte[] raw = new byte[8];
             new java.security.SecureRandom().nextBytes(raw);
             pr.recoveryHash = plugin.hashSecret(java.util.HexFormat.of().formatHex(raw));
             plugin.verifiedStaff.add(p.getUniqueId());
@@ -229,9 +257,20 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.unlock(p);
             sender.sendMessage("§eCódigo de recuperação utilizado e invalidado. Gere um novo em caso de necessidade.");
         } else {
+            pr.failedLogins++;
             plugin.record(p.getName() + " | Falha 2FA");
-            throw new UserError("PIN ou código de recuperação inválido.");
+            if (pr.failedLogins >= 5) {
+                pr.failedLogins = 0;
+                pr.loginLockedUntil = authNow + 300_000L;
+                plugin.passwordVerified.remove(p.getUniqueId());
+                plugin.saveData();
+                throw new UserError("5 falhas de 2FA. Acesso bloqueado por 5 minutos; faça login novamente após o prazo.");
+            }
+            plugin.saveData();
+            throw new UserError("PIN ou código de recuperação inválido (" + pr.failedLogins + "/5).");
         }
+        pr.failedLogins = 0;
+        pr.loginLockedUntil = 0L;
         plugin.trustedOperators.add(p.getUniqueId());
         plugin.saveData();
     }
@@ -247,17 +286,53 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sender.sendMessage("§aSenha alterada.");
     }
 
-    private void autoLogin(CommandSender sender) {
+    private void autoLogin(CommandSender sender, String[] args) throws GeneralSecurityException {
         Player p = authed(sender);
         PlayerProfile pr = plugin.profile(p);
-        pr.autoLogin = !pr.autoLogin;
+        String action = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "on", "ativar", "ligar" -> {
+                need(args, 2, "/autologin on <sua_senha>");
+                if (!plugin.verifySecret(args[1], pr.passwordHash)) throw new UserError("Senha incorreta. O AutoLogin não foi ativado.");
+                if (p.hasPermission("simplesmp.staff")) throw new UserError("Contas da equipe sempre exigem senha e 2FA.");
+                String ip = currentIpHash(p);
+                if (ip == null) throw new UserError("Não foi possível validar seu dispositivo/rede.");
+                pr.autoLogin = true;
+                pr.lastIpHash = ip;
+                pr.lastAuth = System.currentTimeMillis();
+                plugin.saveData();
+                sender.sendMessage("§aAutoLogin ativado neste endereço de rede por até 12 horas. Use /autologin off para revogar.");
+            }
+            case "off", "desativar", "desligar" -> {
+                pr.autoLogin = false;
+                pr.lastIpHash = null;
+                pr.lastAuth = 0L;
+                plugin.saveData();
+                sender.sendMessage("§eAutoLogin desativado e sessão lembrada revogada.");
+            }
+            case "status" -> sender.sendMessage("§6AutoLogin: " + (pr.autoLogin ? "§aATIVO" : "§cDESATIVADO") + " §7(12h, mesmo IP; staff sempre exige 2FA).");
+            default -> throw new UserError("Use /autologin on <senha>, /autologin off ou /autologin status.");
+        }
+    }
+
+    private void setFont(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/font <clean|smallcaps|bold|runic|monospace|serif>");
+        String value = args[0].toLowerCase(Locale.ROOT);
+        if (!Set.of("clean", "normal", "smallcaps", "bold", "runic", "monospace", "serif").contains(value))
+            throw new UserError("Fontes: clean, smallcaps, bold, runic, monospace, serif.");
+        plugin.font = value;
         plugin.saveData();
-        sender.sendMessage("§6Auto-Login " + (pr.autoLogin ? "ATIVO" : "OFF"));
+        sender.sendMessage("§aFonte global alterada para " + value + ".");
     }
 
     private void logout(CommandSender sender) {
         Player p = authed(sender);
         plugin.authenticated.remove(p.getUniqueId());
+        PlayerProfile profile = plugin.profile(p);
+        profile.lastIpHash = null;
+        profile.lastAuth = 0L;
+        plugin.saveData();
         plugin.passwordVerified.remove(p.getUniqueId());
         plugin.verifiedStaff.remove(p.getUniqueId());
         plugin.loginStarted.put(p.getUniqueId(), System.currentTimeMillis());
@@ -296,7 +371,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 verifiedStaff(sender); need(args, 3, "/evento premio <jogador> <rubis>");
                 long amount = Long.parseLong(args[2]); if (amount < 1) throw new UserError("Valor deve ser positivo.");
                 Player target = online(args[1]); plugin.profile(target).balance = SimpleSmp.saturatingAdd(plugin.profile(target).balance, amount);
-                plugin.saveData(); Bukkit.broadcastMessage(SimpleSmp.PREFIX + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
+                plugin.saveData(); Bukkit.broadcastMessage(plugin.prefix() + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
             }
             default -> { verifiedStaff(sender); int duration = args.length > 2 ? Integer.parseInt(args[2]) : 300; plugin.startEvent(action, duration); }
         }
@@ -345,7 +420,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.balance -= 1000;
         pr.clan = tag;
         plugin.saveData();
-        Bukkit.broadcastMessage(SimpleSmp.PREFIX + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
+        Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
     }
 
     private void inviteGuild(Player p, String[] args) {
@@ -356,7 +431,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[1]);
         if (plugin.guildOf(target.getUniqueId()) != null) throw new UserError("Esse jogador já está em um clã.");
         plugin.guildInvites.put(target.getUniqueId(), new SimpleSmp.GuildInvite(g.tag.toLowerCase(Locale.ROOT), System.currentTimeMillis() + 90_000));
-        target.sendMessage(SimpleSmp.PREFIX + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
+        target.sendMessage(plugin.prefix() + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
         p.sendMessage("§aConvite enviado para " + target.getName() + ".");
     }
 
@@ -526,7 +601,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[0]);
         if (target == p) throw new UserError("Destino inválido.");
         plugin.tpaRequests.put(target.getUniqueId(), new SimpleSmp.TpaRequest(p.getUniqueId(), here, System.currentTimeMillis() + 60_000));
-        target.sendMessage(SimpleSmp.PREFIX + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
+        target.sendMessage(plugin.prefix() + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
         p.sendMessage("§aPedido de teleporte enviado.");
     }
 
@@ -707,8 +782,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         verifiedStaff(sender);
         need(args, 1, "/theme <crimson|obsidian|eclipse|gold|amethyst|ash>");
         String value = args[0].toLowerCase(Locale.ROOT);
-        if (!Set.of("obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson").contains(value))
-            throw new UserError("Temas: obsidian, eclipse, gold, amethyst, ash.");
+        if (!Set.of("obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value))
+            throw new UserError("Temas: obsidian, crimson, gold, amethyst, ash, ocean, forest, rose, midnight, ice.");
         plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
         plugin.saveData();
         sender.sendMessage("§aTema: " + plugin.theme);
@@ -733,10 +808,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player p = player(verifiedStaff(sender));
         PlayerProfile pr = plugin.profile(p);
         pr.vanished = !pr.vanished;
-        for (Player other : Bukkit.getOnlinePlayers()) if (other != p) {
-            if (pr.vanished) other.hidePlayer(plugin, p); else other.showPlayer(plugin, p);
-        }
-        if (pr.vanished) for (Player other : Bukkit.getOnlinePlayers()) if (plugin.profile(other).vanished) p.hidePlayer(plugin, other);
+        plugin.applyVanish(p, pr.vanished);
         plugin.saveData();
         sender.sendMessage("§5Vanish " + (pr.vanished ? "ON" : "OFF"));
     }
@@ -870,7 +942,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.rank = SimpleSmp.RANKS[i + 1];
         pr.xp = Math.max(pr.xp, SimpleSmp.RANK_XP[i + 1]);
         plugin.saveData();
-        Bukkit.broadcastMessage(SimpleSmp.PREFIX + p.getName() + " evoluiu para " + pr.rank + "!");
+        Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " evoluiu para " + pr.rank + "!");
     }
 
     private void info(CommandSender sender) {
@@ -898,7 +970,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void validatePassword(String player, String pass) {
-        if (pass.length() < 6) throw new UserError("Senha precisa ter no mínimo 6 caracteres.");
+        if (pass.length() < 8 || pass.length() > 128) throw new UserError("Senha precisa ter entre 8 e 128 caracteres.");
         if (pass.equalsIgnoreCase(player)) throw new UserError("Senha não pode ser igual ao seu nick.");
         if (Set.of("123456", "1234567", "12345678", "654321", "000000", "111111", "qwerty", "abcdef",
                 "password", "senha123", "admin123", "minecraft", "simplesmp").contains(pass.toLowerCase(Locale.ROOT)))
@@ -906,7 +978,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void validatePin(String pin) {
-        if (pin.length() < 4) throw new UserError("PIN deve ter no mínimo 4 caracteres.");
+        if (pin.length() < 6 || pin.length() > 32) throw new UserError("PIN deve ter entre 6 e 32 caracteres.");
         if (Set.of("0000", "1111", "1234", "4321", "123456").contains(pin)) throw new UserError("PIN muito óbvio.");
     }
 
@@ -986,7 +1058,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("crimson", "obsidian", "gold", "amethyst", "ash");
+            case "theme", "themes" -> List.of("crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
+            case "font" -> List.of("clean", "smallcaps", "bold", "runic", "monospace", "serif");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         };
