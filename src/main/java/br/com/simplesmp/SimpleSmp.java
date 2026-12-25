@@ -70,7 +70,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     static final String PREFIX = "§8┃ §c§lSimpleSMP §6› §f";
     static final long AUTH_TIMEOUT_MS = 90_000L;
     static final long AUTH_TTL_MS = 43_200_000L;
-    static final int PASSWORD_ITERATIONS = 30_000;
+    static final int PASSWORD_ITERATIONS = 210_000;
     static final int MAX_PASSWORD_ITERATIONS = 500_000;
     static final String[] RANKS = {"Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real"};
     static final long[] RANK_XP = {0, 180, 550, 1_300, 2_800, 5_500, 11_000};
@@ -200,6 +200,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void loadData() {
         String encodedSalt = data.getString("security.ip-salt", "");
         String savedPassSecret = data.getString("security.pass-secret", "");
+        int authVersion = data.getInt("security.auth-version", 0);
         try {
             ipSalt = encodedSalt.isEmpty() ? randomBytes(24) : Base64.getDecoder().decode(encodedSalt);
         } catch (IllegalArgumentException ex) {
@@ -229,7 +230,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     p.afk = s.getBoolean("afk");
                     p.spy = s.getBoolean("spy");
                     p.hud = s.getBoolean("hud", true);
-                    p.autoLogin = s.getBoolean("auto-login", true);
+                    p.autoLogin = s.getBoolean("auto-login", false);
                     p.passwordHash = s.getString("password-hash");
                     p.pinHash = s.getString("pin-hash");
                     p.recoveryHash = s.getString("recovery-hash");
@@ -254,6 +255,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 } catch (IllegalArgumentException ex) {
                     getLogger().warning("Ignorando perfil com UUID inválido: " + key);
                 }
+            }
+        }
+        if (authVersion < 2) {
+            for (PlayerProfile p : profiles.values()) {
+                p.autoLogin = false;
+                p.lastIpHash = null;
+                p.lastAuth = 0L;
             }
         }
         spawn = readLocation(data.getConfigurationSection("spawn"));
@@ -296,13 +304,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             try { trustedOperators.add(UUID.fromString(trusted)); }
             catch (IllegalArgumentException ex) { getLogger().warning("Ignorando UUID inválido em security.trusted-ops: " + trusted); }
         }
-        if (encodedSalt.isEmpty() || savedPassSecret.isEmpty()) saveData();
+        if (encodedSalt.isEmpty() || savedPassSecret.isEmpty() || authVersion < 2) saveData();
     }
 
     void saveData() {
         YamlConfiguration out = new YamlConfiguration();
         out.set("security.ip-salt", Base64.getEncoder().encodeToString(ipSalt));
         out.set("security.pass-secret", passSecret);
+        out.set("security.auth-version", 2);
         out.set("security.trusted-ops", trustedOperators.stream().map(UUID::toString).toList());
         for (Map.Entry<UUID, PlayerProfile> entry : profiles.entrySet()) {
             String root = "profiles." + entry.getKey();
@@ -428,12 +437,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     p.sendActionBar("§c" + authPrompt(p) + " §7(" + Math.max(0, (AUTH_TIMEOUT_MS - now + loginStarted.getOrDefault(id, now)) / 1000) + "s)");
                 }
             } else {
-                if (profile(p).vanished) {
-                    PotionEffect invisibility = p.getPotionEffect(PotionEffectType.INVISIBILITY);
-                    if (invisibility == null || invisibility.getAmplifier() != 1 || invisibility.getDuration() < 1_000_000)
-                        p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
-                }
                 renderHud(p);
+            }
+            if (profile(p).vanished) {
+                PotionEffect invisibility = p.getPotionEffect(PotionEffectType.INVISIBILITY);
+                if (invisibility == null || invisibility.getAmplifier() != 1 || invisibility.getDuration() < 1_000_000)
+                    p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
             }
         }
         if (!eventNameIsEmpty()) {
@@ -466,7 +475,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             p.removePotionEffect(PotionEffectType.INVISIBILITY);
             p.setPlayerListName(null);
             for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (viewer != p && !profile(viewer).vanished) viewer.showPlayer(this, p);
+                if (viewer != p) {
+                    viewer.showPlayer(this, p);
+                    if (profile(viewer).vanished) p.hidePlayer(this, viewer);
+                }
             }
         }
     }
