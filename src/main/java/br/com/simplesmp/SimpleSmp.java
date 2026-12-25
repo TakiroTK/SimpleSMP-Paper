@@ -1013,13 +1013,24 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             pr.balance = saturatingAdd(pr.balance, price);
         } else {
             if (pr.balance < price) { p.sendMessage("§cSaldo insuficiente. Custa $" + price + "."); return; }
-            ItemStack stack = new ItemStack(material, quantity);
-            if (!p.getInventory().addItem(stack).isEmpty()) { p.sendMessage("§cInventário cheio."); return; }
+            if (!canFit(p, material, quantity)) { p.sendMessage("§cInventário sem espaço suficiente."); return; }
+            p.getInventory().addItem(new ItemStack(material, quantity));
             pr.balance -= price;
         }
         saveData();
         p.sendMessage(PREFIX + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
         openShop(p, sell);
+    }
+
+    private boolean canFit(Player p, Material material, int count) {
+        int remaining = count;
+        int max = material.getMaxStackSize();
+        for (ItemStack stack : p.getInventory().getStorageContents()) {
+            if (stack == null || stack.getType().isAir()) remaining -= max;
+            else if (stack.getType() == material) remaining -= Math.max(0, max - stack.getAmount());
+            if (remaining <= 0) return true;
+        }
+        return false;
     }
 
     private boolean removeItems(Player p, Material material, int count) {
