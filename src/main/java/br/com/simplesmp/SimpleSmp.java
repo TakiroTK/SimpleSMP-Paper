@@ -32,6 +32,9 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -849,6 +852,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedDrop(PlayerDropItemEvent event) {
+        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedConsume(PlayerItemConsumeEvent event) {
+        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedPickup(EntityPickupItemEvent event) {
+        if (event.getEntity() instanceof Player player && isBlocked(player)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         if (isBlocked(event.getPlayer())) event.setCancelled(true);
     }
@@ -976,6 +994,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
+        if (isBlocked(p)) { event.setCancelled(true); return; }
         String menu = guiTypes.get(p.getUniqueId());
         if (menu == null || guiInventories.get(p.getUniqueId()) != event.getView().getTopInventory()) return;
         if (menu.equals("vault")) {
@@ -1052,6 +1071,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
+        if (isBlocked(p)) { event.setCancelled(true); return; }
         Inventory tracked = guiInventories.get(p.getUniqueId());
         if (tracked != null && tracked == event.getView().getTopInventory()) event.setCancelled(true);
     }
