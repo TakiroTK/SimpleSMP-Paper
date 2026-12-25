@@ -38,15 +38,15 @@ jobs:
         if: matrix.minecraft == '26.3'
         run: |
           mkdir -p dist
-          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.0.4.jar
+          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.0.5.jar
           cp README.md LICENSE dist/
-          (cd dist && sha256sum SimpleSMP-Paper-1.0.4.jar > SHA256SUMS)
-          (cd dist && zip -q SimpleSMP-Paper-1.0.4.zip SimpleSMP-Paper-1.0.4.jar README.md LICENSE SHA256SUMS)
+          (cd dist && sha256sum SimpleSMP-Paper-1.0.5.jar > SHA256SUMS)
+          (cd dist && zip -q SimpleSMP-Paper-1.0.5.zip SimpleSMP-Paper-1.0.5.jar README.md LICENSE SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: matrix.minecraft == '26.3'
         with:
-          name: SimpleSMP-Paper-1.0.4
-          path: dist/SimpleSMP-Paper-1.0.4.zip
+          name: SimpleSMP-Paper-1.0.5
+          path: dist/SimpleSMP-Paper-1.0.5.zip
 
   release:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
@@ -56,26 +56,28 @@ jobs:
       - name: Download validated release package
         uses: actions/download-artifact@v4
         with:
-          name: SimpleSMP-Paper-1.0.4
+          name: SimpleSMP-Paper-1.0.5
           path: dist
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.4
-          name: SimpleSMP Paper 1.0.4 — Carmesim Imperial
+          tag_name: v1.0.5
+          name: SimpleSMP Paper 1.0.5 — Temas Automáticos & AntiCheat
           target_commitish: ${{ github.sha }}
           draft: false
           prerelease: false
           generate_release_notes: true
           body: |
-            ## Personalização, Vanish e Segurança
+            ## Temas Automáticos, AntiCheat e Segurança
 
-            O SimpleSMP Paper 1.0.4 adiciona Vanish aprimorado, personalização global e autenticação mais segura.
+            O SimpleSMP Paper 1.0.5 adiciona temas dinâmicos automáticos e verificações de movimento com bypass de operador.
 
             ### Destaques
             - Vanish com invisibilidade II permanente sem partículas e nome oculto do TAB.
-            - Dez temas globais e seis fontes aplicadas à interface dos menus.
+            - Dez temas e seis fontes automáticos por clima, dimensão e ciclo dia/noite; modo manual opcional.
+            - AntiCheat interno conservador para velocidade e hover, com alertas/auditoria e bypass exclusivo para OP; sem punição automática.
             - AutoLogin opt-in, com confirmação de senha, janela de 12 horas e revogação de sessões legadas.
+            - O bypass de OP não libera autenticação nem 2FA.
             - Contas da equipe sempre exigem senha e 2FA.
             - Menus personalizados com rastreamento correto do inventário ativo, limpeza de estado ao fechar e bloqueio de arrastes indevidos.
             - Loja verifica o espaço disponível antes de entregar itens, evitando compras parcialmente gratuitas.
@@ -92,10 +94,10 @@ jobs:
 
             ### Instalação
             1. Baixe o ZIP abaixo.
-            2. Extraia SimpleSMP-Paper-1.0.4.jar.
+            2. Extraia SimpleSMP-Paper-1.0.5.jar.
             3. Coloque o JAR na pasta plugins/ do servidor Paper.
             4. Inicie o servidor. Faça backup de plugins/SimpleSMP/data.yml antes de atualizar.
 
             O pacote inclui JAR, README, licença e checksum SHA-256.
-          files: dist/SimpleSMP-Paper-1.0.4.zip
+          files: dist/SimpleSMP-Paper-1.0.5.zip
           overwrite_files: true
