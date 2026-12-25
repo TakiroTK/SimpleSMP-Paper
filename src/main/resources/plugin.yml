@@ -99,8 +99,8 @@ commands:
   sun: {aliases: [clearweather], description: Limpar o clima em todos os mundos, permission: simplesmp.staff}
   rain: {description: Ativar chuva em todos os mundos, permission: simplesmp.staff}
   thunder: {description: Ativar tempestade em todos os mundos, permission: simplesmp.staff}
-  fly: {description: Alternar voo próprio ou de jogador, permission: simplesmp.staff}
-  speed: {description: Definir velocidade de caminhada e voo, permission: simplesmp.staff}
+  fly: {description: Alternar voo próprio ou de jogador}
+  speed: {description: Definir velocidade própria ou de jogador}
   ptime: {description: Alterar horário apenas para você}
   ptime-reset: {description: Sincronizar horário pessoal com o servidor}
   workbench: {aliases: [craft], description: Abrir bancada de trabalho}
@@ -113,7 +113,7 @@ commands:
   hat: {description: Equipar item da mão como chapéu}
   near: {description: Listar jogadores próximos}
   whois: {description: Consultar informações de jogador, permission: simplesmp.staff}
-  ext: {aliases: [extinguish], description: Apagar fogo próprio ou de jogador, permission: simplesmp.staff}
+  ext: {aliases: [extinguish], description: Apagar fogo próprio ou de jogador}
   feedall: {description: Alimentar todos os jogadores, permission: simplesmp.staff}
   healall: {description: Curar todos os jogadores, permission: simplesmp.staff}
   repair: {aliases: [fix], description: Reparar item segurado ou inventário da equipe}
