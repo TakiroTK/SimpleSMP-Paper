@@ -22,6 +22,7 @@ final class ConfigCache {
     final int resourcePackPort;
     final String resourcePackPublicBaseUrl;
     final List<String> resourcePackMirrors;
+    final Map<String, String> resourcePackExpectedSha256;
     final boolean resourcePackRequired;
     final int resourcePackFormat;
     final String defaultFont;
@@ -47,6 +48,15 @@ final class ConfigCache {
         resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));
         resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
         resourcePackMirrors = List.copyOf(config.getStringList("visual.fonts.server.https-mirrors"));
+        Map<String, String> expected = new LinkedHashMap<>();
+        ConfigurationSection expectedSection = config.getConfigurationSection("visual.fonts.server.expected-sha256");
+        if (expectedSection != null) for (String version : expectedSection.getKeys(false)) {
+            String digest = expectedSection.getString(version, "").trim();
+            if (!digest.isEmpty() && !digest.matches("(?i)[a-f0-9]{64}"))
+                throw new IllegalArgumentException("SHA-256 inválido para resource pack " + version);
+            if (!digest.isEmpty()) expected.put(version, digest.toLowerCase(Locale.ROOT));
+        }
+        resourcePackExpectedSha256 = Map.copyOf(expected);
         resourcePackRequired = config.getBoolean("visual.fonts.required", false);
         resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));
         defaultFont = config.getString("visual.fonts.default", "bitmap");
