@@ -162,6 +162,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     long nextThemeCheck;
     long nextHudRefresh;
     long nextAdaptiveCheck;
+    long nextTransientCleanup;
     long hudRefreshIntervalMs = 2_000L;
     String performanceProfile = "balanced";
     String logo = "simple";
@@ -508,12 +509,15 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         boolean refreshHud = now >= nextHudRefresh;
         if (refreshHud) nextHudRefresh = now + hudRefreshIntervalMs;
-        tpaRequests.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
-        guildInvites.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
-        antiCheatStates.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
-        lastChat.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
-        lastMessage.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
-        lastReply.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+        if (now >= nextTransientCleanup) {
+            nextTransientCleanup = now + 30_000L;
+            tpaRequests.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
+            guildInvites.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
+            antiCheatStates.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+            lastChat.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+            lastMessage.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+            lastReply.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+        }
         if (now >= nextThemeCheck) {
             nextThemeCheck = now + 15_000L;
             if (updateAutomaticAppearance()) {
