@@ -649,8 +649,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         for (World world : Bukkit.getWorlds()) {
             WorldPerformanceBaseline base = performanceWorldDefaults.get(world.getUID());
             if (base == null) continue;
-            world.setViewDistance(base.viewDistance);
-            world.setSimulationDistance(base.simulationDistance);
+            if (world.getViewDistance() != base.viewDistance) world.setViewDistance(base.viewDistance);
+            if (world.getSimulationDistance() != base.simulationDistance) world.setSimulationDistance(base.simulationDistance);
             if (base.sendViewDistance >= 2) world.setSendViewDistance(base.sendViewDistance);
             base.spawnLimits.forEach(world::setSpawnLimit);
             base.spawnIntervals.forEach((category, ticks) -> world.setTicksPerSpawns(category, (int) Math.min(Integer.MAX_VALUE, ticks)));
@@ -676,18 +676,23 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
             int minView = Math.max(2, Math.min(base.viewDistance, configCache.minimumViewDistance));
             int minSimulation = Math.max(2, Math.min(base.simulationDistance, configCache.minimumSimulationDistance));
-            world.setViewDistance(pressured ? minView : base.viewDistance);
-            world.setSimulationDistance(pressured ? minSimulation : base.simulationDistance);
-            if (base.sendViewDistance >= 2) world.setSendViewDistance(pressured ? Math.max(2, Math.min(base.sendViewDistance, minView)) : base.sendViewDistance);
+            int targetView = pressured ? minView : base.viewDistance;
+            int targetSimulation = pressured ? minSimulation : base.simulationDistance;
+            int targetSend = pressured ? Math.max(2, Math.min(base.sendViewDistance, minView)) : base.sendViewDistance;
+            if (world.getViewDistance() != targetView) world.setViewDistance(targetView);
+            if (world.getSimulationDistance() != targetSimulation) world.setSimulationDistance(targetSimulation);
+            if (base.sendViewDistance >= 2 && world.getSendViewDistance() != targetSend) world.setSendViewDistance(targetSend);
             for (SpawnCategory category : base.spawnLimits.keySet()) {
                 int originalLimit = base.spawnLimits.get(category);
                 long originalTicks = base.spawnIntervals.getOrDefault(category, 1L);
                 double capScale = critical ? configCache.criticalMobCapScale : pressured ? configCache.pressuredMobCapScale : 1.0;
                 double tickScale = critical ? configCache.criticalMobIntervalScale : pressured ? configCache.pressuredMobIntervalScale : 1.0;
-                int limit = originalLimit < 0 ? originalLimit : Math.max(1, (int) Math.floor(originalLimit * capScale));
-                int ticks = (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(originalTicks * tickScale)));
-                world.setSpawnLimit(category, pressured ? limit : originalLimit);
-                world.setTicksPerSpawns(category, pressured ? ticks : (int) Math.min(Integer.MAX_VALUE, originalTicks));
+                int limit = originalLimit <= 0 ? originalLimit : Math.max(1, (int) Math.floor(originalLimit * capScale));
+                int ticks = originalTicks <= 0 ? (int) originalTicks : (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(originalTicks * tickScale)));
+                int targetLimit = pressured ? limit : originalLimit;
+                int targetTicks = pressured ? ticks : (int) Math.min(Integer.MAX_VALUE, originalTicks);
+                if (world.getSpawnLimit(category) != targetLimit) world.setSpawnLimit(category, targetLimit);
+                if (world.getTicksPerSpawns(category) != targetTicks) world.setTicksPerSpawns(category, targetTicks);
             }
         }
     }
@@ -703,9 +708,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             PlayerDistanceBaseline base = performancePlayerDefaults.get(id);
             if (high) {
                 highLatencyPlayers.add(id);
-                if (base.viewDistance >= 2) player.setViewDistance(Math.max(2, Math.min(base.viewDistance, configCache.highPingViewDistance)));
-                if (base.simulationDistance >= 2) player.setSimulationDistance(Math.max(2, Math.min(base.simulationDistance, configCache.highPingSimulationDistance)));
-                if (base.sendViewDistance >= 2) player.setSendViewDistance(Math.max(2, Math.min(base.sendViewDistance, configCache.highPingViewDistance)));
+                if (base.viewDistance >= 2) { int target = Math.max(2, Math.min(base.viewDistance, configCache.highPingViewDistance)); if (player.getViewDistance() != target) player.setViewDistance(target); }
+                if (base.simulationDistance >= 2) { int target = Math.max(2, Math.min(base.simulationDistance, configCache.highPingSimulationDistance)); if (player.getSimulationDistance() != target) player.setSimulationDistance(target); }
+                if (base.sendViewDistance >= 2) { int target = Math.max(2, Math.min(base.sendViewDistance, configCache.highPingViewDistance)); if (player.getSendViewDistance() != target) player.setSendViewDistance(target); }
             } else if (wasHigh) {
                 highLatencyPlayers.remove(id);
                 if (base.viewDistance >= 2) player.setViewDistance(base.viewDistance);
@@ -717,6 +722,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     private void updateAdaptivePerformance(long now) {
         if (configCache == null || !configCache.adaptivePerformance) {
+            if (!"manual".equals(performanceProfile)) restoreAdaptiveDefaults();
             performanceProfile = "manual";
             long configured = configCache == null ? 1_000L : configCache.manualHudRefreshMs;
             hudRefreshIntervalMs = Math.max(1_000L, Math.min(1_500L, configured));
