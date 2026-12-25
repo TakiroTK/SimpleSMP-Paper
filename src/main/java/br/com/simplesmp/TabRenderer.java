@@ -16,6 +16,7 @@ final class TabRenderer {
     }
 
     void render(Player player) {
+        plugin.refreshPlayerListName(player);
         var c = themes.palette();
         long frame = System.currentTimeMillis() / 250L;
         String title = switch (plugin.logo == null ? "simple" : plugin.logo.toLowerCase(Locale.ROOT)) {
