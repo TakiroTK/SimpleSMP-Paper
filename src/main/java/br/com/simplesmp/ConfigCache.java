@@ -36,7 +36,7 @@ final class ConfigCache {
         customMuted = config.getString("visual.custom.muted", "&8");
         resourcePackUrl = config.getString("visual.fonts.resource-pack-url", "");
         resourcePackServerEnabled = config.getBoolean("visual.fonts.server.enabled", true);
-        resourcePackBindAddress = config.getString("visual.fonts.server.bind-address", "0.0.0.0");
+        resourcePackBindAddress = config.getString("visual.fonts.server.bind-address", "127.0.0.1");
         resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));
         resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
         resourcePackRequired = config.getBoolean("visual.fonts.required", false);
