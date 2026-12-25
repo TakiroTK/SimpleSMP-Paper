@@ -101,3 +101,12 @@ O workflow do GitHub Actions compila o plugin em cada push e em execução manua
 - Efeitos 3D são partículas nativas de baixo volume durante a autenticação; interfaces 2D usam componentes nativos do Minecraft (TAB, ActionBar e inventários).
 - A interface não injeta shaders, modelos 3D ou fontes TTF no cliente. Para isso seria necessário resource pack.
 - Fontes e símbolos são decorativos; leitores de tela e clientes com fontes limitadas podem renderizar alguns caracteres de forma diferente.
+
+
+## SimpleSMP 1.2.0-1 — ConfigCache
+
+- `ConfigCache` cria um snapshot imutável das opções do `config.yml` na inicialização, na thread principal.
+- FastPing, monitoramento assíncrono, comandos FastPing e perfil adaptativo consomem valores em cache, sem consultar Bukkit Configuration em loops de rede.
+- O tema customizado também lê sua paleta do snapshot em memória.
+- Os destinos FastPing são copiados para uma lista imutável e validados pelo monitor existente. O monitor mede conectividade TCP do host; não redireciona conexões dos jogadores nem reduz magicamente a latência do servidor.
+- Alterações manuais em `config.yml` passam a valer após reiniciar o plugin/servidor nesta versão.
