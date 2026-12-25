@@ -403,7 +403,20 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 case "kits" -> openKits(player);
                 case "admin" -> { if (staffVerified(player)) openAdmin(player); }
                 case "themes" -> { if (staffVerified(player)) openThemes(player); }
-                default -> { /* Preserve vault and inspection views. */ }
+                case "vault" -> {
+                    String owner = guiTargets.get(id);
+                    if (owner != null) {
+                        try { openVault(player, UUID.fromString(owner)); }
+                        catch (IllegalArgumentException ignored) { }
+                    }
+                }
+                case "invsee" -> {
+                    String targetName = guiTargets.get(id);
+                    Player target = targetName == null ? null : Bukkit.getPlayerExact(targetName);
+                    if (target != null && staffVerified(player)) openInvsee(player, target);
+                }
+                default -> { }
+
             }
         }
     }
@@ -1333,10 +1346,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openInvsee(Player staff, Player target) {
-        Inventory inv = Bukkit.createInventory(staff, 45, "§5InvSee: " + target.getName());
-        guiTypes.put(staff.getUniqueId(), "invsee");
-        guiInventories.put(staff.getUniqueId(), inv);
-        guiTargets.put(staff.getUniqueId(), target.getName());
+        Inventory inv = createMenu(staff, "invsee", 45, "§5InvSee: " + target.getName(), target.getName());
         for (int i = 0; i < 36; i++) inv.setItem(i, target.getInventory().getItem(i));
         for (int i = 0; i < 4; i++) inv.setItem(36 + i, target.getInventory().getArmorContents()[i]);
         inv.setItem(40, target.getInventory().getItemInOffHand());
