@@ -11,7 +11,12 @@ final class ConfigCache {
     final boolean adaptivePerformance;
     final long manualHudRefreshMs;
     final String customPrimary, customAccent, customHighlight, customText, customMuted;
-    final String resourcePackUrl;\n    final boolean resourcePackServerEnabled;\n    final String resourcePackBindAddress;\n    final int resourcePackPort;\n    final String resourcePackPublicBaseUrl;\n    final boolean resourcePackRequired;
+    final String resourcePackUrl;
+    final boolean resourcePackServerEnabled;
+    final String resourcePackBindAddress;
+    final int resourcePackPort;
+    final String resourcePackPublicBaseUrl;
+    final boolean resourcePackRequired;
     final int resourcePackFormat;
     final String defaultFont;
     final boolean iconsEnabled;
@@ -29,7 +34,12 @@ final class ConfigCache {
         customHighlight = config.getString("visual.custom.highlight", "&6");
         customText = config.getString("visual.custom.text", "&f");
         customMuted = config.getString("visual.custom.muted", "&8");
-        resourcePackUrl = config.getString("visual.fonts.resource-pack-url", "");\n        resourcePackServerEnabled = config.getBoolean("visual.fonts.server.enabled", true);\n        resourcePackBindAddress = config.getString("visual.fonts.server.bind-address", "0.0.0.0");\n        resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));\n        resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");\n        resourcePackRequired = config.getBoolean("visual.fonts.required", false);
+        resourcePackUrl = config.getString("visual.fonts.resource-pack-url", "");
+        resourcePackServerEnabled = config.getBoolean("visual.fonts.server.enabled", true);
+        resourcePackBindAddress = config.getString("visual.fonts.server.bind-address", "0.0.0.0");
+        resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));
+        resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
+        resourcePackRequired = config.getBoolean("visual.fonts.required", false);
         resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));
         defaultFont = config.getString("visual.fonts.default", "pixel");
         iconsEnabled = config.getBoolean("visual.icons.enabled", true);
