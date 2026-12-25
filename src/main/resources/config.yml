@@ -34,6 +34,13 @@ visual:
       # Cada URL deve servir /simplesmp/resourcepack/26.1.zip até 26.4.zip
       # Exemplos: reverse proxy, Cloudflare Tunnel, R2/CDN ou endpoint HTTPS da MCSh.gg.
       https-mirrors: []
+      # SHA-256 esperado opcional por versão (64 caracteres hexadecimais).
+      # Deixe vazio para calcular automaticamente e registrar no console.
+      expected-sha256:
+        "26.1": ""
+        "26.2": ""
+        "26.3": ""
+        "26.4": ""
     required: true
     pack-format: 84
 
