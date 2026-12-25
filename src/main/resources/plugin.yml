@@ -86,9 +86,9 @@ commands:
   rankup: {description: Evoluir rank}
   setrank: {description: Definir rank, permission: simplesmp.staff}
   kit: {aliases: [kits], description: Usar kit}
-  theme: {aliases: [tema], description: Definir tema visual automático ou manual, permission: simplesmp.staff}
+  theme: {aliases: [tema], description: Definir paleta PumpkinMC automática ou manual, permission: simplesmp.staff}
   themes: {aliases: [temas], description: Selecionar tema, permission: simplesmp.staff}
-  font: {aliases: [fonte], description: Definir fonte automática ou manual, permission: simplesmp.staff}
+  font: {aliases: [fonte], description: Selecionar tipografia Unicode PumpkinMC, permission: simplesmp.staff}
   logo: {aliases: [tablogo], description: Definir logo da lista, permission: simplesmp.staff}
   hud: {description: Alternar HUD}
   day: {description: Definir dia em todos os mundos, permission: simplesmp.staff}
