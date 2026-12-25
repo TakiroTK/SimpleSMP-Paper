@@ -110,3 +110,17 @@ O workflow do GitHub Actions compila o plugin em cada push e em execução manua
 - O tema customizado também lê sua paleta do snapshot em memória.
 - Os destinos FastPing são copiados para uma lista imutável e validados pelo monitor existente. O monitor mede conectividade TCP do host; não redireciona conexões dos jogadores nem reduz magicamente a latência do servidor.
 - Alterações manuais em `config.yml` passam a valer após reiniciar o plugin/servidor nesta versão.
+
+
+## Fontes bitmap personalizadas (1.2.0-1)
+
+O plugin gera um resource pack real em `plugins/SimpleSMP/SimpleSMP-ResourcePack.zip`, com uma fonte bitmap pixelada no namespace `simplesmp:default`. Para o cliente renderizar essa fonte, hospede o ZIP em uma URL HTTPS pública e configure:
+
+```yaml
+visual:
+  fonts:
+    resource-pack-url: "https://seu-host/SimpleSMP-ResourcePack.zip"
+    pack-format: 64
+```
+
+O servidor envia o pacote aos jogadores quando a URL está configurada. Sem hospedagem/URL, a fonte bitmap é gerada localmente, mas os clientes usam a fonte padrão. O valor `pack-format` precisa corresponder à versão do cliente. O estilo `/font pixel` usa a fonte bitmap; `/font smallcaps`, `bold`, `italic` e `monospace` permanecem como alternativas Unicode.
