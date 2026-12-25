@@ -6,7 +6,7 @@ import json, zipfile, hashlib
 
 ROOT = Path("src/main/resources/simplesmp/packs")
 VERSIONS = {"26.1": 84, "26.2": 88, "26.3": [97, 1], "26.4": 104}
-FONT_FILE = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONT_FILE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 GLYPHS = "".join(dict.fromkeys(
     "".join(chr(i) for i in range(32, 127)) +
     "áàâãäéêëíìóôõöúùüçÁÀÂÃÄÉÊËÍÌÓÔÕÖÚÙÜÇñÑºª°•◆◇★✦✓✕→←↑↓"
@@ -17,17 +17,21 @@ def make_atlas(path):
     rows = (len(GLYPHS) + COLS - 1) // COLS
     atlas = Image.new("RGBA", (COLS * CELL, rows * CELL), (0, 0, 0, 0))
     draw = ImageDraw.Draw(atlas)
-    font = ImageFont.truetype(FONT_FILE, 12)
+    font = ImageFont.truetype(FONT_FILE, 11)
     for i, glyph in enumerate(GLYPHS):
         x, y = (i % COLS) * CELL, (i // COLS) * CELL
         if glyph == " ":
             continue
         bounds = draw.textbbox((0, 0), glyph, font=font, stroke_width=0)
         w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-        px = x + (CELL - w) // 2 - bounds[0]
+        # Bitmap providers infer each glyph's advance from its rightmost pixel.
+        # Centering glyphs in a fixed 16px cell makes every letter almost full-width,
+        # which caused the excessive tracking visible in the in-game screenshots.
+        # Left-align each glyph so Minecraft can infer a natural proportional width.
+        px = x + 1 - bounds[0]
         py = y + (CELL - h) // 2 - bounds[1]
-        draw.text((px + 1, py + 1), glyph, font=font, fill=(65, 12, 40, 230))
-        draw.text((px, py), glyph, font=font, fill=(248, 244, 255, 255))
+        draw.text((px + 1, py + 1), glyph, font=font, fill=(55, 8, 22, 190))
+        draw.text((px, py), glyph, font=font, fill=(255, 248, 248, 255))
     atlas.save(path, optimize=True)
 
 def make_icon(path):
