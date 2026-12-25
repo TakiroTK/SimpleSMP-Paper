@@ -9,6 +9,8 @@ import java.util.Map;
 final class PlayerProfile {
     long balance = 500;
     String rank = "Viajante";
+    String customNick;
+    String customTag;
     long xp;
     int kills;
     int deaths;
