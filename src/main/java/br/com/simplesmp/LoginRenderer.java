@@ -1,6 +1,6 @@
 package br.com.simplesmp;
 
-import org.bukkit.entity.Player;
+import org.bukkit.entity.Player;\nimport net.kyori.adventure.title.Title;\nimport java.time.Duration;
 
 /** Persistent authentication screen with a dedicated layout and no timeout countdown. */
 final class LoginRenderer {
@@ -14,6 +14,6 @@ final class LoginRenderer {
         player.setPlayerListHeader("\n"+title+"\n"+c.accent()+fonts.transform("ACESSO PROTEGIDO")+"\n"+c.muted()+"━━━━━━━━━━━━━━━━━━━━━━━━");
         player.setPlayerListFooter("\n"+c.accent()+fonts.transform("AUTENTICAÇÃO OBRIGATÓRIA")+"\n"+c.text()+fonts.transform(prompt)+"\n"+c.muted()+"Sua conta está protegida");
         player.sendActionBar(c.accent()+icons.get("security")+" "+fonts.transform(prompt)+" "+c.muted()+"• LOGIN");
-        player.sendTitle(title,c.accent()+fonts.transform(prompt),0,60,5);
+        player.showTitle(Title.title(fonts.component(title),fonts.component(c.accent()+fonts.transform(prompt)),Title.Times.times(Duration.ZERO,Duration.ofSeconds(4),Duration.ofMillis(500))));
     }
 }
