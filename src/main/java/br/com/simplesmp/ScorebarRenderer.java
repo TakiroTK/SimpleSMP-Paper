@@ -42,8 +42,17 @@ final class ScorebarRenderer {
         }
         if (profile.vanished) bar.append(sep).append("§5👻 ").append(fonts.transform("VANISH"));
         if (plugin.verifiedStaff.contains(player.getUniqueId())) {
-            bar.append(sep).append("§a🛡 ").append(fonts.transform("2FA"));
+            bar.append(sep).append(c.accent()).append("🛡 ").append(fonts.transform("2FA"));
         }
+
+        // Rotating command shortcuts keep the HUD useful without flooding chat.
+        String[] shortcuts = player.hasPermission("simplesmp.staff")
+            ? new String[]{"/menu • /admin • /vanish", "/tp • /gm • /heal", "/theme • /font • /tag"}
+            : new String[]{"/menu • /ajuda • /rank", "/home • /sethome • /spawn", "/tpa • /bal • /clan"};
+        int hint = (int) ((System.currentTimeMillis() / 6_000L) % shortcuts.length);
+        bar.append(sep).append(c.muted()).append("⌘ ")
+            .append(c.text()).append(fonts.transform(shortcuts[hint]));
+
         player.sendActionBar(fonts.component(bar.toString()));
     }
 }
