@@ -11,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -27,6 +29,9 @@ final class ResourcePackServer implements AutoCloseable {
     private final Map<String, String> hashes = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> accepted = ConcurrentHashMap.newKeySet();
     private final java.util.Set<UUID> requested = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, List<String>> deliveryUrls = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> deliveryAttempts = new ConcurrentHashMap<>();
+    private final Map<UUID, String> deliveryVersions = new ConcurrentHashMap<>();
     private HttpServer server;
     private java.util.concurrent.ExecutorService executor;
     private String publicBaseUrl = "";
@@ -106,41 +111,99 @@ final class ResourcePackServer implements AutoCloseable {
     }
 
     void markAccepted(org.bukkit.entity.Player player) {
-        accepted.add(player.getUniqueId());
-        requested.remove(player.getUniqueId());
+        UUID id = player.getUniqueId();
+        accepted.add(id);
+        clearDelivery(id);
     }
 
     void forget(org.bukkit.entity.Player player) {
-        accepted.remove(player.getUniqueId());
-        requested.remove(player.getUniqueId());
+        UUID id = player.getUniqueId();
+        accepted.remove(id);
+        clearDelivery(id);
+    }
+
+    private void clearDelivery(UUID id) {
+        requested.remove(id);
+        deliveryUrls.remove(id);
+        deliveryAttempts.remove(id);
+        deliveryVersions.remove(id);
     }
 
     void offerPack(org.bukkit.entity.Player player) {
         var config = plugin.configCache;
-        if (config == null || !config.resourcePackRequired || accepted.contains(player.getUniqueId())
-                || !requested.add(player.getUniqueId())) return;
-        if (publicBaseUrl.isBlank() || packs.isEmpty()) {
-            requested.remove(player.getUniqueId());
-            player.kickPlayer("SimpleSMP exige o pacote visual, mas falta configurar uma URL HTTPS pública.");
+        UUID id = player.getUniqueId();
+        if (config == null || !config.resourcePackRequired || accepted.contains(id)
+                || !requested.add(id)) return;
+        if (packs.isEmpty()) {
+            clearDelivery(id);
+            player.kickPlayer("SimpleSMP não conseguiu preparar o pacote visual obrigatório. Avise a equipe.");
             return;
         }
         int protocol = ((NetworkClient) player).getProtocolVersion();
         String version = CLIENT_PORTS.get(protocol);
         if (version == null) {
-            requested.remove(player.getUniqueId());
+            clearDelivery(id);
             player.kickPlayer("Versão não suportada pelo pacote visual SimpleSMP. Use 26.1, 26.2, 26.3 ou 26.4.");
             return;
         }
-        String url = publicBaseUrl + ROUTE + version + ".zip";
+        List<String> bases = new ArrayList<>();
+        if (!publicBaseUrl.isBlank()) bases.add(publicBaseUrl);
+        for (String mirror : config.resourcePackMirrors) {
+            try {
+                var uri = java.net.URI.create(mirror);
+                if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null)
+                    bases.add(mirror.replaceAll("/+$", ""));
+                else plugin.getLogger().warning("Mirror ignorado: somente URLs HTTPS completas são aceitas: " + mirror);
+            } catch (IllegalArgumentException ex) {
+                plugin.getLogger().warning("Mirror HTTPS inválido ignorado: " + mirror);
+            }
+        }
+        if (bases.isEmpty()) {
+            clearDelivery(id);
+            player.kickPlayer("Pacote visual indisponível: configure uma URL HTTPS pública.");
+            return;
+        }
+        List<String> urls = bases.stream().distinct()
+            .map(base -> base + ROUTE + version + ".zip").toList();
+        deliveryUrls.put(id, urls);
+        deliveryVersions.put(id, version);
+        deliveryAttempts.put(id, 0);
+        plugin.getLogger().info("Resource pack para " + player.getName() + ": " + urls.size()
+            + " endpoint(s) de entrega disponíveis; versão " + version + ".");
+        sendPack(player, urls, 0);
+    }
+
+    /** Retries the next HTTPS mirror after a client-side download failure. */
+    boolean retryAfterDownloadFailure(org.bukkit.entity.Player player) {
+        UUID id = player.getUniqueId();
+        List<String> urls = deliveryUrls.get(id);
+        Integer current = deliveryAttempts.get(id);
+        if (urls == null || current == null || current + 1 >= urls.size()) return false;
+        int next = current + 1;
+        deliveryAttempts.put(id, next);
+        plugin.getLogger().warning("Falha no download do resource pack para " + player.getName()
+            + "; tentando endpoint alternativo " + (next + 1) + "/" + urls.size() + ".");
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline() && !accepted.contains(id)) sendPack(player, urls, next);
+        }, 20L);
+        return true;
+    }
+
+    private void sendPack(org.bukkit.entity.Player player, List<String> urls, int index) {
+        if (index < 0 || index >= urls.size()) return;
+        String url = urls.get(index);
         try {
             player.setResourcePack(UUID.nameUUIDFromBytes(url.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
-                url, hashes.get(version),
+                url, hashes.get(deliveryVersions.get(player.getUniqueId())),
                 net.kyori.adventure.text.Component.text("SimpleSMP • pacote visual e fonte bitmap obrigatórios"),
                 true);
         } catch (IllegalArgumentException ex) {
-            requested.remove(player.getUniqueId());
-            plugin.getLogger().warning("Não foi possível solicitar o resource pack para " + player.getName() + ": " + ex.getMessage());
-            player.kickPlayer("Não foi possível carregar o pacote visual obrigatório.");
+            plugin.getLogger().warning("Endpoint de resource pack rejeitado para " + player.getName()
+                + ": " + url + " (" + ex.getMessage() + ")");
+            if (!retryAfterDownloadFailure(player)) {
+                clearDelivery(player.getUniqueId());
+                player.kickPlayer("Não foi possível solicitar o pacote visual obrigatório.");
+            }
         }
     }
 
