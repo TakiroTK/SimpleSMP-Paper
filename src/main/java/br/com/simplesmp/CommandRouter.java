@@ -1269,8 +1269,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("auto", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
-            case "font" -> List.of("auto", "bitmap");
+            case "theme", "themes" -> List.of("auto", "scarlet", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
+            case "font" -> List.of("auto", "pixel", "elegant", "mono", "techno", "clean", "italic", "serif");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
