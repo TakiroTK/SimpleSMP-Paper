@@ -146,6 +146,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     final Map<UUID, Inventory> guiInventories = new HashMap<>();
     final Map<UUID, String> guiTargets = new HashMap<>();
     final Map<UUID, Boolean> savedVanish = new HashMap<>();
+    final Map<UUID, AntiCheatState> antiCheatStates = new HashMap<>();
     final Map<String, Integer> pendingEvent = new HashMap<>();
     YamlConfiguration data;
     File dataFile;
@@ -155,6 +156,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     Location eventSpawn;
     String theme = "crimson";
     String font = "smallcaps";
+    String themeMode = "auto";
+    String fontMode = "auto";
+    long nextThemeCheck;
     String logo = "simple";
     boolean maintenance;
     boolean chatLocked;
@@ -186,6 +190,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 getCommand(name).setTabCompleter(router);
             }
         }
+        updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
     }
@@ -291,8 +296,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             guilds.put(key, g);
         }
         theme = data.getString("settings.theme", "crimson");
+        themeMode = data.getString("settings.theme-mode", "auto");
+        if (!Set.of("auto", "manual").contains(themeMode)) themeMode = "auto";
         if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "crimson";
         font = data.getString("settings.font", "smallcaps");
+        fontMode = data.getString("settings.font-mode", "auto");
+        if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";
         if (!Set.of("clean", "normal", "smallcaps", "bold", "runic", "monospace", "serif").contains(font)) font = "smallcaps";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
@@ -358,7 +367,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             writeLocation(out, root + ".base", g.base);
         });
         out.set("settings.theme", theme);
+        out.set("settings.theme-mode", themeMode);
         out.set("settings.font", font);
+        out.set("settings.font-mode", fontMode);
         out.set("settings.logo", logo);
         out.set("settings.maintenance", maintenance);
         out.set("settings.chat-locked", chatLocked);
@@ -377,6 +388,33 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         } catch (IOException ex) {
             getLogger().severe("Não foi possível salvar data.yml com segurança: " + ex.getMessage());
         }
+    }
+
+
+    private boolean updateAutomaticAppearance() {
+        String previousTheme = theme;
+        String previousFont = font;
+        if ("auto".equals(themeMode)) {
+            if (Bukkit.getWorlds().isEmpty()) return false;
+            World world = Bukkit.getWorlds().get(0);
+            long time = Math.floorMod(world.getTime(), 24_000L);
+            if (world.getEnvironment() == World.Environment.NETHER) theme = "crimson";
+            else if (world.getEnvironment() == World.Environment.THE_END) theme = "amethyst";
+            else if (world.isThundering()) theme = "midnight";
+            else if (world.hasStorm()) theme = "ocean";
+            else if (time >= 13_000L && time < 23_000L) theme = "obsidian";
+            else if (time >= 23_000L || time < 1_000L || (time >= 11_000L && time < 13_000L)) theme = "gold";
+            else theme = "forest";
+        }
+        if ("auto".equals(fontMode)) {
+            font = switch (theme) {
+                case "obsidian", "midnight" -> "monospace";
+                case "amethyst", "rose" -> "bold";
+                case "ocean", "ice", "ash", "gold" -> "clean";
+                default -> "smallcaps";
+            };
+        }
+        return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
 
     String prefix() { return "§8┃ " + gradientLegacy(stylize("SimpleSMP", font), theme) + " §6› §f"; }
@@ -429,6 +467,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     private void tick() {
         long now = System.currentTimeMillis();
+        if (now >= nextThemeCheck) {
+            nextThemeCheck = now + 15_000L;
+            if (updateAutomaticAppearance()) Bukkit.getOnlinePlayers().forEach(this::renderHud);
+        }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
             if (!isAuthed(p)) {
@@ -577,6 +619,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         guiInventories.remove(id);
         guiTargets.remove(id);
         savedVanish.remove(id);
+        antiCheatStates.remove(id);
         saveData();
     }
 
