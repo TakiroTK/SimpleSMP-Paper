@@ -38,10 +38,10 @@ visual:
       # SHA-256 esperado opcional por versão (64 caracteres hexadecimais).
       # Deixe vazio para calcular automaticamente e registrar no console.
       expected-sha256:
-        "26.1": "5846c71f5815956f0db181949a496e7a6585211f8956ad077552dc8d1fe93209"
-        "26.2": "4b1b5767a8b062f08242f8c6122354e36979507adbf442f1cdf25bb9b16a0b96"
-        "26.3": "8fe402ddb7203826cb4a03e685c60298e87e265cf13a690655f88578163de0"
-        "26.4": "6a825d7501593ddbd43deb9c3ec471eabb3b692aeb8d6cf1bb4e10489971bdf3"
+        "26.1": "f6c2dbb1b7ef756d63f89ee272e7e1b8cca1651998dcf4a72369d8b14c0933dc"
+        "26.2": "c09afee1b6bddecf34703c129086a9f04cc7f919e0b8152d3ca38c7cd866f7fa"
+        "26.3": "a4caf04f1ba576622d0668917a28e663b175d18d36d81818db297835b06860bb"
+        "26.4": "f084783297c4c3a0ed5ed4334fa1c628e2919d5770d2aac41eb723a15628752b"
     required: true
     pack-format: 84
 
