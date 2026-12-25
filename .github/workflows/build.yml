@@ -32,12 +32,6 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Generate version-specific bitmap resource packs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y fonts-dejavu-core
-          python -m pip install --user Pillow==12.3.0
-          python scripts/build_resource_packs.py
       - name: Compile against Paper ${{ matrix.minecraft }}
         run: mvn --batch-mode --no-transfer-progress clean verify -Dpaper.version=${{ matrix.paper-api }}
       - name: Package release ZIP
@@ -82,7 +76,7 @@ jobs:
             - Tela de autenticação persistente sem expulsão por timeout; título, actionbar e partículas 3D discretas.
             - Nome do jogador oculto no TAB até autenticar e restaurado após login.
             - Bloqueia dano recebido, ataques, movimento, inventário, interação, coleta, descarte e consumo antes de autenticar.
-            - Fontes selecionadas aplicadas às mensagens de retorno dos comandos.
+            - Tipografia Unicode nativa portando as quatro famílias PumpkinMC (SmallCaps, SerifBold, Runic e Clean), sem resource pack.
             - Monitoramento FastPing 24/7 em intervalo configurável; `/fastpingstatus` mostra o destino com menor tempo TCP observado pelo host.
             - AutoLogin compara HMAC do IP apresentado pelo Paper; em proxy, configure forwarding para expor o IP real. Mantém janela de 12 horas e exige 2FA para staff.
             - Gerenciador adaptativo que reduz atualizações cosméticas sob carga, baseado em TPS e uso de memória JVM.
@@ -91,7 +85,7 @@ jobs:
             - `/fastping` testa destinos TCP configurados em segundo plano e indica a menor latência observada pelo host; não redireciona sessões ativas.
             - Redirecionamento real de conexões exige proxy/balanceador, como Velocity, fora do escopo de um plugin Paper isolado.
             - Vanish com invisibilidade II permanente sem partículas e nome oculto do TAB.
-            - Dez temas e seis fontes automáticos por clima, dimensão e ciclo dia/noite; modo manual opcional.
+            - Cinco paletas RGB PumpkinMC (Obsidian Royal, Scarlet Eclipse, Gilded Shadow, Amethyst Blood e Crimson Ash), gradientes animados e seleção automática por clima, dimensão e ciclo dia/noite.
             - AntiCheat interno conservador para velocidade e hover, com alertas/auditoria e bypass exclusivo para OP; sem punição automática.
             - AutoLogin opt-in, com confirmação de senha, janela de 12 horas e revogação de sessões legadas.
             - O bypass de OP não libera autenticação nem 2FA.
@@ -115,43 +109,7 @@ jobs:
             3. Coloque o JAR na pasta plugins/ do servidor Paper.
             4. Inicie o servidor. Faça backup de plugins/SimpleSMP/data.yml antes de atualizar.
 
-            O pacote inclui JAR, README, licença e checksum SHA-256.
+            O pacote inclui JAR, README, licença e checksum SHA-256. Não requer resource pack nem download de textura.
           files: dist/SimpleSMP-Paper-1.2.0-1.zip
           overwrite_files: true
 
-
-  publish-resource-packs:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/')
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - name: Generate version-specific resource packs
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y fonts-dejavu-core
-          python -m pip install Pillow==12.3.0
-          python scripts/build_resource_packs.py
-      - name: Publish public HTTPS download files
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p public-resourcepacks/simplesmp/resourcepack
-          cp src/main/resources/simplesmp/packs/pack-26.1.zip public-resourcepacks/simplesmp/resourcepack/26.1.zip
-          cp src/main/resources/simplesmp/packs/pack-26.2.zip public-resourcepacks/simplesmp/resourcepack/26.2.zip
-          cp src/main/resources/simplesmp/packs/pack-26.3.zip public-resourcepacks/simplesmp/resourcepack/26.3.zip
-          cp src/main/resources/simplesmp/packs/pack-26.4.zip public-resourcepacks/simplesmp/resourcepack/26.4.zip
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public-resourcepacks
-          if git diff --cached --quiet; then
-            echo "Resource packs already up to date."
-          else
-            git commit -m "Publish generated Minecraft resource packs [skip ci]"
-            git push origin "HEAD:${{ github.ref_name }}"
-          fi
