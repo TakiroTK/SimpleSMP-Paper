@@ -486,16 +486,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 + (player.hasPermission("simplesmp.staff") ? "§6" : "§f") + stylize(displayNick(player), font);
     }
     void refreshPlayerListName(Player player) {
-        if (profile(player).vanished) { player.setPlayerListName(""); return; }
-        if (!isAuthed(player)) { player.setPlayerListName(" "); return; }
-        player.setPlayerListName(tabName(player));
+        if (profile(player).vanished) { player.playerListName(visuals.component("")); return; }
+        if (!isAuthed(player)) { player.playerListName(visuals.component(" ")); return; }
+        player.playerListName(visuals.component(tabName(player)));
     }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
     boolean isAuthed(Player p) { return authFlow.authenticated(p); }
     boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
 
     void lock(Player p) {
-        p.setPlayerListName(" ");
+        p.playerListName(visuals.component(" "));
         p.setPlayerListHeader(themeFrameColor() + "\n✦ ◈ ❖  " + gradientLegacy(stylize("SIMPLESMP", font), theme) + "  ❖ ◈ ✦\n"
                 + themeFrameColor() + stylize("ACESSO PROTEGIDO • AUTENTICAÇÃO", font));
         p.setPlayerListFooter(themeFrameColor() + "\n" + stylize("Sua conta está protegida", font) + "\n§7Conclua o login para jogar.");
@@ -659,7 +659,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     void applyVanish(Player p, boolean enabled) {
         if (enabled) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
-            p.setPlayerListName("");
+            p.playerListName(visuals.component(""));
             for (Player viewer : Bukkit.getOnlinePlayers()) {
                 if (viewer != p) viewer.hidePlayer(this, p);
                 if (viewer != p && profile(viewer).vanished) p.hidePlayer(this, viewer);
