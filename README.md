@@ -10,7 +10,7 @@ Requer Java 25 ou superior e Maven. O plugin gera bytecode Java 25 e declara `ap
 mvn verify
 ```
 
-O JAR fica em `target/simplesmp-paper-1.0.1.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar, não uma certificação para um lançamento estável.
+O JAR fica em `target/simplesmp-paper-1.0.2.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar, não uma certificação para um lançamento estável.
 
 ## Recursos portados
 
