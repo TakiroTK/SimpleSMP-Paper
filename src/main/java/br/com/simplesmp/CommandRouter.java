@@ -214,7 +214,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (pr.pinHash == null) {
             validatePin(args[0]);
             pr.pinHash = plugin.hashSecret(args[0]);
-            byte[] raw = new byte[4];
+            byte[] raw = new byte[8];
             new java.security.SecureRandom().nextBytes(raw);
             pr.recoveryHash = plugin.hashSecret(java.util.HexFormat.of().formatHex(raw));
             plugin.verifiedStaff.add(p.getUniqueId());
@@ -932,7 +932,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void validatePassword(String player, String pass) {
-        if (pass.length() < 6) throw new UserError("Senha precisa ter no mínimo 6 caracteres.");
+        if (pass.length() < 8 || pass.length() > 128) throw new UserError("Senha precisa ter entre 8 e 128 caracteres.");
         if (pass.equalsIgnoreCase(player)) throw new UserError("Senha não pode ser igual ao seu nick.");
         if (Set.of("123456", "1234567", "12345678", "654321", "000000", "111111", "qwerty", "abcdef",
                 "password", "senha123", "admin123", "minecraft", "simplesmp").contains(pass.toLowerCase(Locale.ROOT)))
@@ -940,7 +940,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void validatePin(String pin) {
-        if (pin.length() < 4) throw new UserError("PIN deve ter no mínimo 4 caracteres.");
+        if (pin.length() < 6 || pin.length() > 32) throw new UserError("PIN deve ter entre 6 e 32 caracteres.");
         if (Set.of("0000", "1111", "1234", "4321", "123456").contains(pin)) throw new UserError("PIN muito óbvio.");
     }
 
