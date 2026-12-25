@@ -18,19 +18,19 @@ final class FontEngine {
     }
 
     private static int map(int cp,String id) {
-        if (id.equals("clean") || id.equals("normal") || id.equals("custom") || id.equals("pixel") || id.equals("bitmap")) return cp;
-        if (id.equals("runic") || id.equals("gothic") || id.equals("serif") || id.equals("elegant")) {
+        if (id.equals("clean") || id.equals("normal") || id.equals("custom") || id.equals("mono") || id.equals("monospace") || id.equals("italic")) return cp;
+        if (id.equals("runic") || id.equals("gothic")) {
             if(cp>='A'&&cp<='Z') return 0x1D56C+(cp-'A');
             if(cp>='a'&&cp<='z') return 0x1D586+(cp-'a');
             return cp;
         }
-        if (id.equals("bold") || id.equals("serifbold") || id.equals("techno") || id.equals("smallcaps")) {
+        if (id.equals("bold") || id.equals("serifbold") || id.equals("serif") || id.equals("elegant")) {
             if(cp>='A'&&cp<='Z') return 0x1D400+(cp-'A');
             if(cp>='a'&&cp<='z') return 0x1D41A+(cp-'a');
             if(cp>='0'&&cp<='9') return 0x1D7CE+(cp-'0');
             return cp;
         }
-        if (id.equals("mono") || id.equals("monospace") || id.equals("italic")) return cp;
+        if (id.equals("pixel") || id.equals("bitmap") || id.equals("techno") || id.equals("smallcaps")) { /* SmallCaps below */ }
         return switch(Character.toLowerCase(cp)) {
             case 'a'->'ᴀ';case 'b'->'ʙ';case 'c'->'ᴄ';case 'd'->'ᴅ';case 'e'->'ᴇ';
             case 'f'->'ғ';case 'g'->'ɢ';case 'h'->'ʜ';case 'i'->'ɪ';case 'j'->'ᴊ';
