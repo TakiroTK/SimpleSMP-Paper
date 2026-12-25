@@ -536,7 +536,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             updateAdaptivePerformance(now);
         }
         boolean refreshHud = now >= nextHudRefresh;
-        if (refreshHud) nextHudRefresh = now + hudRefreshIntervalMs;
+        if (refreshHud) nextHudRefresh = now + Math.max(1_000L, Math.min(1_500L, hudRefreshIntervalMs));
         if (now >= nextTransientCleanup) {
             nextTransientCleanup = now + 30_000L;
             tpaRequests.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
@@ -619,7 +619,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void updateAdaptivePerformance(long now) {
         if (configCache == null || !configCache.adaptivePerformance) {
             performanceProfile = "manual";
-            hudRefreshIntervalMs = configCache == null ? 2_000L : configCache.manualHudRefreshMs;
+            // ActionBar packets expire client-side; keep the refresh below their
+            // normal visibility timeout so the HUD never blinks out.
+            long configured = configCache == null ? 1_000L : configCache.manualHudRefreshMs;
+            hudRefreshIntervalMs = Math.max(1_000L, Math.min(1_500L, configured));
             return;
         }
         double tps = Bukkit.getTPS()[0];
@@ -629,13 +632,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         double memoryRatio = maxMemory <= 0 ? 0 : (double) usedMemory / maxMemory;
         if (tps >= 19.5 && memoryRatio < 0.78 && online < 80) {
             performanceProfile = "high-performance";
-            hudRefreshIntervalMs = 2_000L;
+            hudRefreshIntervalMs = 1_000L;
         } else if (tps >= 18.0 && memoryRatio < 0.88) {
             performanceProfile = "balanced";
-            hudRefreshIntervalMs = 4_000L;
+            hudRefreshIntervalMs = 1_000L;
         } else {
             performanceProfile = "conservative";
-            hudRefreshIntervalMs = 8_000L;
+            hudRefreshIntervalMs = 1_500L;
         }
     }
 
@@ -926,9 +929,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         String clan = pr.clan == null ? "" : "§6[" + pr.clan + "] ";
         String rankTag = rankTagLegacy(prefix);
         String customTag = displayTag(p);
-        String nick = stylize(displayNick(p), font);
-        String line = rankTag + " §8│ " + customTag + clan
-                + (p.hasPermission("simplesmp.staff") ? "§6" : "§f") + nick + " §6› §f" + stylizeLegacy(message);
+        String nick = gradientLegacy(stylize(displayNick(p), font), theme);
+        VisualEngine.Palette chatPalette = visuals.palette();
+        String line = chatPalette.muted() + rankTag + " §8│ " + customTag + clan
+                + (p.hasPermission("simplesmp.staff") ? chatPalette.accent() : chatPalette.text())
+                + nick + " " + chatPalette.highlight() + "› " + chatPalette.text() + stylizeLegacy(message);
         Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage(line));
         getLogger().info("[CHAT] [" + prefix + "] " + displayNick(p) + ": " + message);
     }
