@@ -92,6 +92,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "rank" -> rank(sender);
                 case "rankup" -> rankUp(player(authed(sender)));
                 case "setrank" -> setRank(sender, args);
+                case "itemban" -> itemBan(sender, args);
+                case "itemlimit" -> itemLimit(sender, args);
                 case "nick" -> nick(sender, args);
                 case "tag" -> tag(sender, args);
                 case "theme" -> theme(sender, args);
@@ -1081,12 +1083,69 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         PlayerProfile pr = plugin.profile(p);
         int i = rankIndex(pr.rank);
         if (i >= SimpleSmp.RANKS.length - 1) { sendStyled(p, "§6Você já está no rank máximo."); return; }
-        if (pr.balance < SimpleSmp.RANK_COST[i + 1]) { sendStyled(p, "§cVocê precisa de $" + SimpleSmp.RANK_COST[i + 1] + "."); return; }
+        if (pr.xp < SimpleSmp.RANK_XP[i + 1]) {
+            sendStyled(p, "§cXP insuficiente: " + pr.xp + "/" + SimpleSmp.RANK_XP[i + 1] + " XP.");
+            return;
+        }
+        if (pr.balance < SimpleSmp.RANK_COST[i + 1]) {
+            sendStyled(p, "§cSaldo insuficiente: $" + pr.balance + "/$" + SimpleSmp.RANK_COST[i + 1] + ".");
+            return;
+        }
         pr.balance -= SimpleSmp.RANK_COST[i + 1];
         pr.rank = SimpleSmp.RANKS[i + 1];
         pr.xp = Math.max(pr.xp, SimpleSmp.RANK_XP[i + 1]);
         plugin.saveData();
         Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " evoluiu para " + pr.rank + "!");
+    }
+
+
+    private void itemBan(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/itemban <add|remove|list> [item]");
+        List<String> banned = new ArrayList<>(plugin.getConfig().getStringList("items.banned"));
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "list" -> sendStyled(sender, banned.isEmpty()
+                    ? "§aNenhum item banido."
+                    : "§cItens banidos: §f" + String.join(", ", banned));
+            case "add", "remove" -> {
+                need(args, 2, "/itemban <add|remove> <material>");
+                Material material = Material.matchMaterial(args[1].toUpperCase(Locale.ROOT));
+                if (material == null || material.isAir()) throw new UserError("Material inválido. Use o ID Bukkit, ex.: ELYTRA.");
+                boolean changed;
+                if (args[0].equalsIgnoreCase("add")) {
+                    changed = banned.stream().noneMatch(value -> value.equalsIgnoreCase(material.name()));
+                    if (changed) banned.add(material.name());
+                } else {
+                    changed = banned.removeIf(value -> value.equalsIgnoreCase(material.name()));
+                }
+                if (!changed) throw new UserError("O item já estava nesse estado.");
+                plugin.getConfig().set("items.banned", banned);
+                plugin.saveConfig();
+                if (args[0].equalsIgnoreCase("add")) {
+                    for (Player online : Bukkit.getOnlinePlayers()) plugin.enforceItemRules(online);
+                }
+                sendStyled(sender, args[0].equalsIgnoreCase("add")
+                        ? "§cItem banido: " + material.name()
+                        : "§aBanimento removido: " + material.name());
+            }
+            default -> throw new UserError("Use add, remove ou list.");
+        }
+    }
+
+    private void itemLimit(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 2, "/itemlimit <totem|mace> <quantidade>");
+        String key = switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "totem", "totem_of_undying" -> "totem";
+            case "mace" -> "mace";
+            default -> throw new UserError("Tipo inválido. Use totem ou mace.");
+        };
+        int amount = Integer.parseInt(args[1]);
+        if (amount < 0 || amount > 64) throw new UserError("O limite deve ficar entre 0 e 64.");
+        plugin.getConfig().set("items.limits." + key, amount);
+        plugin.saveConfig();
+        for (Player online : Bukkit.getOnlinePlayers()) plugin.enforceItemRules(online);
+        sendStyled(sender, "§aLimite de " + key + " definido para " + amount + " por jogador.");
     }
 
     private void setWorldTime(CommandSender sender, long time) {
