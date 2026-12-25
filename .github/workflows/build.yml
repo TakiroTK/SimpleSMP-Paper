@@ -36,7 +36,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y fonts-dejavu-core
-          python -m pip install --user pillow
+          python -m pip install --user Pillow==12.3.0
           python scripts/build_resource_packs.py
       - name: Compile against Paper ${{ matrix.minecraft }}
         run: mvn --batch-mode --no-transfer-progress clean verify -Dpaper.version=${{ matrix.paper-api }}
@@ -135,7 +135,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y fonts-dejavu-core
-          python -m pip install pillow
+          python -m pip install Pillow==12.3.0
           python scripts/build_resource_packs.py
       - name: Publish public HTTPS download files
         env:
