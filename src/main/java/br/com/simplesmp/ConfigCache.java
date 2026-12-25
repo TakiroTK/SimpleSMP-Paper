@@ -16,15 +16,6 @@ final class ConfigCache {
     final long manualHudRefreshMs;
     final String customPrimary, customAccent, customHighlight, customText, customMuted;
     final Map<String, VisualEngine.Palette> customThemes;
-    final String resourcePackUrl;
-    final boolean resourcePackServerEnabled;
-    final String resourcePackBindAddress;
-    final int resourcePackPort;
-    final String resourcePackPublicBaseUrl;
-    final List<String> resourcePackMirrors;
-    final Map<String, String> resourcePackExpectedSha256;
-    final boolean resourcePackRequired;
-    final int resourcePackFormat;
     final String defaultFont;
     final boolean iconsEnabled;
 
@@ -42,25 +33,6 @@ final class ConfigCache {
         customText = config.getString("visual.custom.text", "&f");
         customMuted = config.getString("visual.custom.muted", "&8");
         customThemes = loadThemes(config.getConfigurationSection("visual.themes"));
-        resourcePackUrl = config.getString("visual.fonts.resource-pack-url", "");
-        resourcePackServerEnabled = config.getBoolean("visual.fonts.server.enabled", false);
-        resourcePackBindAddress = config.getString("visual.fonts.server.bind-address", "127.0.0.1");
-        resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));
-        resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
-        resourcePackMirrors = java.util.stream.Stream.concat(
-            java.util.stream.Stream.of("https://raw.githubusercontent.com/TakiroTK/SimpleSMP-Paper/7449c55dc14e65032652e69b0e7d4dda7a64c0b5/public-resourcepacks"),
-            config.getStringList("visual.fonts.server.https-mirrors").stream()
-        ).distinct().toList();
-        Map<String, String> expected = new LinkedHashMap<>();
-        ConfigurationSection expectedSection = config.getConfigurationSection("visual.fonts.server.expected-sha256");
-        // Bukkit treats dots in YAML keys as path separators. Thus "26.1" can
-        // appear as nested sections ("26" -> "1") instead of one direct key.
-        // Flatten the complete subtree so version identifiers are reconstructed
-        // before validating their optional SHA-256 values.
-        if (expectedSection != null) loadExpectedSha256(expectedSection, "", expected, plugin);
-        resourcePackExpectedSha256 = Map.copyOf(expected);
-        resourcePackRequired = config.getBoolean("visual.fonts.required", false);
-        resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));
         defaultFont = config.getString("visual.fonts.default", "bitmap");
         iconsEnabled = config.getBoolean("visual.icons.enabled", true);
     }
