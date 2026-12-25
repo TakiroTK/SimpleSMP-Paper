@@ -825,14 +825,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
         String currentHash = currentIpHash(p);
-        boolean remembered = !p.hasPermission("simplesmp.staff") && pr.autoLogin
+        boolean remembered = !(p.isOp() || p.hasPermission("simplesmp.staff")) && pr.autoLogin
                 && pr.lastIpHash != null && currentHash != null
                 && constantEquals(pr.lastIpHash, currentHash)
                 && pr.lastAuth > 0 && System.currentTimeMillis() - pr.lastAuth <= AUTH_TTL_MS;
         if (pr.passwordHash == null) {
             lock(p);
-        } else if (p.hasPermission("simplesmp.staff")) {
-            // Staff never bypass password or 2FA through AutoLogin.
+        } else if (p.isOp() || p.hasPermission("simplesmp.staff")) {
+            // OP and staff accounts always require the 2FA stage; AutoLogin never applies.
             lock(p);
         } else if (remembered) {
             authenticated.add(id);
