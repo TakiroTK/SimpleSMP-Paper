@@ -11,10 +11,10 @@ final class VisualEngine {
     private final TabRenderer tab;
     private final LoginRenderer login;
     private final ScorebarRenderer scorebar;
-    private final WorldEffectRenderer effects;
+    private final WorldEffectRenderer effects;\n    private final DualRenderCore core;
 
     VisualEngine(SimpleSmp plugin) {
-        this.plugin = plugin;
+        this.plugin = plugin;\n        this.core = new DualRenderCore(plugin);
         this.themes = new ThemeEngine(plugin);
         this.fonts = new FontEngine(plugin);
         this.symbols = new SymbolRegistry(plugin);
