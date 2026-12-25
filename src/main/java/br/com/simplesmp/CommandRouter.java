@@ -210,6 +210,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         need(args, 1, "/2fa <pin>");
         if (!p.hasPermission("simplesmp.staff")) throw new UserError("2FA disponível apenas para equipe.");
         PlayerProfile pr = plugin.profile(p);
+        long authNow = System.currentTimeMillis();
+        if (pr.loginLockedUntil > authNow) throw new UserError("Autenticação temporariamente bloqueada. Aguarde " + ((pr.loginLockedUntil - authNow + 999) / 1000) + "s.");
         if (!plugin.passwordVerified.contains(p.getUniqueId())) throw new UserError("Faça /login <senha> antes de confirmar o 2FA.");
         if (pr.pinHash == null) {
             validatePin(args[0]);
@@ -230,9 +232,20 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.unlock(p);
             sender.sendMessage("§eCódigo de recuperação utilizado e invalidado. Gere um novo em caso de necessidade.");
         } else {
+            pr.failedLogins++;
             plugin.record(p.getName() + " | Falha 2FA");
-            throw new UserError("PIN ou código de recuperação inválido.");
+            if (pr.failedLogins >= 5) {
+                pr.failedLogins = 0;
+                pr.loginLockedUntil = authNow + 300_000L;
+                plugin.passwordVerified.remove(p.getUniqueId());
+                plugin.saveData();
+                throw new UserError("5 falhas de 2FA. Acesso bloqueado por 5 minutos; faça login novamente após o prazo.");
+            }
+            plugin.saveData();
+            throw new UserError("PIN ou código de recuperação inválido (" + pr.failedLogins + "/5).");
         }
+        pr.failedLogins = 0;
+        pr.loginLockedUntil = 0L;
         plugin.trustedOperators.add(p.getUniqueId());
         plugin.saveData();
     }
