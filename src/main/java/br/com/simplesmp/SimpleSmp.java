@@ -448,7 +448,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (Bukkit.getWorlds().isEmpty()) return false;
             World world = Bukkit.getWorlds().get(0);
             long time = Math.floorMod(world.getTime(), 24_000L);
-            if (world.getEnvironment() == World.Environment.NETHER) theme = "crimson";
+            if (world.getEnvironment() == World.Environment.NETHER) theme = "scarlet";
             else if (world.getEnvironment() == World.Environment.THE_END) theme = "amethyst";
             else if (world.isThundering()) theme = "ash";
             else if (world.hasStorm()) theme = "scarlet";
