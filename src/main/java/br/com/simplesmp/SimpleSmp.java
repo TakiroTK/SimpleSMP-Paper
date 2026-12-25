@@ -943,10 +943,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private Inventory createMenu(Player p, String type, int size, String title, String target) {
-        guiTypes.put(p.getUniqueId(), type);
-        if (target != null) guiTargets.put(p.getUniqueId(), target);
-        else guiTargets.remove(p.getUniqueId());
-        return Bukkit.createInventory(p, size, title);
+        Inventory inventory = Bukkit.createInventory(p, size, title);
+        UUID id = p.getUniqueId();
+        guiTypes.put(id, type);
+        guiInventories.put(id, inventory);
+        if (target != null) guiTargets.put(id, target);
+        else guiTargets.remove(id);
+        return inventory;
     }
 
     private void decorate(Inventory inv) {
@@ -954,6 +957,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Material even;
         Material odd;
         switch (theme) {
+            case "crimson" -> {
+                corner = Material.REDSTONE_BLOCK;
+                even = Material.RED_STAINED_GLASS_PANE;
+                odd = Material.BLACK_STAINED_GLASS_PANE;
+            }
             case "eclipse" -> {
                 corner = Material.MAGENTA_STAINED_GLASS_PANE;
                 even = Material.RED_STAINED_GLASS_PANE;
@@ -965,13 +973,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
             case "ash" -> {
-                corner = Material.RED_STAINED_GLASS_PANE;
-                even = Material.PURPLE_STAINED_GLASS_PANE;
-                odd = Material.GRAY_STAINED_GLASS_PANE;
+                corner = Material.GRAY_STAINED_GLASS_PANE;
+                even = Material.RED_STAINED_GLASS_PANE;
+                odd = Material.BLACK_STAINED_GLASS_PANE;
             }
             default -> {
-                corner = Material.YELLOW_STAINED_GLASS_PANE;
-                even = Material.PURPLE_STAINED_GLASS_PANE;
+                corner = Material.REDSTONE_BLOCK;
+                even = Material.RED_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
         }
@@ -1050,9 +1058,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openInvsee(Player staff, Player target) {
-        guiTypes.put(staff.getUniqueId(), "invsee");
-        guiTargets.put(staff.getUniqueId(), target.getName());
         Inventory inv = Bukkit.createInventory(staff, 45, "§5InvSee: " + target.getName());
+        guiTypes.put(staff.getUniqueId(), "invsee");
+        guiInventories.put(staff.getUniqueId(), inv);
+        guiTargets.put(staff.getUniqueId(), target.getName());
         for (int i = 0; i < 36; i++) inv.setItem(i, target.getInventory().getItem(i));
         for (int i = 0; i < 4; i++) inv.setItem(36 + i, target.getInventory().getArmorContents()[i]);
         inv.setItem(40, target.getInventory().getItemInOffHand());
