@@ -3,20 +3,25 @@ package br.com.simplesmp;
 import java.util.Locale;
 import java.util.Map;
 
-/** Palette resolver. Built-ins are stable; server owners can add unlimited named palettes in config.yml. */
+/**
+ * Scarlet-first palette resolver. Every automatic palette keeps a deep red base;
+ * secondary accents may adapt to weather, dimension and time without recoloring
+ * the entire interface away from the SimpleSMP identity.
+ */
 final class ThemeEngine {
     private static final Map<String, VisualEngine.Palette> THEMES = Map.ofEntries(
-        Map.entry("crimson", p("§5","§c","§d","§f","§8")),
-        Map.entry("eclipse", p("§5","§c","§d","§f","§8")),
-        Map.entry("obsidian", p("§8","§7","§c","§f","§0")),
-        Map.entry("gold", p("§6","§e","§c","§f","§8")),
-        Map.entry("amethyst", p("§5","§d","§c","§f","§8")),
-        Map.entry("ocean", p("§3","§b","§f","§9","§8")),
-        Map.entry("forest", p("§2","§a","§e","§f","§8")),
-        Map.entry("rose", p("§5","§d","§c","§f","§8")),
-        Map.entry("midnight", p("§8","§7","§4","§f","§0")),
-        Map.entry("ash", p("§8","§7","§c","§f","§0")),
-        Map.entry("ice", p("§3","§b","§f","§9","§8"))
+        Map.entry("crimson", p("§4","§c","§6","§f","§8")),
+        Map.entry("eclipse", p("§4","§c","§5","§f","§8")),
+        Map.entry("obsidian", p("§8","§c","§4","§f","§0")),
+        Map.entry("gold", p("§4","§c","§6","§f","§8")),
+        Map.entry("amethyst", p("§4","§c","§d","§f","§8")),
+        Map.entry("ocean", p("§4","§c","§b","§f","§8")),
+        Map.entry("forest", p("§4","§c","§a","§f","§8")),
+        Map.entry("rose", p("§4","§c","§d","§f","§8")),
+        Map.entry("midnight", p("§8","§c","§4","§f","§0")),
+        Map.entry("ash", p("§8","§c","§7","§f","§0")),
+        Map.entry("ice", p("§4","§c","§b","§f","§8")),
+        Map.entry("scarlet", p("§4","§c","§6","§f","§8"))
     );
 
     private final SimpleSmp plugin;
@@ -36,9 +41,10 @@ final class ThemeEngine {
     }
 
     String gradient(String input) {
+        if (input == null || input.isEmpty()) return "";
         VisualEngine.Palette palette = palette();
         String[] colors = {palette.primary(), palette.accent(), palette.highlight(), palette.accent()};
-        StringBuilder out = new StringBuilder();
+        StringBuilder out = new StringBuilder(input.length() * 3);
         int n = 0;
         for (int i = 0; i < input.length();) {
             char c = input.charAt(i++);

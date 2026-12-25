@@ -167,7 +167,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     Location spawn;
     Location eventSpawn;
     String theme = "crimson";
-    String font = "bitmap";
+    String font = "pixel";
     String themeMode = "auto";
     String fontMode = "auto";
     long nextThemeCheck;
@@ -718,10 +718,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
             resourcePackServer.markAccepted(event.getPlayer());
             renderHud(event.getPlayer());
-        } else if (configCache != null && configCache.resourcePackRequired
-                && (event.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED
-                || event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD)) {
-            event.getPlayer().kickPlayer("O pacote visual SimpleSMP é obrigatório para entrar.");
+        } else if (configCache != null && configCache.resourcePackRequired) {
+            if (event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD) {
+                if (!resourcePackServer.retryAfterDownloadFailure(event.getPlayer())) {
+                    getLogger().warning("Todos os endpoints do resource pack falharam para "
+                            + event.getPlayer().getName() + ". Verifique HTTPS, status HTTP 200, ZIP e SHA-1.");
+                    event.getPlayer().kickPlayer("Falha ao baixar o pacote visual obrigatório. Tente novamente em instantes ou avise a equipe.");
+                }
+            } else if (event.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED) {
+                event.getPlayer().kickPlayer("O pacote visual SimpleSMP é obrigatório para entrar.");
+            }
         }
     }
 
@@ -1252,8 +1258,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             int amount = Integer.parseInt(OFFERS[i][1]);
             ItemStack item = new ItemStack(material, Math.min(amount, material.getMaxStackSize()));
             ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName(stylizeLegacy(sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
-                    : "§6🛒 " + OFFERS[i][4] + " — $" + OFFERS[i][2]));
+            meta.displayName(visuals.component(stylizeLegacy(sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
+                    : "§6🛒 " + OFFERS[i][4] + " — $" + OFFERS[i][2])));
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER, i);
             item.setItemMeta(meta);
             inv.setItem(OFFER_SLOTS[i], item);
@@ -1310,7 +1316,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private Inventory createMenu(Player p, String type, int size, String title, String target) {
-        Inventory inventory = Bukkit.createInventory(p, size, stylizeLegacy(title));
+        Inventory inventory = Bukkit.createInventory(p, size, visuals.component(stylizeLegacy(title)));
         playThemeEffect(p);
         UUID id = p.getUniqueId();
         guiTypes.put(id, type);
@@ -1394,7 +1400,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void put(Inventory inv, int slot, Material material, String name) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(stylizeLegacy(name));
+        meta.displayName(visuals.component(stylizeLegacy(name)));
         item.setItemMeta(meta);
         inv.setItem(slot, item);
     }
@@ -1499,7 +1505,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         long span = Math.max(1, RANK_XP[i + 1] - RANK_XP[i]);
         long done = Math.max(0, Math.min(span, p.xp - RANK_XP[i]));
         int filled = (int) Math.min(5, done * 5 / span);
-        return "§5[" + "▪".repeat(filled) + "▫".repeat(5 - filled) + "]";
+        return visuals.palette().primary() + "[" + "▪".repeat(filled) + "▫".repeat(5 - filled) + "]";
     }
 
     String rankTagLegacy(String rank) {
@@ -1520,11 +1526,24 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String stylizeLegacy(String input) {
         if (input == null || input.isEmpty()) return "";
-        StringBuilder out = new StringBuilder();
+        VisualEngine.Palette palette = visuals.palette();
+        StringBuilder out = new StringBuilder(input.length() + 24);
         for (int i = 0; i < input.length(); i++) {
-            char c = input.charAt(i);
-            if (c == 167 && i + 1 < input.length()) { out.append(c).append(input.charAt(++i)); continue; }
-            out.append(stylize(String.valueOf(c), font));
+            char ch = input.charAt(i);
+            if (ch == 167 && i + 1 < input.length()) {
+                char code = Character.toLowerCase(input.charAt(++i));
+                String mapped = switch (code) {
+                    case '5', '4' -> palette.primary();
+                    case 'd', 'c' -> palette.accent();
+                    case '6', 'e' -> palette.highlight();
+                    case '7', '8' -> palette.muted();
+                    case 'f' -> palette.text();
+                    default -> "§" + code;
+                };
+                out.append(mapped);
+                continue;
+            }
+            out.append(stylize(String.valueOf(ch), font));
         }
         return out.toString();
     }

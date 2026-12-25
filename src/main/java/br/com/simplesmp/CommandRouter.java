@@ -347,18 +347,31 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setFont(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/font <auto|bitmap>");
+        need(args, 1, "/font <auto|pixel|elegant|mono|techno|clean|italic|serif>");
         String value = args[0].toLowerCase(Locale.ROOT);
-        if (!value.equals("auto") && !value.equals("bitmap"))
-            throw new UserError("A tipografia agora usa a fonte bitmap oficial do pacote SimpleSMP. Use /font bitmap ou /font auto.");
-        plugin.font = "bitmap";
-        plugin.fontMode = value.equals("auto") ? "auto" : "manual";
+        if (value.equals("auto")) {
+            plugin.fontMode = "auto";
+            plugin.updateAutomaticAppearance();
+        } else {
+            if (!Set.of("pixel", "bitmap", "elegant", "mono", "monospace", "techno",
+                    "clean", "normal", "custom", "italic", "serif", "runic", "bold", "smallcaps").contains(value))
+                throw new UserError("Fonte desconhecida. Use pixel, elegant, mono, techno, clean, italic, serif ou auto.");
+            plugin.font = switch (value) {
+                case "bitmap" -> "pixel";
+                case "monospace" -> "mono";
+                case "normal", "custom" -> "clean";
+                case "runic" -> "serif";
+                case "bold", "smallcaps" -> "techno";
+                default -> value;
+            };
+            plugin.fontMode = "manual";
+        }
         plugin.saveData();
         Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
         plugin.refreshOpenMenus();
         sendStyled(sender, value.equals("auto")
-            ? "§aFonte bitmap automática ativada."
-            : "§aFonte bitmap SimpleSMP ativada.");
+            ? "§aTipografia automática ativada."
+            : "§aFonte SimpleSMP alterada para: §c" + plugin.font + "§a.");
     }
 
     private void logout(CommandSender sender) {
@@ -1256,8 +1269,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("auto", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
-            case "font" -> List.of("auto", "bitmap");
+            case "theme", "themes" -> List.of("auto", "scarlet", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
+            case "font" -> List.of("auto", "pixel", "elegant", "mono", "techno", "clean", "italic", "serif");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
