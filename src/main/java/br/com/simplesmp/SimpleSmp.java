@@ -1127,7 +1127,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return Math.max(1, eventMultiplier);
     }
 
-    private boolean eventNameIsEmpty() { return eventName == null || eventName.isBlank(); }
+    boolean eventNameIsEmpty() { return eventName == null || eventName.isBlank(); }
 
     void startEvent(String raw, int seconds) {
         String preset = raw.toLowerCase(Locale.ROOT);
