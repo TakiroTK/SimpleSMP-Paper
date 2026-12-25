@@ -360,8 +360,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.setGameMode(GameMode.ADVENTURE);
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 1_000_000, 1, false, false, false));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 1_000_000, 127, false, false, false));
-        p.sendTitle("§c§lSIMPLESMP", "§6" + authPrompt(p), 5, 70, 10);
-        p.sendActionBar("§c" + authPrompt(p));
+        String stageTheme = p.hasPermission("simplesmp.staff") ? "§c" : "§6";
+        p.sendTitle("§6❖ " + gradientLegacy("SIMPLESMP", theme) + " §6❖", stageTheme + stylize(authPrompt(p), font), 5, 80, 10);
+        p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7(" + authSeconds(p) + "s)");
     }
 
     String authPrompt(Player p) {
@@ -381,8 +382,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.removePotionEffect(PotionEffectType.SLOWNESS);
         GameMode previous = savedGameModes.remove(p.getUniqueId());
         if (previous != null) p.setGameMode(previous);
-        p.sendTitle("§6§lBEM-VINDO", "§aSessão autenticada!", 5, 45, 15);
-        p.sendMessage(PREFIX + "Autenticação concluída. Use /menu ou /ajuda.");
+        p.sendTitle(gradientLegacy("BEM-VINDO", theme), "§aSessão autenticada com sucesso!", 5, 45, 15);
+        p.sendMessage(PREFIX + "Bem-vindo de volta!");
+        p.sendMessage(PREFIX + "Abra a Central com /menu ou veja /ajuda.");
         if (p.isOp() && passwordVerified.contains(p.getUniqueId())) verifiedStaff.add(p.getUniqueId());
     }
 
@@ -430,19 +432,37 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void renderHud(Player p) {
         PlayerProfile pr = profile(p);
         if (pr.hud || pr.frozen) {
-            String text = "§6" + pr.rank + " §5[" + rankProgress(pr) + "] §8• §e✦ $" + pr.balance;
-            if (pr.clan != null) text += " §8• §6[" + pr.clan + "]";
-            if (pr.vanished) text += " §8• §5VANISH";
+            String text = rankTagLegacy(pr.rank) + " " + rankMiniProgress(pr)
+                    + " §8• §6✦ $" + pr.balance;
+            if (pr.clan != null) text += " §8• §6[" + stylize(pr.clan, font) + "]";
+            if (pr.vanished) text += " §8• §5👻 VANISH";
+            else if (p.hasPermission("simplesmp.staff") && isAuthed(p)) text += " §8• §a🛡 2FA";
             if (pr.frozen) text = "§b❄ CONGELADO PARA TELAGEM — AGUARDE A STAFF ❄";
             p.sendActionBar(text);
         }
-        String title = theme.equals("eclipse") ? "§c§l🩸 ECLIPSE ESCARLATE 🩸" : "§6§l♛ SIMPLE SMP ♛";
-        p.setPlayerListHeader("§8§m────────────────────────\n" + title + "\n§7SMP • Clãs • Economia • Eventos");
-        p.setPlayerListFooter("§6Online §f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
-                + " §8• §6Ping §f" + p.getPing() + "ms\n§8Use /menu para abrir a central.");
+        String title;
+        if (theme.equals("eclipse") && !eventNameIsEmpty()) title = "§c§l🩸 ECLIPSE ESCARLATE 🩸";
+        else if ("eclipse".equals(logo)) title = "§c§l⚔ ECLIPSE ROYAL ⚔";
+        else if ("arcane".equals(logo)) title = "§5§l❖ ARCANO & OURO ❖";
+        else title = "§6§l♛ SIMPLESMP ♛";
+        String frame = themeFrameColor();
+        String header = "\n" + "§6✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
+                + "§7" + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
+        String banner = eventBanner();
+        if (banner != null) header += frame + banner + "\n";
+        header += frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯";
+        String pingColor = p.getPing() <= 70 ? "§a" : p.getPing() <= 150 ? "§6" : "§c";
+        String footer = "\n" + frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n"
+                + "§6♛ Online " + "§f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
+                + "  §8•  §6⚡ Ping " + pingColor + p.getPing() + "ms\n"
+                + "§6⚙ TPS §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + "\n"
+                + "§6✦ ◈  " + frame + "⎯⎯⎯⎯⎯⎯⎯⎯  §6❖ ◈ ✦";
+        p.setPlayerListHeader(header);
+        p.setPlayerListFooter(footer);
         String clan = pr.clan == null ? "" : " §6[" + pr.clan + "]";
-        p.setPlayerListName((p.hasPermission("simplesmp.staff") ? "§6" : "§f") + pr.rank + clan + " §8│ "
-                + (pr.afk ? "§7[AFK] " : "") + p.getName());
+        p.setPlayerListName(rankTagLegacy(pr.rank) + clan + " §8│ "
+                + (p.hasPermission("simplesmp.staff") ? "§6🛡 " : "")
+                + (pr.afk ? "§7[AFK] " : "") + "§f" + p.getName());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -585,7 +605,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         lastMessage.put(p.getUniqueId(), message.trim());
         String prefix = (pr.rank == null ? "Viajante" : pr.rank);
         String clan = pr.clan == null ? "" : "§6[" + pr.clan + "] ";
-        Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage("§8[" + prefix + "] " + clan
+        Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage(rankTagLegacy(prefix) + " §8│ " + clan
                 + (p.hasPermission("simplesmp.staff") ? "§6" : "§f") + p.getName() + " §6› §f" + message));
         getLogger().info("[CHAT] [" + prefix + "] " + p.getName() + ": " + message);
     }
@@ -775,6 +795,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         Bukkit.broadcastMessage(PREFIX + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
         if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
+        if ("eclipse".equals(preset) || "lua".equals(preset) || "bloodmoon".equals(preset)) {
+            for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(gradientLegacy(eventName, "eclipse"),
+                    "§6" + eventPhase + " • " + eventSeconds + "s • " + eventMultiplier + "x XP/Rubis", 10, 65, 15);
+        }
     }
 
     void advanceEvent() {
@@ -818,34 +842,35 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openHub(Player p) {
-        Inventory inv = createMenu(p, "hub", 27, "§5♛ Central SimpleSMP ♛", null);
+        Inventory inv = createMenu(p, "hub", 27, "§6♛ " + gradientLegacy("Central SimpleSMP", theme) + " ♛", null);
         decorate(inv);
         put(inv, 4, Material.NETHER_STAR, "§6♛ " + p.getName() + " • " + profile(p).rank + " • $" + profile(p).balance);
-        put(inv, 10, Material.EMERALD, "§aLoja: Comprar");
-        put(inv, 11, Material.GOLD_INGOT, "§6Loja: Vender");
-        put(inv, 12, Material.IRON_SWORD, "§cKits do Servidor");
-        put(inv, 13, Material.ENDER_CHEST, "§5Baú do Fim Virtual");
-        put(inv, 14, Material.BEACON, "§dEvento / Spawn");
-        put(inv, 15, Material.EXPERIENCE_BOTTLE, "§6Subir Rank");
-        put(inv, 16, Material.SHIELD, "§5Clãs • /clan");
+        put(inv, 10, Material.EMERALD, "§a🛒 Loja: Comprar");
+        put(inv, 11, Material.GOLD_INGOT, "§6💰 Loja: Vender");
+        put(inv, 12, Material.IRON_SWORD, "§c⚔ Kits do Servidor");
+        put(inv, 13, Material.ENDER_CHEST, "§5◈ Baú do Fim Virtual");
+        put(inv, 14, Material.BEACON, eventBanner() == null ? "§d✦ Evento / Spawn" : "§d" + eventBanner());
+        put(inv, 15, Material.EXPERIENCE_BOTTLE, "§6♛ Subir Rank (/rankup)");
+        Guild clan = guildOf(p.getUniqueId());
+        put(inv, 16, Material.SHIELD, clan == null ? "§5🛡 /clan criar <TAG> <Nome>" : "§5🛡 Clã [" + clan.tag + "]");
         p.openInventory(inv);
     }
 
     void openShop(Player p, boolean sell) {
-    Inventory inv = createMenu(p, "shop", 54, sell ? "§5❖ Loja SimpleSMP • VENDER ❖" : "§5❖ Loja SimpleSMP • COMPRAR ❖", Boolean.toString(sell));
+        Inventory inv = createMenu(p, "shop", 54, sell ? "§5❖ Loja SimpleSMP • VENDER ❖" : "§5❖ Loja SimpleSMP • COMPRAR ❖", Boolean.toString(sell));
         decorate(inv);
-        put(inv, 4, Material.SUNFLOWER, "§6Saldo: $" + profile(p).balance + " Rubis");
-        put(inv, 48, Material.PAPER, "§5/sell • /sellall • /menu");
-        put(inv, 49, sell ? Material.GOLD_INGOT : Material.EMERALD, sell ? "§6Alternar: Comprar" : "§aAlternar: Vender");
-        put(inv, 50, Material.NETHER_STAR, "§6Entrega imediata");
+        put(inv, 4, Material.SUNFLOWER, "§6✦ Saldo: $" + profile(p).balance + " Rubis");
+        put(inv, 48, Material.CRIMSON_SIGN, "§5◈ /sell • /sellall • /menu");
+        put(inv, 49, sell ? Material.GOLD_INGOT : Material.EMERALD, sell ? "§6🔄 COMPRAR (Clique p/ VENDER)" : "§a🔄 VENDER (Clique p/ COMPRAR)");
+        put(inv, 50, Material.NETHER_STAR, "§6✦ Entrega Imediata ✦");
         for (int i = 0; i < OFFERS.length; i++) {
             Material material = Material.matchMaterial(OFFERS[i][0]);
             if (material == null) continue;
             int amount = Integer.parseInt(OFFERS[i][1]);
             ItemStack item = new ItemStack(material, Math.min(amount, material.getMaxStackSize()));
             ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName((sell ? "§aVender " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
-                    : "§6Comprar " + OFFERS[i][4] + " — $" + OFFERS[i][2]));
+            meta.setDisplayName((sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
+                    : "§6🛒 " + OFFERS[i][4] + " — $" + OFFERS[i][2]));
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER, i);
             item.setItemMeta(meta);
             inv.setItem(OFFER_SLOTS[i], item);
@@ -856,39 +881,45 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     void openKits(Player p) {
         Inventory inv = createMenu(p, "kits", 27, "§c⚔ Kits SimpleSMP ⚔", null);
         decorate(inv);
-        put(inv, 10, Material.IRON_SWORD, "§fKit Inicial (30m)");
-        put(inv, 12, Material.DIAMOND_SWORD, "§cKit Combate PvP (30m)");
-        put(inv, 14, Material.IRON_PICKAXE, "§5Kit Minerador (30m)");
-        put(inv, 16, Material.GOLDEN_CARROT, "§6Kit Fazendeiro (30m)");
+        put(inv, 10, Material.IRON_SWORD, "§f⚔ Kit Inicial (30m)");
+        put(inv, 12, Material.DIAMOND_SWORD, "§c🛡 Kit Combate PvP (30m)");
+        put(inv, 14, Material.IRON_PICKAXE, "§5⛏ Kit Minerador (30m)");
+        put(inv, 16, Material.GOLDEN_CARROT, "§6🌱 Kit Fazendeiro (30m)");
         p.openInventory(inv);
     }
 
     void openAdmin(Player p) {
         Inventory inv = createMenu(p, "admin", 27, "§5🛡 Painel Staff SimpleSMP", null);
         decorate(inv);
-        put(inv, 10, Material.LEVER, "§6Manutenção: " + (maintenance ? "ON" : "OFF"));
-        put(inv, 11, Material.BARRIER, "§6Chat Global: " + (chatLocked ? "TRAVADO" : "ABERTO"));
-        put(inv, 12, Material.ENDER_EYE, eventNameIsEmpty() ? "§5Iniciar Eclipse 10m" : "§cParar evento");
-        put(inv, 13, Material.FEATHER, "§6Executar ClearLag");
-        put(inv, 14, Material.ENDER_PEARL, "§cPuxar Todos");
-        put(inv, 15, Material.PAINTING, "§5Seletor de Temas");
-        put(inv, 16, Material.CHEST, "§aSalvar DB");
+        put(inv, 10, maintenance ? Material.REDSTONE_TORCH : Material.LEVER,
+                (maintenance ? "§c⚠ Manutenção: ON" : "§aManutenção: OFF"));
+        put(inv, 11, Material.BARRIER,
+                chatLocked ? "§c🔒 Chat Global: TRAVADO" : "§aChat Global: ABERTO");
+        put(inv, 12, Material.ENDER_EYE,
+                eventNameIsEmpty() ? "§5Eclipse 2x: INICIAR 10m" : "§cEclipse 2x: PARAR");
+        put(inv, 13, Material.FEATHER, "§6⚙ Executar ClearLag");
+        put(inv, 14, Material.ENDER_PEARL, "§c⚡ Puxar Todos (TpAll)");
+        put(inv, 15, Material.PAINTING, "§5🎨 Seletor de Temas");
+        put(inv, 16, Material.CHEST, "§a💾 Salvar DB (Som: " + (sounds ? "ON" : "OFF") + ")");
         p.openInventory(inv);
     }
 
     void openThemes(Player p) {
         Inventory inv = createMenu(p, "themes", 27, "§5🎨 Temas SimpleSMP 🎨", null);
         decorate(inv);
-        put(inv, 10, Material.NETHER_STAR, "§6Obsidiana Real");
-        put(inv, 11, Material.RED_NETHER_BRICKS, "§cEclipse Escarlate");
-        put(inv, 13, Material.GOLD_BLOCK, "§6Sombra Dourada");
-        put(inv, 15, Material.AMETHYST_SHARD, "§5Ametista & Sangue");
-        put(inv, 16, Material.REDSTONE_BLOCK, "§cCinza & Carmesim");
+        put(inv, 10, Material.NETHER_STAR, "§6Obsidiana Real (Padrão)" + ("obsidian".equals(theme) ? " §a✔" : ""));
+        put(inv, 11, Material.RED_NETHER_BRICKS, "§cEclipse Escarlate" + ("eclipse".equals(theme) ? " §a✔" : ""));
+        put(inv, 13, Material.GOLD_BLOCK, "§6Sombra Dourada" + ("gold".equals(theme) ? " §a✔" : ""));
+        put(inv, 15, Material.AMETHYST_SHARD, "§5Ametista & Sangue" + ("amethyst".equals(theme) ? " §a✔" : ""));
+        put(inv, 16, Material.REDSTONE_BLOCK, "§cCinza & Carmesim" + ("ash".equals(theme) ? " §a✔" : ""));
         p.openInventory(inv);
     }
 
     void openVault(Player viewer, UUID owner) {
-        Inventory inv = createMenu(viewer, "vault", 27, "§5Baú do Fim: " + Bukkit.getOfflinePlayer(owner).getName(), owner.toString());
+        String title = owner.equals(viewer.getUniqueId())
+                ? "§5◈ Seu Baú do Fim ◈"
+                : "§5👁 EnderSee: " + Bukkit.getOfflinePlayer(owner).getName();
+        Inventory inv = createMenu(viewer, "vault", 27, title, owner.toString());
         ItemStack[] contents = profile(owner).vault;
         for (int i = 0; i < contents.length; i++) inv.setItem(i, contents[i]);
         viewer.openInventory(inv);
@@ -1028,6 +1059,85 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         long span = Math.max(1, RANK_XP[i + 1] - RANK_XP[i]);
         long done = Math.max(0, Math.min(span, p.xp - RANK_XP[i]));
         return "★".repeat((int) Math.min(5, done * 5 / span)) + "☆".repeat((int) Math.max(0, 5 - done * 5 / span));
+    }
+
+    String rankMiniProgress(PlayerProfile p) {
+        int i = rankIndex(p.rank);
+        if (i >= RANKS.length - 1) return "§5[★★★★★]";
+        long span = Math.max(1, RANK_XP[i + 1] - RANK_XP[i]);
+        long done = Math.max(0, Math.min(span, p.xp - RANK_XP[i]));
+        int filled = (int) Math.min(5, done * 5 / span);
+        return "§5[" + "▪".repeat(filled) + "▫".repeat(5 - filled) + "]";
+    }
+
+    String rankTagLegacy(String rank) {
+        String st = stylize(rank == null ? "Viajante" : rank, font);
+        return switch (rank == null ? "" : rank.toLowerCase(Locale.ROOT)) {
+            case "viajante" -> "§7◇ " + st;
+            case "iniciado" -> "§d◈ " + st;
+            case "escarlate" -> "§6✦ " + gradientLegacy(st, "eclipse");
+            case "arcano" -> "§5❖ " + gradientLegacy(st, "amethyst");
+            case "soberano" -> "§6♛ " + st;
+            case "imortal" -> "§c⚔ " + gradientLegacy(st, "gold");
+            case "coroa real" -> "§6♛ " + gradientLegacy(st, "obsidian");
+            default -> gradientLegacy(st, theme);
+        };
+    }
+
+    String stylize(String text, String fontName) {
+        if (text == null) return "";
+        if ("clean".equals(fontName) || "normal".equals(fontName)) return text;
+        if ("bold".equals(fontName) || "serif".equals(fontName)) return text.toUpperCase(Locale.ROOT);
+        if ("runic".equals(fontName)) return text.toUpperCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder();
+        for (char c : text.toCharArray()) {
+            char lower = Character.toLowerCase(c);
+            if (lower >= 'a' && lower <= 'z') {
+                String[] small = {"ᴀ","ʙ","ᴄ","ᴅ","ᴇ","ғ","ɢ","ʜ","ɪ","ᴊ","ᴋ","ʟ","ᴍ","ɴ","ᴏ","ᴘ","ǫ","ʀ","s","ᴛ","ᴜ","ᴠ","ᴡ","x","ʏ","ᴢ"};
+                out.append(small[lower - 'a']);
+            } else out.append(c);
+        }
+        return out.toString();
+    }
+
+    String gradientLegacy(String text, String themeName) {
+        String[] colors = switch (themeName) {
+            case "eclipse" -> new String[]{"§c", "§d", "§c", "§5"};
+            case "gold" -> new String[]{"§6", "§e", "§c", "§6"};
+            case "amethyst", "purple" -> new String[]{"§5", "§d", "§c", "§6"};
+            case "ash", "crimson" -> new String[]{"§c", "§5", "§6", "§7"};
+            default -> new String[]{"§c", "§d", "§5", "§6"};
+        };
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        for (char c : text.toCharArray()) {
+            if (!Character.isWhitespace(c)) out.append(colors[i++ % colors.length]);
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    String themeFrameColor() {
+        return switch (theme) {
+            case "eclipse" -> "§8";
+            case "gold" -> "§8";
+            case "amethyst" -> "§8";
+            case "ash" -> "§8";
+            default -> "§8";
+        };
+    }
+
+    String eventBanner() {
+        if (eventNameIsEmpty()) return null;
+        String phase = eventPhase == null ? "ATIVO" : eventPhase;
+        String multiplier = eventMultiplier > 1 ? " • " + eventMultiplier + "x XP/RUBIS" : "";
+        return "§c❖ " + eventName + " §8• " + phase + " §8• " + eventSeconds / 60 + ":" + String.format(Locale.ROOT, "%02d", eventSeconds % 60) + multiplier;
+    }
+
+    long authSeconds(Player p) {
+        Long started = loginStarted.get(p.getUniqueId());
+        if (started == null) return 90;
+        return Math.max(0, (AUTH_TIMEOUT_MS - (System.currentTimeMillis() - started) + 999) / 1000);
     }
 
     Guild guildOf(UUID player) {
