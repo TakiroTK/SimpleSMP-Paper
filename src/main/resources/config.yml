@@ -9,7 +9,7 @@ network:
 performance:
   adaptive:
     enabled: true
-  hud-refresh-ms: 2000
+  hud-refresh-ms: 500
   chunks:
     # Distâncias caem temporariamente durante picos e retornam ao normal depois.
     minimum-view-distance: 5

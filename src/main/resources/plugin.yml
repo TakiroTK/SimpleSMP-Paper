@@ -80,6 +80,8 @@ commands:
   baltop: {description: Ranking de saldo}
   eco: {description: Administrar saldo, permission: simplesmp.staff}
   shop: {aliases: [loja], description: Abrir loja}
+  itemban: {description: Banir ou liberar materiais, permission: simplesmp.staff}
+  itemlimit: {description: Definir limite de totens e maças, permission: simplesmp.staff}
   sell: {aliases: [vender], description: Vender item na mão}
   sellall: {aliases: [vendertudo], description: Vender itens catalogados}
   rank: {aliases: [ranks], description: Ver rank}

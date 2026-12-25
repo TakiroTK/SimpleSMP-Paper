@@ -86,8 +86,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     static final int PASSWORD_ITERATIONS = 210_000;
     static final int MAX_PASSWORD_ITERATIONS = 500_000;
     static final String[] RANKS = {"Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real"};
-    static final long[] RANK_XP = {0, 300, 1_000, 2_500, 5_500, 11_000, 22_000};
-    static final long[] RANK_COST = {0, 2_000, 6_000, 14_000, 28_000, 52_000, 95_000};
+    static final long[] RANK_XP = {0, 450, 1_500, 3_750, 8_250, 16_500, 33_000};
+    static final long[] RANK_COST = {0, 3_000, 10_000, 24_000, 49_000, 91_000, 166_000};
     static final long[] RANK_BONUS = {0, 250, 600, 1_200, 2_200, 4_000, 7_500};
     static final double[] RANK_MULTIPLIER = {1, 1.15, 1.35, 1.6, 2, 2.5, 3};
     static final int[] RANK_HOMES = {2, 3, 5, 7, 10, 14, 20};
@@ -116,6 +116,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             {"BEACON", "1", "24000", "7000", "Beacon"},
             {"EXPERIENCE_BOTTLE", "32", "1450", "350", "Frascos XP (32x)"}
     };
+    static {
+        // Economy rebalance: higher purchase prices and a smaller sell-price increase.
+        for (String[] offer : OFFERS) {
+            offer[2] = Long.toString(Math.round(Long.parseLong(offer[2]) * 1.60));
+            offer[3] = Long.toString(Math.round(Long.parseLong(offer[3]) * 1.15));
+        }
+    }
+
     static final int[] OFFER_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25,
@@ -205,6 +213,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String eventPhase;
     long eventMultiplier;
     BukkitTask ticker;
+    BukkitTask hudTicker;
 
     @Override
     public void onEnable() {
@@ -226,12 +235,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
+        hudTicker = Bukkit.getScheduler().runTaskTimer(this, this::refreshHudFrame, 5L, 5L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
     }
 
     @Override
     public void onDisable() {
         if (ticker != null) ticker.cancel();
+        if (hudTicker != null) hudTicker.cancel();
         restoreAdaptiveDefaults();
         saveData();
     }
@@ -545,14 +556,27 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         while (audit.size() > 200) audit.removeFirst();
     }
 
+    private void refreshHudFrame() {
+        long now = System.currentTimeMillis();
+        String profile = performanceProfile == null ? "" : performanceProfile.toLowerCase(Locale.ROOT);
+        long base = configCache == null ? 500L : configCache.manualHudRefreshMs;
+        long interval = profile.contains("emergency") || profile.contains("critical") ? base * 2L
+                : profile.contains("protected") || profile.contains("pressure") ? base * 3L / 2L : base;
+        interval = Math.max(500L, Math.min(1_000L, interval));
+        if (now < nextHudRefresh) return;
+        nextHudRefresh = now + interval;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!isAuthed(player)) visuals.renderLogin(player);
+            else renderHud(player);
+        }
+    }
+
     private void tick() {
         long now = System.currentTimeMillis();
         if (now >= nextAdaptiveCheck) {
             nextAdaptiveCheck = now + 5_000L;
             updateAdaptivePerformance(now);
         }
-        boolean refreshHud = now >= nextHudRefresh;
-        if (refreshHud) nextHudRefresh = now + Math.max(1_000L, Math.min(1_500L, hudRefreshIntervalMs));
         if (now >= nextTransientCleanup) {
             nextTransientCleanup = now + 30_000L;
             tpaRequests.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
@@ -571,12 +595,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
-            if (!isAuthed(p)) {
-                visuals.renderLogin(p);
-                if (now % 2_000L < 1_000L) visuals.ambient3d(p, now / 50L);
-            } else if (refreshHud) {
-                renderHud(p);
-            }
+            if (!isAuthed(p) && now % 2_000L < 1_000L) visuals.ambient3d(p, now / 50L);
             if (profile(p).vanished) {
                 PotionEffect invisibility = p.getPotionEffect(PotionEffectType.INVISIBILITY);
                 if (invisibility == null || invisibility.getAmplifier() != 1 || invisibility.getDuration() < 1_000_000)
@@ -822,7 +841,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
         if (pr.vanished) event.joinMessage(null);
-        else event.joinMessage(visuals.component(stylizeLegacy(prefix() + p.getName() + " entrou no servidor.")));
+        else {
+            String joinAnnouncement = stylizeLegacy(prefix() + p.getName() + " entrou no servidor.");
+            event.joinMessage(visuals.component(joinAnnouncement));
+        }
         if (maintenance && !p.hasPermission("simplesmp.staff")) {
             p.kickPlayer("Servidor em manutenção.");
             return;
@@ -1269,6 +1291,33 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBannedInventoryPickup(InventoryPickupItemEvent event) {
         if (isBannedItem(event.getItem().getItemStack().getType())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerItemPickup(EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.isOp()) return;
+        ItemStack stack = event.getItem().getItemStack();
+        if (isBannedItem(stack.getType())) {
+            event.setCancelled(true);
+            event.getItem().remove();
+            player.sendMessage("§cEste item está banido neste servidor.");
+            return;
+        }
+        if (wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
+            // Allow the pickup and let the existing inventory normalizer return only the excess to the ground.
+            Bukkit.getScheduler().runTask(this, () -> { if (player.isOnline()) enforceItemRules(player); });
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedUse(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        if (player.isOp()) return;
+        ItemStack stack = event.getItem();
+        if (stack != null && isBannedItem(stack.getType())) {
+            event.setCancelled(true);
+            player.sendMessage("§cEste item está banido neste servidor.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

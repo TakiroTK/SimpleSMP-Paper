@@ -28,7 +28,7 @@ final class ConfigCache {
         fastPingIntervalSeconds = Math.max(30L, config.getLong("network.fastping.interval-seconds", 60L));
         fastPingTargets = List.copyOf(config.getStringList("network.fastping.targets"));
         adaptivePerformance = config.getBoolean("performance.adaptive.enabled", true);
-        manualHudRefreshMs = Math.max(1_000L, config.getLong("performance.hud-refresh-ms", 2_000L));
+        manualHudRefreshMs = Math.max(500L, Math.min(1_000L, config.getLong("performance.hud-refresh-ms", 500L)));
         minimumViewDistance = Math.max(2, Math.min(16, config.getInt("performance.chunks.minimum-view-distance", 5)));
         minimumSimulationDistance = Math.max(2, Math.min(12, config.getInt("performance.chunks.minimum-simulation-distance", 3)));
         highPingThreshold = Math.max(80, Math.min(1_000, config.getInt("performance.network.high-ping-ms", 180)));
