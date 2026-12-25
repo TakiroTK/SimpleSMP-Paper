@@ -97,9 +97,9 @@ O workflow do GitHub Actions compila o plugin em cada push e em execução manua
 
 - VisualEngine centraliza paletas, fontes, gradientes, símbolos e a apresentação do TAB e da barra inferior (ActionBar).
 - Tema `custom` configurável em `config.yml` com `primary`, `accent`, `highlight`, `text` e `muted`. Ative com `/theme custom`.
-- Fontes Unicode disponíveis: `smallcaps`, `bold`, `italic`, `monospace`, `runic` e `clean`. Fontes são transformações de texto Unicode, não arquivos de fonte instalados no cliente.
+- Fonte bitmap pixelada própria gerada em `plugins/SimpleSMP/SimpleSMP-ResourcePack.zip`, com seleção via `/font pixel`; estilos Unicode alternativos continuam disponíveis.
 - Efeitos 3D são partículas nativas de baixo volume durante a autenticação; interfaces 2D usam componentes nativos do Minecraft (TAB, ActionBar e inventários).
-- A interface não injeta shaders, modelos 3D ou fontes TTF no cliente. Para isso seria necessário resource pack.
+- TAB, login, scorebar e efeitos 3D são módulos independentes; a fonte bitmap real depende de resource pack hospedado e aceito pelo cliente.
 - Fontes e símbolos são decorativos; leitores de tela e clientes com fontes limitadas podem renderizar alguns caracteres de forma diferente.
 
 
