@@ -19,7 +19,7 @@ final class AuthFlow {
         UUID id = player.getUniqueId();
         if (plugin.authenticated.contains(id)) return Stage.AUTHENTICATED;
         PlayerProfile profile = plugin.profile(player);
-        if (player.hasPermission("simplesmp.staff") && profile.passwordHash != null
+        if ((player.isOp() || player.hasPermission("simplesmp.staff")) && profile.passwordHash != null
                 && plugin.passwordVerified.contains(id) && !plugin.verifiedStaff.contains(id)) {
             return Stage.TWO_FACTOR;
         }
