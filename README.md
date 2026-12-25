@@ -45,13 +45,9 @@ Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são hashes
 - `/anticheat status`: exibe o estado das verificações (e `/seclog` mostra alertas).
 - `/vanish`: alterna invisibilidade staff.
 - `/autologin status`, `/autologin on <senha>`, `/autologin off`: controla sessão lembrada.
-
-## Notas da versão 1.0.6
-
-- Tema e fonte automáticos por clima, dimensão e ciclo dia/noite, com atualização periódica e atualização imediata do HUD/TAB.
-- Modos automáticos e manuais para tema e fonte.
-- Adiciona verificações conservadoras de velocidade e hover sustentado, com alertas/auditoria e bypass exclusivo para operadores.
-- Mantém autenticação e 2FA obrigatórios para operadores; o bypass não libera comandos staff.
+- `/fastping`: testa destinos TCP configurados (e recomenda o de menor latência observada pelo servidor).
+- `/resources`: mostra TPS, uso de memória JVM, jogadores online e perfil adaptativo.
+- `/ping`: mostra a latência de conexão do jogador.
 
 ## Configuração FastPing
 
