@@ -10,6 +10,21 @@ performance:
   adaptive:
     enabled: true
   hud-refresh-ms: 2000
+  chunks:
+    # Distâncias caem temporariamente durante picos e retornam ao normal depois.
+    minimum-view-distance: 5
+    minimum-simulation-distance: 3
+  mobs:
+    # Ajusta o spawn sem remover entidades já existentes.
+    pressured-cap-scale: 0.75
+    critical-cap-scale: 0.50
+    pressured-interval-scale: 1.5
+    critical-interval-scale: 2.5
+  network:
+    high-ping-ms: 180
+    recovery-ping-ms: 130
+    high-ping-view-distance: 6
+    high-ping-simulation-distance: 4
 
 # Identidade visual nativa, portada do SimpleSMP-PumpkinMC.
 # Não usa resource pack, textura, download externo ou fonte bitmap.
