@@ -56,3 +56,7 @@ final class VisualEngine {
             () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
     }
 
+    void ambient3d(Player player, long tick) { effects.render(player, tick); }
+
+    record Palette(String primary, String accent, String highlight, String text, String muted) { }
+}
