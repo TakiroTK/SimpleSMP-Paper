@@ -132,6 +132,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     );
 
     final VisualEngine visuals = new VisualEngine(this);
+    final AuthFlow authFlow = new AuthFlow(this);
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
     final Set<UUID> passwordVerified = new HashSet<>();
@@ -468,7 +469,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
-    boolean isAuthed(Player p) { return authenticated.contains(p.getUniqueId()); }
+    boolean isAuthed(Player p) { return authFlow.authenticated(p); }
     boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
 
     void lock(Player p) {
@@ -485,14 +486,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7• AUTENTICAÇÃO OBRIGATÓRIA");
     }
 
-    String authPrompt(Player p) {
-        PlayerProfile pr = profile(p);
-        if (p.hasPermission("simplesmp.staff") && pr.passwordHash != null && passwordVerified.contains(p.getUniqueId())
-                && !verifiedStaff.contains(p.getUniqueId())) {
-            return pr.pinHash == null ? "Defina seu PIN: /2fa <novo_pin>" : "Confirme sua equipe: /2fa <pin>";
-        }
-        return pr.passwordHash == null ? "Use /register <senha> <confirmar>" : "Use /login <senha>";
-    }
+    String authPrompt(Player p) { return authFlow.prompt(p); }
 
     void unlock(Player p) {
         authenticated.add(p.getUniqueId());
@@ -508,9 +502,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.sendMessage(prefix() + "Abra a Central com /menu ou veja /ajuda.");
     }
 
-    boolean isBlocked(Player p) {
-        return !isAuthed(p) || profile(p).frozen;
-    }
+    boolean isBlocked(Player p) { return authFlow.blocked(p); }
 
     void record(String text) {
         audit.add(text);
@@ -666,6 +658,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Player p = event.getPlayer();
         UUID id = p.getUniqueId();
         PlayerProfile pr = profile(p);
+        authFlow.begin(p);
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
