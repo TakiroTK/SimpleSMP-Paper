@@ -124,3 +124,22 @@ visual:
 ```
 
 O servidor envia o pacote aos jogadores quando a URL está configurada. Sem hospedagem/URL, a fonte bitmap é gerada localmente, mas os clientes usam a fonte padrão. O valor `pack-format` precisa corresponder à versão do cliente. O estilo `/font pixel` usa a fonte bitmap; `/font smallcaps`, `bold`, `italic` e `monospace` permanecem como alternativas Unicode.
+
+
+## Núcleo visual modular — fontes, temas e símbolos
+
+Os renderizadores ficam separados por responsabilidade: `FontEngine`, `ThemeEngine`, `SymbolRegistry`, `TabRenderer`, `LoginRenderer`, `ScorebarRenderer` e `WorldEffectRenderer`.
+
+### Famílias de fonte bitmap
+Na primeira inicialização/entrada, o plugin gera `plugins/SimpleSMP/SimpleSMP-ResourcePack.zip` com quatro famílias bitmap independentes:
+- `pixel`: monoespaçada em negrito, visual pixel.
+- `elegant`: serifada.
+- `techno`: sans-serif em negrito.
+- `mono`: monoespaçada regular.
+
+Use `/font pixel|elegant|techno|mono`. `/font smallcaps|bold|italic|runic` oferece alternativas Unicode. `/font auto` devolve o controle ao modo automático.
+
+**Importante para testar as fontes no cliente:** o servidor gera o ZIP localmente, mas não consegue servir esse arquivo por uma URL pública sozinho. Hospede o ZIP em HTTPS e configure `visual.fonts.resource-pack-url`; o jogador também precisa aceitar o resource pack. Sem isso, a UI continua funcional, mas o Minecraft usa a fonte padrão do cliente.
+
+### Temas e símbolos
+`/theme custom` lê as cinco cores em `visual.custom`. Os temas predefinidos incluem Crimson, Obsidian, Gold, Amethyst, Ocean, Forest, Rose, Midnight, Ash e Ice. O catálogo semântico de símbolos cobre marca, segurança, economia, clãs, ranks, eventos, ferramentas, menus e estado de jogadores.
