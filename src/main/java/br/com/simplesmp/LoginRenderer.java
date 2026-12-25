@@ -24,8 +24,7 @@ final class LoginRenderer {
             +"\n"+c.muted()+"━━━━━━━━━━━━━━━━━━━━━━━━";
         String footer="\n"+c.accent()+fonts.transform("AUTENTICAÇÃO OBRIGATÓRIA")
             +"\n"+c.text()+fonts.transform(prompt)+"\n"+c.muted()+"Sua conta está protegida";
-        player.setPlayerListHeader(fonts.component(header));
-        player.setPlayerListFooter(fonts.component(footer));
+        player.sendPlayerListHeaderAndFooter(fonts.component(header),fonts.component(footer));
         player.sendActionBar(fonts.component(c.accent()+icons.get("security")+" "+fonts.transform(prompt)+" "+c.muted()+"• LOGIN"));
         player.showTitle(Title.title(fonts.component(title),fonts.component(c.accent()+fonts.transform(prompt)),
             Title.Times.times(Duration.ZERO,Duration.ofSeconds(4),Duration.ofMillis(500))));
