@@ -35,3 +35,31 @@ visual:
     required: false
     # Ajuste ao formato de resource pack suportado pelo cliente Minecraft utilizado.
     pack-format: 64
+
+  # Paletas adicionais. Cada chave vira um tema selecionável por /theme <nome>.
+  # Você pode adicionar, renomear ou remover temas sem recompilar o plugin.
+  themes:
+    pumpkin:
+      primary: "&5"
+      accent: "&d"
+      highlight: "&c"
+      text: "&f"
+      muted: "&8"
+    scarlet:
+      primary: "&4"
+      accent: "&c"
+      highlight: "&d"
+      text: "&f"
+      muted: "&8"
+    royal:
+      primary: "&5"
+      accent: "&d"
+      highlight: "&6"
+      text: "&f"
+      muted: "&8"
+    cyber:
+      primary: "&1"
+      accent: "&b"
+      highlight: "&d"
+      text: "&f"
+      muted: "&8"
