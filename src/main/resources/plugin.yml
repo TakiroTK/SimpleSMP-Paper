@@ -85,6 +85,8 @@ commands:
   rank: {aliases: [ranks], description: Ver rank}
   rankup: {description: Evoluir rank}
   setrank: {description: Definir rank, permission: simplesmp.staff}
+  nick: {aliases: [nickname], description: Personalizar seu nick no chat e TAB}
+  tag: {aliases: [settag], description: Personalizar sua tag no chat e TAB}
   kit: {aliases: [kits], description: Usar kit}
   theme: {aliases: [tema], description: Definir paleta PumpkinMC automática ou manual, permission: simplesmp.staff}
   themes: {aliases: [temas], description: Selecionar tema, permission: simplesmp.staff}
