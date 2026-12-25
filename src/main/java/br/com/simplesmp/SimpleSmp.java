@@ -286,6 +286,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         theme = data.getString("settings.theme", "crimson");
         if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "crimson";
         font = data.getString("settings.font", "smallcaps");
+        if (!Set.of("clean", "normal", "smallcaps", "bold", "runic", "monospace", "serif").contains(font)) font = "smallcaps";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
         chatLocked = data.getBoolean("settings.chat-locked");
@@ -936,7 +937,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             int amount = Integer.parseInt(OFFERS[i][1]);
             ItemStack item = new ItemStack(material, Math.min(amount, material.getMaxStackSize()));
             ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName((sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
+            meta.setDisplayName(stylizeLegacy(sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
                     : "§6🛒 " + OFFERS[i][4] + " — $" + OFFERS[i][2]));
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER, i);
             item.setItemMeta(meta);
@@ -993,7 +994,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private Inventory createMenu(Player p, String type, int size, String title, String target) {
-        Inventory inventory = Bukkit.createInventory(p, size, title);
+        Inventory inventory = Bukkit.createInventory(p, size, stylizeLegacy(title));
         UUID id = p.getUniqueId();
         guiTypes.put(id, type);
         guiInventories.put(id, inventory);
@@ -1061,7 +1062,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void put(Inventory inv, int slot, Material material, String name) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(name);
+        meta.setDisplayName(stylizeLegacy(name));
         item.setItemMeta(meta);
         inv.setItem(slot, item);
     }
@@ -1194,10 +1195,25 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         StringBuilder out = new StringBuilder();
         for (char c : text.toCharArray()) {
             char lower = Character.toLowerCase(c);
-            if (lower >= 'a' && lower <= 'z') {
+            if ("monospace".equals(fontName) && lower >= 'a' && lower <= 'z') {
+                out.appendCodePoint(0x1D68A + lower - 'a');
+            } else if ("monospace".equals(fontName) && lower >= '0' && lower <= '9') {
+                out.appendCodePoint(0x1D7F6 + lower - '0');
+            } else if (lower >= 'a' && lower <= 'z') {
                 String[] small = {"ᴀ","ʙ","ᴄ","ᴅ","ᴇ","ғ","ɢ","ʜ","ɪ","ᴊ","ᴋ","ʟ","ᴍ","ɴ","ᴏ","ᴘ","ǫ","ʀ","s","ᴛ","ᴜ","ᴠ","ᴡ","x","ʏ","ᴢ"};
                 out.append(small[lower - 'a']);
             } else out.append(c);
+        }
+        return out.toString();
+    }
+
+    String stylizeLegacy(String input) {
+        if (input == null || input.isEmpty()) return "";
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            if (c == 167 && i + 1 < input.length()) { out.append(c).append(input.charAt(++i)); continue; }
+            out.append(stylize(String.valueOf(c), font));
         }
         return out.toString();
     }
