@@ -167,3 +167,23 @@ Aponte o domínio HTTPS/reverse proxy para a porta configurada no servidor (rota
 ## Fontes sem resource pack — modo padrão
 
 As fontes `pixel`, `elegant`, `techno`, `mono`, `bold`, `italic`, `bolditalic`, `double` e `smallcaps` são aplicadas por substituição Unicode diretamente no Java. Não exigem ZIP, hospedagem HTTPS, configuração de proxy ou aceitação de pacote pelo jogador. Caracteres acentuados, emojis e símbolos não cobertos permanecem inalterados para preservar a leitura. A aparência final depende dos glifos disponíveis na fonte instalada no cliente Minecraft. A geração e o envio de resource pack ficam desativados no modo source-only.
+
+
+## Núcleo visual adaptável
+
+O núcleo visual permite criar temas adicionais sem recompilar o plugin. Edite `visual.themes` em `config.yml` e crie uma chave por tema:
+
+```yaml
+visual:
+  themes:
+    pumpkin:
+      primary: "&5"
+      accent: "&d"
+      highlight: "&c"
+      text: "&f"
+      muted: "&8"
+```
+
+Depois de reiniciar o plugin, aplique com `/theme pumpkin`. Os temas padrão continuam disponíveis; paletas novas são carregadas em um snapshot de configuração e não são consultadas repetidamente em loops de renderização.
+
+O mecanismo de fontes converte alfabetos Unicode por code point, preservando pares substitutos, códigos de cor legacy e caracteres sem equivalente. A disponibilidade dos glifos depende da fonte instalada no cliente. Este modo não envia resource packs.
