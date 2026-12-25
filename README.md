@@ -1,64 +1,72 @@
-# SimpleSMP Paper 1.2.0 — Temas Automáticos & AntiCheat
+# SimpleSMP Paper 1.2.0-1
 
-Port Java do SimpleSMP para Paper 26.1+, substituindo a integração PumpkinMC/WASM por Bukkit/Paper APIs.
+Plugin de sobrevivência para Paper 26.1+, com autenticação, economia, clãs, ferramentas de staff e núcleo visual modular.
 
-## Compilar
+## Requisitos e compilação
 
-Requer Java 25 ou superior e Maven. O plugin gera bytecode Java 25 e declara `api-version: 26.1`. O workflow compila contra Paper 26.1.2, 26.2, 26.3 e 26.4.1:
+- Java 25+
+- Maven 3.9+
+- Paper 26.1.2 ou superior (a matriz também verifica 26.2, 26.3 e 26.4.1 Beta).
 
-```sh
-mvn verify
+Build limpo:
+
+```bash
+mvn --batch-mode clean verify
 ```
 
-O JAR fica em `target/simplesmp-paper-1.2.0.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar.
+O JAR é gerado em `target/simplesmp-paper-1.2.0-1.jar`. O workflow do GitHub Actions compila contra quatro versões Paper e empacota um ZIP de distribuição usando Paper 26.3 estável.
 
-## Recursos
+## Recursos principais
 
-- Gerenciador adaptativo: ajusta a frequência de atualização da HUD conforme TPS, memória JVM e população.
-- Limpeza periódica de referências temporárias expiradas/desconectadas.
-- `/resources`: diagnóstico de TPS, memória, jogadores e perfil dinâmico.
-- `/fastping`: sondagem TCP assíncrona de destinos backend configurados, com indicação do menor tempo de conexão observado pelo host.
-- FastPing é diagnóstico/recomendação: um plugin Paper não move a conexão TCP de um jogador para outro servidor. Redirecionamento real exige proxy/balanceador (por exemplo, Velocity).
+- Registro e login com PBKDF2-HMAC-SHA256, bloqueio de tentativas e autenticação reforçada para staff.
+- 2FA da equipe com códigos de recuperação de uso único.
+- AutoLogin opcional por HMAC do endereço IP apresentado pelo Paper, com validade de 12 horas.
+- HUD, TAB, login e scorebar com renderizadores separados.
+- Temas automáticos e temas configuráveis por paleta em `visual.themes`.
+- Fonte bitmap real `simplesmp:ui`, distribuída em quatro ports de resource pack para Minecraft 26.1–26.4, com acentos portugueses e larguras de glifo consistentes.
+- Partículas 3D nativas, de baixa frequência, sem entidades persistentes.
+- Economia, ranks, kits, loja, venda e pagamentos.
+- Clãs com convites, banco, oficiais, alianças, guerras, base e ranking.
+- Eventos, spawn, warps, homes, TPA, chat moderado e ferramentas de staff.
+- FastPing TCP assíncrono para diagnóstico do host (não altera a rota das conexões dos jogadores).
+- Perfil de desempenho adaptativo e limpeza de estados temporários.
+- Menus protegidos contra cliques/arrastes indevidos e transações da loja com verificação de espaço.
 
+## Temas
 
-- Tela de autenticação persistente: o jogador permanece conectado até autenticar, sem timeout automático; nome oculto da lista TAB enquanto não autenticado, tela/título e partículas temáticas 3D com atualização contínua.
-- Bloqueio de todo dano recebido e ataques iniciados por jogadores não autenticados, além dos bloqueios de movimento, interação e chat.
-- AutoLogin valida HMAC do endereço IP exato apresentado pelo Paper; validade permanece limitada a 12 horas e staff sempre exige senha + 2FA. Em redes com proxy, configure corretamente o encaminhamento de IP real (Velocity/Paper), nunca use o IP compartilhado do proxy.
-- Monitoramento FastPing em segundo plano, 24 horas por dia, com intervalo configurável; `/fastpingstatus` exibe o destino com menor tempo de conexão. Isso mede TCP do host do servidor e não altera ping já estabelecido de clientes.
-- Registro/login com PBKDF2-HMAC-SHA256, 2FA para equipe, códigos de recuperação de uso único e bloqueio por tentativas.
-- AutoLogin opt-in; ativação com confirmação de senha, HMAC do IP, validade de 12 horas e revogação por `/autologin off` ou `/logout`. Equipe sempre exige senha e 2FA.
-- Vanish com invisibilidade II sem partículas, ocultação dos jogadores e remoção do nome da lista TAB.
-- Dez temas e seis fontes; no modo automático, o tema acompanha clima, dimensão e ciclo dia/noite do mundo principal, e a fonte acompanha a paleta. Não é necessário trocar tema manualmente.
-- O modo manual continua disponível para administradores; `/theme auto` e `/font auto` restauram a seleção dinâmica.
-- AntiCheat interno conservador com detecção de velocidade anormal e voo/hover sustentado, alertas para equipe e registro em `/seclog`. Operadores têm bypass somente dessas verificações de movimento.
-- O AntiCheat interno não é baseado em pacotes e não substitui uma solução especializada contra cheats avançados; ele evita punições automáticas e gera alertas para revisão da equipe.
-- Economia em Rubis, mineração/plantio, ranks, kits, loja, venda, pagamentos e menus.
-- Clãs com convites temporários, banco, oficiais, relações, base e ranking.
-- Eventos temporizados, spawn/warp/home, TPA, HUD, chat moderado, ferramentas staff e auditoria.
-- Menus protegidos contra cliques/arrastes fora do inventário ativo e transações de loja com verificação de espaço.
+Os temas incluídos no `config.yml` são `pumpkin`, `scarlet`, `royal`, `cyber` e `fantasy`, além dos temas internos clássicos.
 
+Para adicionar um tema, edite `visual.themes`:
 
+```yaml
+visual:
+  themes:
+    pumpkin:
+      primary: "&5"
+      accent: "&d"
+      highlight: "&c"
+      text: "&f"
+      muted: "&8"
+```
 
-### AutoLogin atrás de proxy
+Use `/theme pumpkin` para ativar uma paleta configurada. Use `/theme auto` para devolver a seleção ao modo automático. As alterações de configuração entram em vigor após reiniciar o plugin/servidor, quando o snapshot imutável de `ConfigCache` é reconstruído.
 
-O AutoLogin compara o endereço IP que o Paper recebe na conexão. Se usar Velocity, configure corretamente o modern forwarding (e o forwarding-secret) no proxy e habilite o modo de forwarding correspondente no Paper. Sem isso, o servidor pode enxergar apenas o IP do proxy, o que não identifica os jogadores individualmente. O SimpleSMP não armazena IP em texto puro.
+## Fontes e resource packs
 
-Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são hashes PBKDF2; o IP do AutoLogin é armazenado apenas como HMAC. Sessões automáticas antigas foram revogadas na migração para 1.0.4.
+O plugin usa uma fonte bitmap verdadeira chamada `simplesmp:ui`. As letras não são convertidas em alfabetos Unicode matemáticos, evitando espaçamento exagerado e preservando acentos portugueses. O atlas contém caracteres latinos, acentos, números e símbolos básicos. Use `/font bitmap` ou `/font auto`.
 
-## Comandos
+Os quatro pacotes de cliente são gerados no CI e incorporados ao JAR. O plugin identifica o protocolo do cliente, seleciona o ZIP correspondente e exige que ele seja carregado antes de liberar o acesso ao jogo.
 
-- `/theme auto`: ativa tema automático por clima, dimensão e horário.
-- `/theme <tema>`: define um tema manual até retornar ao automático.
-- `/themes`: abre o seletor visual; o slot do compasso restaura o modo automático.
-- `/font auto`: faz a fonte acompanhar automaticamente o tema.
-- `/font <clean|smallcaps|bold|runic|monospace|serif>`: define fonte manual.
-- `/anticheat status`: exibe o estado das verificações (e `/seclog` mostra alertas).
-- `/vanish`: alterna invisibilidade staff.
-- `/autologin status`, `/autologin on <senha>`, `/autologin off`: controla sessão lembrada.
-- `/fastpingstatus`: consulta o monitoramento FastPing contínuo.
-- `/fastping`: testa destinos TCP configurados (e recomenda o de menor latência observada pelo servidor).
-- `/resources`: mostra TPS, uso de memória JVM, jogadores online e perfil adaptativo.
-- `/ping`: mostra a latência de conexão do jogador.
+## Recursos gráficos incluídos no JAR
+
+As artes do repositório privado [SimpleSMP-Resources](https://github.com/TakiroTK/SimpleSMP-Resources) foram copiadas para `src/main/resources/simplesmp/assets/` e são empacotadas pelo Maven dentro do JAR:
+
+- Logo, ícone e banner.
+- Artes de tema Pumpkin, Scarlet, Cyber e Fantasy.
+- Referências visuais de login, TAB e scoreboard.
+- `ASSETS-README.md` com detalhes de integração.
+
+Os arquivos SVG são identidade visual e documentação. O cliente Minecraft não renderiza SVG como textura de HUD/TAB; os renderizadores in-game usam componentes nativos do Paper e as paletas do tema. Para transformar essas artes em elementos visuais dentro do cliente, será necessário convertê-las em PNG e montar um resource pack específico para a versão Minecraft alvo.
 
 ## Configuração FastPing
 
@@ -69,35 +77,81 @@ network:
   fastping:
     enabled: true
     timeout-ms: 1000
+    interval-seconds: 60
     targets:
       - "Lobby|127.0.0.1|25565"
-      - "Survival|10.0.0.12|25565"
 performance:
   adaptive:
     enabled: true
   hud-refresh-ms: 2000
 ```
 
-Cada destino usa `Nome|host|porta`. As sondagens executam fora da thread principal. Configure somente backends sob sua administração. Para rotear jogadores automaticamente, conecte os backends por proxy e use a telemetria para orientar a configuração do proxy.
+Cada destino usa `Nome|host|porta`. As sondagens são executadas fora da thread principal e medem a conectividade TCP do host do servidor. O plugin não redireciona conexões ativas; isso exige um proxy/balanceador como Velocity.
 
-## Notas da versão 1.2.0
+## Comandos úteis
 
-- Frequência da HUD adaptada automaticamente conforme TPS e pressão de memória.
-- Limpeza de estados temporários expirados e referências de jogadores desconectados.
-- Diagnóstico de recursos via `/resources`.
-- FastPing TCP assíncrono, sem bloquear a thread principal.
-- Recomendação do backend com menor tempo de conexão observado pelo host; o roteamento efetivo permanece na camada de proxy.
+- `/theme auto|<id>` — tema automático ou tema manual.
+- `/font auto|bitmap` — seleciona a fonte bitmap oficial do servidor.
+- `/themes` — seletor visual de temas.
+- `/login`, `/register`, `/2fa` — autenticação.
+- `/autologin status|on|off` — sessão lembrada opcional.
+- `/fastping`, `/fastpingstatus` — diagnóstico TCP.
+- `/resources` — TPS, memória, jogadores e perfil adaptativo.
+- `/anticheat status`, `/seclog` — verificações e auditoria.
+- `/vanish` — invisibilidade staff.
 
-## Desenvolvimento
+## Segurança e proxy
 
-O workflow do GitHub Actions compila o plugin em cada push e em execução manual. O projeto é distribuído sob GPL-3.0-or-later.
+O AutoLogin compara o endereço IP recebido pelo Paper. Em redes com Velocity, configure modern forwarding e o segredo de encaminhamento corretamente no proxy e no Paper. Sem isso, o servidor pode receber somente o IP do proxy. O SimpleSMP não grava IP em texto puro.
+
+Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Faça backup antes de atualizar. Configurações novas são carregadas no início do plugin.
+
+## Estrutura dos recursos
+
+```text
+src/main/resources/
+  config.yml
+  plugin.yml
+  simplesmp/
+    ASSETS-README.md
+    assets/
+      logo.svg
+      icon.svg
+      banner.svg
+      themes/
+      ui/
+```
+
+## Licença
+
+GPL-3.0-or-later.
 
 
-## SimpleSMP 1.2.0 — Núcleo visual unificado
+## Resource pack bitmap obrigatório (Minecraft 26.1–26.4)
 
-- VisualEngine centraliza paletas, fontes, gradientes, símbolos e a apresentação do TAB e da barra inferior (ActionBar).
-- Tema `custom` configurável em `config.yml` com `primary`, `accent`, `highlight`, `text` e `muted`. Ative com `/theme custom`.
-- Fontes Unicode disponíveis: `smallcaps`, `bold`, `italic`, `monospace`, `runic` e `clean`. Fontes são transformações de texto Unicode, não arquivos de fonte instalados no cliente.
-- Efeitos 3D são partículas nativas de baixo volume durante a autenticação; interfaces 2D usam componentes nativos do Minecraft (TAB, ActionBar e inventários).
-- A interface não injeta shaders, modelos 3D ou fontes TTF no cliente. Para isso seria necessário resource pack.
-- Fontes e símbolos são decorativos; leitores de tela e clientes com fontes limitadas podem renderizar alguns caracteres de forma diferente.
+O build gera quatro pacotes independentes antes da compilação e os incorpora ao JAR:
+
+| Cliente | Protocolo | Resource format | Arquivo interno |
+|---|---:|---:|---|
+| 26.1 / 26.1.2 | 775 | 84 | `pack-26.1.zip` |
+| 26.2 | 776 | 88 | `pack-26.2.zip` |
+| 26.3 | 777 | 97.1 | `pack-26.3.zip` |
+| 26.4 / 26.4.1 | 778 / 779 | 104 | `pack-26.4.zip` |
+
+A fonte bitmap é registrada como `simplesmp:ui`; o plugin deixa de substituir letras por alfabetos Unicode matemáticos, evitando espaçamento falso e perda de acentos. Os componentes visuais usam a fonte bitmap, com fallback do cliente.
+
+### Hospedagem HTTPS obrigatória
+
+O plugin extrai os quatro ZIPs em `plugins/SimpleSMP/resource-packs/` e os serve na porta interna configurada. O cliente Minecraft precisa alcançar uma URL HTTPS pública; o bind privado `127.0.0.1:8765` não é uma URL de download para os jogadores.
+
+Configure um proxy reverso TLS (exemplo Caddy):
+
+```caddy
+packs.seudominio.com {
+    reverse_proxy /simplesmp/resourcepack/* 127.0.0.1:8765
+}
+```
+
+Em `config.yml`, configure `visual.fonts.server.public-base-url: "https://packs.seudominio.com"`. O plugin solicita o port correto pelo protocolo do cliente e envia o SHA-1 de cada ZIP. A opção `required: true` usa a confirmação normal do Minecraft e desconecta quem recusar ou falhar no download; não existe download silencioso/forçado sem confirmação.
+
+**Não publique o servidor com URL vazia:** com pacote obrigatório, a conexão é recusada até que a URL HTTPS esteja configurada e acessível. Teste os quatro links externamente antes de abrir o servidor.

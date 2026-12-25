@@ -11,12 +11,58 @@ performance:
   # Usado somente quando o modo adaptativo estiver desativado.
   hud-refresh-ms: 2000
 
-# Núcleo visual central do SimpleSMP 1.2.0.
+# Núcleo visual central do SimpleSMP 1.2.0-1.
 visual:
-  # Tema customizado. Use códigos legacy (&4, &c, &6, &f, &8).
   custom:
     primary: "&5"
     accent: "&d"
     highlight: "&6"
     text: "&f"
     muted: "&8"
+
+  fonts:
+    # Fontes bitmap reais exigem resource pack aceito pelo cliente.
+    resource-pack-url: ""
+    # Configure com HTTPS público apontando para o proxy reverso do servidor interno.
+    # Rotas geradas: /simplesmp/resourcepack/26.1.zip até 26.4.zip
+    server:
+      enabled: true
+      bind-address: "0.0.0.0"
+      port: 8765
+      public-base-url: "auto"
+    required: true
+    pack-format: 84
+
+  # Cada chave é um tema selecionável com /theme <nome>.
+  # Os SVGs de referência correspondentes ficam empacotados em /simplesmp/assets/.
+  themes:
+    pumpkin:
+      primary: "&5"
+      accent: "&d"
+      highlight: "&c"
+      text: "&f"
+      muted: "&8"
+    scarlet:
+      primary: "&4"
+      accent: "&c"
+      highlight: "&d"
+      text: "&f"
+      muted: "&8"
+    royal:
+      primary: "&5"
+      accent: "&d"
+      highlight: "&6"
+      text: "&f"
+      muted: "&8"
+    cyber:
+      primary: "&1"
+      accent: "&b"
+      highlight: "&d"
+      text: "&f"
+      muted: "&8"
+    fantasy:
+      primary: "&6"
+      accent: "&e"
+      highlight: "&d"
+      text: "&f"
+      muted: "&8"
