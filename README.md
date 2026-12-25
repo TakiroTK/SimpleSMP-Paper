@@ -156,7 +156,7 @@ visual:
     required: false
     server:
       enabled: true
-      bind-address: "0.0.0.0"
+      bind-address: "127.0.0.1"
       port: 8765
       public-base-url: "https://packs.seudominio.com"
 ```
