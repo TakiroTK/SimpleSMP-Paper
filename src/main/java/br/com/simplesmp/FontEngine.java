@@ -137,7 +137,7 @@ final class FontEngine {
     void offerPack(Player player) {
         generatePack();
         var config = plugin.configCache;
-        if (config == null || !packSent.add(player.getUniqueId())) return;
+        if (config == null) return;
         String url = config.resourcePackUrl == null ? "" : config.resourcePackUrl.trim();
         if (url.isBlank() && plugin.resourcePackServer != null) url = plugin.resourcePackServer.publicUrl();
         if (url.isBlank()) return;
