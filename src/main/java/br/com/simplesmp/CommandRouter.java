@@ -669,15 +669,15 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void fastPing(CommandSender sender) {
         verifiedStaff(sender);
-        if (!plugin.getConfig().getBoolean("network.fastping.enabled", true))
+        if (plugin.configCache == null || !plugin.configCache.fastPingEnabled)
             throw new UserError("FastPing está desativado em config.yml.");
-        List<String> targets = plugin.getConfig().getStringList("network.fastping.targets");
+        List<String> targets = plugin.configCache.fastPingTargets;
         if (targets.isEmpty()) {
             sendStyled(sender, "§eFastPing: configure destinos em config.yml (network.fastping.targets).");
             sendStyled(sender, "§7O teste mede latência TCP do host do servidor; não altera nem redireciona conexões de jogadores.");
             return;
         }
-        int timeout = Math.max(200, Math.min(5_000, plugin.getConfig().getInt("network.fastping.timeout-ms", 1_000)));
+        int timeout = plugin.configCache.fastPingTimeoutMs;
         sendStyled(sender, "§6FastPing: testando " + targets.size() + " destino(s) em segundo plano...");
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             List<String> results = new ArrayList<>();
