@@ -32,8 +32,16 @@ final class VisualEngine {
     VisualEngine(SimpleSmp plugin) { this.plugin = plugin; }
 
     Palette palette() {
-        return THEMES.getOrDefault(plugin.theme == null ? "crimson" : plugin.theme.toLowerCase(Locale.ROOT),
-                THEMES.get("crimson"));
+        String id = plugin.theme == null ? "crimson" : plugin.theme.toLowerCase(Locale.ROOT);
+        Palette base = THEMES.getOrDefault(id, THEMES.get("crimson"));
+        if (!id.equals("custom")) return base;
+        org.bukkit.configuration.ConfigurationSection section = plugin.getConfig().getConfigurationSection("visual.custom");
+        if (section == null) return base;
+        return new Palette(color(section.getString("primary"), base.primary),
+                color(section.getString("accent"), base.accent),
+                color(section.getString("highlight"), base.highlight),
+                color(section.getString("text"), base.text),
+                color(section.getString("muted"), base.muted));
     }
 
     String font(String input) {
@@ -76,7 +84,7 @@ final class VisualEngine {
         return out.toString();
     }
 
-    String symbol(int index) { return SYMBOLS[Math.floorMod(index, SYMBOLS.length)]; }
+    String symbol(int index) { return SYMBOLS[Math.floorMod(index, SYMBOLS.length)]; }\n\n    private String color(String configured, String fallback) {\n        if (configured == null || configured.isBlank()) return fallback;\n        String value = configured.replace("&", "§");\n        return value.matches("§[0-9a-fk-or]") ? value : fallback;\n    }
 
     void render(Player player) {
         if (!plugin.isAuthed(player)) { renderLogin(player); return; }
