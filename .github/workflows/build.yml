@@ -32,7 +32,13 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Generate version-specific bitmap resource packs\n        run: |\n          sudo apt-get update\n          sudo apt-get install -y fonts-dejavu-core\n          python -m pip install --user pillow\n          python scripts/build_resource_packs.py\n      - name: Compile against Paper ${{ matrix.minecraft }}
+      - name: Generate version-specific bitmap resource packs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-dejavu-core
+          python -m pip install --user pillow
+          python scripts/build_resource_packs.py
+      - name: Compile against Paper ${{ matrix.minecraft }}
         run: mvn --batch-mode --no-transfer-progress clean verify -Dpaper.version=${{ matrix.paper-api }}
       - name: Package release ZIP
         if: matrix.minecraft == '26.3'
