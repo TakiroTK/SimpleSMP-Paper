@@ -24,7 +24,7 @@ O JAR fica em `target/simplesmp-paper-1.0.4.jar`. Use-o em `plugins/` de um serv
 - Eventos temporizados, spawn/warp/home, TPA, HUD, chat moderado, ferramentas staff e auditoria.
 - Menus protegidos contra cliques/arrastes fora do inventário ativo e transações de loja com verificação de espaço.
 
-Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são salvos como hashes PBKDF2; o IP do AutoLogin é armazenado apenas como HMAC. Na primeira inicialização desta versão, sessões antigas de AutoLogin são revogadas e o recurso fica desativado até o jogador ativá-lo novamente.
+Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são salvos como hashes PBKDF2; o IP do AutoLogin é armazenado apenas como HMAC. Na primeira inicialização desta versão, sessões antigas de AutoLogin são revogadas e o recurso fica desativado até o jogador ativá-lo novamente. Comandos que transportam senhas ou PINs passam por redação no evento de preprocess antes do redespacho interno.
 
 ## Comandos novos/alterados
 
