@@ -1261,7 +1261,12 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void sendStyled(CommandSender recipient, String message) {
-        recipient.sendMessage(plugin.visuals.component(plugin.stylizeLegacy(message)));
+        // Never rewrite one-time recovery codes or event-pass tokens: players must be
+        // able to copy and redeem these values exactly as generated.
+        boolean exactToken = message.contains("Código de recuperação")
+            || message.contains("Passe de evento");
+        String rendered = exactToken ? message : plugin.stylizeLegacy(message);
+        recipient.sendMessage(plugin.visuals.component(rendered));
     }
 
     private Player player(CommandSender sender) {
