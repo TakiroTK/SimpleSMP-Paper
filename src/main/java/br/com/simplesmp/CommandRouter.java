@@ -76,6 +76,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "reply" -> reply(sender, args);
                 case "afk" -> { PlayerProfile p = plugin.profile(authed(sender)); p.afk = !p.afk; sender.sendMessage("§6AFK " + (p.afk ? "ON" : "OFF")); }
                 case "ping" -> ping(sender, args);
+                case "fastping" -> fastPing(sender);
+                case "resources" -> { verifiedStaff(sender); sender.sendMessage("§6[SimpleSMP Recursos] §f" + plugin.resourceStatus()); }
                 case "coords" -> coords(sender);
                 case "stats" -> stats(sender, args);
                 case "report" -> report(sender, args);
@@ -661,6 +663,57 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player p = authed(sender);
         Player target = args.length > 0 ? online(args[0]) : p;
         sender.sendMessage("§6" + target.getName() + ": §f" + target.getPing() + "ms");
+    }
+
+
+    private void fastPing(CommandSender sender) {
+        verifiedStaff(sender);
+        if (!plugin.getConfig().getBoolean("network.fastping.enabled", true))
+            throw new UserError("FastPing está desativado em config.yml.");
+        List<String> targets = plugin.getConfig().getStringList("network.fastping.targets");
+        if (targets.isEmpty()) {
+            sender.sendMessage("§eFastPing: configure destinos em config.yml (network.fastping.targets).");
+            sender.sendMessage("§7O teste mede latência TCP do host do servidor; não altera nem redireciona conexões de jogadores.");
+            return;
+        }
+        int timeout = Math.max(200, Math.min(5_000, plugin.getConfig().getInt("network.fastping.timeout-ms", 1_000)));
+        sender.sendMessage("§6FastPing: testando " + targets.size() + " destino(s) em segundo plano...");
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            List<String> results = new ArrayList<>();
+            long best = Long.MAX_VALUE;
+            String bestName = null;
+            for (String entry : targets) {
+                String[] parts = entry.split("\\|", 3);
+                if (parts.length != 3) {
+                    results.add("§cEntrada inválida: " + entry);
+                    continue;
+                }
+                String name = parts[0].trim();
+                String host = parts[1].trim();
+                try {
+                    int port = Integer.parseInt(parts[2].trim());
+                    if (host.isEmpty() || port < 1 || port > 65535) throw new IllegalArgumentException("host/porta inválidos");
+                    long start = System.nanoTime();
+                    try (java.net.Socket socket = new java.net.Socket()) {
+                        socket.connect(new java.net.InetSocketAddress(host, port), timeout);
+                    }
+                    long ms = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
+                    results.add("§a" + name + "§7: §f" + ms + " ms");
+                    if (ms < best) { best = ms; bestName = name; }
+                } catch (Exception ex) {
+                    results.add("§c" + name + "§7: indisponível/timeout");
+                }
+            }
+            final String recommendation = bestName;
+            final long latency = best;
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (sender instanceof Player player && !player.isOnline()) return;
+                results.forEach(sender::sendMessage);
+                if (recommendation != null)
+                    sender.sendMessage("§6Menor latência observada pelo servidor: §a" + recommendation + " §7(" + latency + " ms).");
+                sender.sendMessage("§7Resultado é diagnóstico TCP do servidor, não ping real do cliente nem troca automática de backend.");
+            });
+        });
     }
 
     private void coords(CommandSender sender) {
