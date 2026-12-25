@@ -1,4 +1,4 @@
-# SimpleSMP Paper 1.0.6 — Temas Automáticos & AntiCheat
+# SimpleSMP Paper 1.2.0 — Temas Automáticos & AntiCheat
 
 Port Java do SimpleSMP para Paper 26.1+, substituindo a integração PumpkinMC/WASM por Bukkit/Paper APIs.
 
@@ -10,7 +10,7 @@ Requer Java 25 ou superior e Maven. O plugin gera bytecode Java 25 e declara `ap
 mvn verify
 ```
 
-O JAR fica em `target/simplesmp-paper-1.0.6.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar.
+O JAR fica em `target/simplesmp-paper-1.2.0.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar.
 
 ## Recursos
 
@@ -21,6 +21,10 @@ O JAR fica em `target/simplesmp-paper-1.0.6.jar`. Use-o em `plugins/` de um serv
 - FastPing é diagnóstico/recomendação: um plugin Paper não move a conexão TCP de um jogador para outro servidor. Redirecionamento real exige proxy/balanceador (por exemplo, Velocity).
 
 
+- Tela de autenticação persistente: o jogador permanece conectado até autenticar, sem timeout automático; nome oculto da lista TAB enquanto não autenticado, tela/título e partículas temáticas 3D com atualização contínua.
+- Bloqueio de todo dano recebido e ataques iniciados por jogadores não autenticados, além dos bloqueios de movimento, interação e chat.
+- AutoLogin valida HMAC do endereço IP exato apresentado pelo Paper; validade permanece limitada a 12 horas e staff sempre exige senha + 2FA. Em redes com proxy, configure corretamente o encaminhamento de IP real (Velocity/Paper), nunca use o IP compartilhado do proxy.
+- Monitoramento FastPing em segundo plano, 24 horas por dia, com intervalo configurável; `/fastpingstatus` exibe o destino com menor tempo de conexão. Isso mede TCP do host do servidor e não altera ping já estabelecido de clientes.
 - Registro/login com PBKDF2-HMAC-SHA256, 2FA para equipe, códigos de recuperação de uso único e bloqueio por tentativas.
 - AutoLogin opt-in; ativação com confirmação de senha, HMAC do IP, validade de 12 horas e revogação por `/autologin off` ou `/logout`. Equipe sempre exige senha e 2FA.
 - Vanish com invisibilidade II sem partículas, ocultação dos jogadores e remoção do nome da lista TAB.
@@ -32,6 +36,12 @@ O JAR fica em `target/simplesmp-paper-1.0.6.jar`. Use-o em `plugins/` de um serv
 - Clãs com convites temporários, banco, oficiais, relações, base e ranking.
 - Eventos temporizados, spawn/warp/home, TPA, HUD, chat moderado, ferramentas staff e auditoria.
 - Menus protegidos contra cliques/arrastes fora do inventário ativo e transações de loja com verificação de espaço.
+
+
+
+### AutoLogin atrás de proxy
+
+O AutoLogin compara o endereço IP que o Paper recebe na conexão. Se usar Velocity, configure corretamente o modern forwarding (e o forwarding-secret) no proxy e habilite o modo de forwarding correspondente no Paper. Sem isso, o servidor pode enxergar apenas o IP do proxy, o que não identifica os jogadores individualmente. O SimpleSMP não armazena IP em texto puro.
 
 Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são hashes PBKDF2; o IP do AutoLogin é armazenado apenas como HMAC. Sessões automáticas antigas foram revogadas na migração para 1.0.4.
 
@@ -45,6 +55,7 @@ Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são hashes
 - `/anticheat status`: exibe o estado das verificações (e `/seclog` mostra alertas).
 - `/vanish`: alterna invisibilidade staff.
 - `/autologin status`, `/autologin on <senha>`, `/autologin off`: controla sessão lembrada.
+- `/fastpingstatus`: consulta o monitoramento FastPing contínuo.
 - `/fastping`: testa destinos TCP configurados (e recomenda o de menor latência observada pelo servidor).
 - `/resources`: mostra TPS, uso de memória JVM, jogadores online e perfil adaptativo.
 - `/ping`: mostra a latência de conexão do jogador.
@@ -69,7 +80,7 @@ performance:
 
 Cada destino usa `Nome|host|porta`. As sondagens executam fora da thread principal. Configure somente backends sob sua administração. Para rotear jogadores automaticamente, conecte os backends por proxy e use a telemetria para orientar a configuração do proxy.
 
-## Notas da versão 1.0.6
+## Notas da versão 1.2.0
 
 - Frequência da HUD adaptada automaticamente conforme TPS e pressão de memória.
 - Limpeza de estados temporários expirados e referências de jogadores desconectados.
@@ -80,3 +91,13 @@ Cada destino usa `Nome|host|porta`. As sondagens executam fora da thread princip
 ## Desenvolvimento
 
 O workflow do GitHub Actions compila o plugin em cada push e em execução manual. O projeto é distribuído sob GPL-3.0-or-later.
+
+
+## SimpleSMP 1.2.0 — Núcleo visual unificado
+
+- VisualEngine centraliza paletas, fontes, gradientes, símbolos e a apresentação do TAB e da barra inferior (ActionBar).
+- Tema `custom` configurável em `config.yml` com `primary`, `accent`, `highlight`, `text` e `muted`. Ative com `/theme custom`.
+- Fontes Unicode disponíveis: `smallcaps`, `bold`, `italic`, `monospace`, `runic` e `clean`. Fontes são transformações de texto Unicode, não arquivos de fonte instalados no cliente.
+- Efeitos 3D são partículas nativas de baixo volume durante a autenticação; interfaces 2D usam componentes nativos do Minecraft (TAB, ActionBar e inventários).
+- A interface não injeta shaders, modelos 3D ou fontes TTF no cliente. Para isso seria necessário resource pack.
+- Fontes e símbolos são decorativos; leitores de tela e clientes com fontes limitadas podem renderizar alguns caracteres de forma diferente.

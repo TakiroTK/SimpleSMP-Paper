@@ -2,6 +2,7 @@ network:
   fastping:
     enabled: true
     timeout-ms: 1000
+    interval-seconds: 60
     # Formato: Nome|host|porta. Configure apenas servidores sob sua administração.
     targets: []
 performance:
@@ -9,3 +10,13 @@ performance:
     enabled: true
   # Usado somente quando o modo adaptativo estiver desativado.
   hud-refresh-ms: 2000
+
+# Núcleo visual central do SimpleSMP 1.2.0.
+visual:
+  # Tema customizado. Use códigos legacy (&4, &c, &6, &f, &8).
+  custom:
+    primary: "&5"
+    accent: "&d"
+    highlight: "&6"
+    text: "&f"
+    muted: "&8"

@@ -25,10 +25,16 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.Particle;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -125,6 +131,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             "APPLE", "STONE_SWORD", "STONE_PICKAXE", "GOLDEN_CARROT", "IRON_HOE", "BONE_MEAL"
     );
 
+    final VisualEngine visuals = new VisualEngine(this);
+    final AuthFlow authFlow = new AuthFlow(this);
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
     final Set<UUID> passwordVerified = new HashSet<>();
@@ -163,6 +171,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     long nextHudRefresh;
     long nextAdaptiveCheck;
     long nextTransientCleanup;
+    volatile String fastPingBestTarget = "";
+    volatile long fastPingBestMs = -1L;
+    volatile long fastPingLastCheck;
     long hudRefreshIntervalMs = 2_000L;
     String performanceProfile = "balanced";
     String logo = "simple";
@@ -197,6 +208,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         saveDefaultConfig();
+        startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
@@ -453,34 +465,32 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
 
-    String prefix() { return "§8┃ " + gradientLegacy(stylize("SimpleSMP", font), theme) + " §6› §f"; }
+    String prefix() { return visuals.palette().muted() + visuals.symbol(0) + " " + gradientLegacy(stylize("SimpleSMP", font), theme) + " " + visuals.symbol(1) + " §f"; }
 
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
-    boolean isAuthed(Player p) { return authenticated.contains(p.getUniqueId()); }
+    boolean isAuthed(Player p) { return authFlow.authenticated(p); }
     boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
 
     void lock(Player p) {
+        p.setPlayerListName(" ");
+        p.setPlayerListHeader(themeFrameColor() + "\n✦ ◈ ❖  " + gradientLegacy(stylize("SIMPLESMP", font), theme) + "  ❖ ◈ ✦\n"
+                + themeFrameColor() + stylize("ACESSO PROTEGIDO • AUTENTICAÇÃO", font));
+        p.setPlayerListFooter(themeFrameColor() + "\n" + stylize("Sua conta está protegida", font) + "\n§7Conclua o login para jogar.");
         savedGameModes.putIfAbsent(p.getUniqueId(), p.getGameMode());
         p.setGameMode(GameMode.ADVENTURE);
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 1_000_000, 1, false, false, false));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 1_000_000, 127, false, false, false));
-        String stageTheme = p.hasPermission("simplesmp.staff") ? "§c" : "§6";
-        p.sendTitle("§6❖ " + gradientLegacy("SIMPLESMP", theme) + " §6❖", stageTheme + stylize(authPrompt(p), font), 5, 80, 10);
-        p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7(" + authSeconds(p) + "s)");
+        String stageTheme = p.hasPermission("simplesmp.staff") ? "§c" : themeFrameColor();
+        p.sendTitle(stageTheme + "✦ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ✦", stageTheme + stylize(authPrompt(p), font), 0, 40, 0);
+        p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7• AUTENTICAÇÃO OBRIGATÓRIA");
     }
 
-    String authPrompt(Player p) {
-        PlayerProfile pr = profile(p);
-        if (p.hasPermission("simplesmp.staff") && pr.passwordHash != null && passwordVerified.contains(p.getUniqueId())
-                && !verifiedStaff.contains(p.getUniqueId())) {
-            return pr.pinHash == null ? "Defina seu PIN: /2fa <novo_pin>" : "Confirme sua equipe: /2fa <pin>";
-        }
-        return pr.passwordHash == null ? "Use /register <senha> <confirmar>" : "Use /login <senha>";
-    }
+    String authPrompt(Player p) { return authFlow.prompt(p); }
 
     void unlock(Player p) {
         authenticated.add(p.getUniqueId());
+        p.setPlayerListName(null);
         loginStarted.remove(p.getUniqueId());
         lockedLocations.remove(p.getUniqueId());
         p.removePotionEffect(PotionEffectType.BLINDNESS);
@@ -492,9 +502,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.sendMessage(prefix() + "Abra a Central com /menu ou veja /ajuda.");
     }
 
-    boolean isBlocked(Player p) {
-        return !isAuthed(p) || profile(p).frozen;
-    }
+    boolean isBlocked(Player p) { return authFlow.blocked(p); }
 
     void record(String text) {
         audit.add(text);
@@ -528,11 +536,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
             if (!isAuthed(p)) {
-                if (now - loginStarted.getOrDefault(id, now) > AUTH_TIMEOUT_MS) {
-                    p.kickPlayer("Tempo de autenticação esgotado (90s).");
-                } else {
-                    p.sendActionBar("§c" + authPrompt(p) + " §7(" + Math.max(0, (AUTH_TIMEOUT_MS - now + loginStarted.getOrDefault(id, now)) / 1000) + "s)");
-                }
+                visuals.renderLogin(p);
+                if (now % 2_000L < 1_000L) visuals.ambient3d(p, now / 50L);
             } else if (refreshHud) {
                 renderHud(p);
             }
@@ -560,6 +565,36 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
+
+    private void startFastPingMonitor() {
+        if (!getConfig().getBoolean("network.fastping.enabled", true)) return;
+        long period = Math.max(30L, getConfig().getLong("network.fastping.interval-seconds", 60L));
+        Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
+            List<String> targets = getConfig().getStringList("network.fastping.targets");
+            int timeout = Math.max(200, Math.min(5_000, getConfig().getInt("network.fastping.timeout-ms", 1_000)));
+            long best = Long.MAX_VALUE;
+            String bestName = "";
+            for (String entry : targets) {
+                String[] parts = entry.split("\\|", 3);
+                if (parts.length != 3) continue;
+                try {
+                    String name = parts[0].trim();
+                    String host = parts[1].trim();
+                    int port = Integer.parseInt(parts[2].trim());
+                    if (host.isEmpty() || port < 1 || port > 65535) continue;
+                    long start = System.nanoTime();
+                    try (java.net.Socket socket = new java.net.Socket()) {
+                        socket.connect(new java.net.InetSocketAddress(host, port), timeout);
+                    }
+                    long ms = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
+                    if (ms < best) { best = ms; bestName = name; }
+                } catch (Exception ignored) { }
+            }
+            fastPingBestMs = best == Long.MAX_VALUE ? -1L : best;
+            fastPingBestTarget = bestName;
+            fastPingLastCheck = System.currentTimeMillis();
+        }, 20L, period * 20L);
+    }
 
     private void updateAdaptivePerformance(long now) {
         if (!getConfig().getBoolean("performance.adaptive.enabled", true)) {
@@ -616,51 +651,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
-    void renderHud(Player p) {
-        PlayerProfile pr = profile(p);
-        if (pr.hud || pr.frozen) {
-            String text = rankTagLegacy(pr.rank) + " " + rankMiniProgress(pr)
-                    + " §8• §6✦ $" + pr.balance;
-            if (pr.clan != null) text += " §8• §6[" + stylize(pr.clan, font) + "]";
-            if (pr.vanished) text += " §8• §5👻 VANISH";
-            else if (p.hasPermission("simplesmp.staff") && isAuthed(p)) text += " §8• §a🛡 2FA";
-            if (pr.frozen) text = "§b❄ CONGELADO PARA TELAGEM — AGUARDE A STAFF ❄";
-            p.sendActionBar(text);
-        }
-        String frame = themeFrameColor();
-        String title;
-        if (!eventNameIsEmpty()) title = frame + "§l✦ " + gradientLegacy(stylize(eventName, font), theme) + " ✦";
-        else if ("eclipse".equals(logo)) title = frame + "§l⚔ " + gradientLegacy(stylize("CARMESIM ROYAL", font), theme) + " ⚔";
-        else if ("arcane".equals(logo)) title = frame + "§l❖ " + gradientLegacy(stylize("ARCANO & OURO", font), theme) + " ❖";
-        else title = frame + "§l♛ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ♛";
-        String header = "\n" + frame + "✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
-                + frame + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
-        String banner = eventBanner();
-        if (banner != null) header += frame + banner + "\n";
-        header += frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯";
-        String pingColor = p.getPing() <= 70 ? "§a" : p.getPing() <= 150 ? "§6" : "§c";
-        String footer = "\n" + frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n"
-                + frame + "♛ " + stylize("Online", font) + " §f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
-                + "  §8•  " + frame + "⚡ " + stylize("Ping", font) + " " + pingColor + p.getPing() + "ms\n"
-                + frame + "⚙ " + stylize("TPS", font) + " §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + "\n"
-                + "§6✦ ◈  " + frame + "⎯⎯⎯⎯⎯⎯⎯⎯  " + frame + "❖ ◈ ✦";
-        p.setPlayerListHeader(header);
-        p.setPlayerListFooter(footer);
-        if (pr.vanished) {
-            p.setPlayerListName("");
-        } else {
-            String clan = pr.clan == null ? "" : " §6[" + stylize(pr.clan, font) + "]";
-            p.setPlayerListName(rankTagLegacy(pr.rank) + clan + " §8│ "
-                    + (p.hasPermission("simplesmp.staff") ? "§6🛡 " : "")
-                    + (pr.afk ? "§7[AFK] " : "") + "§f" + p.getName());
-        }
-    }
+    void renderHud(Player p) { visuals.render(p); }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onJoin(PlayerJoinEvent event) {
         Player p = event.getPlayer();
         UUID id = p.getUniqueId();
         PlayerProfile pr = profile(p);
+        authFlow.begin(p);
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
@@ -801,6 +799,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedDrop(PlayerDropItemEvent event) {
+        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedConsume(PlayerItemConsumeEvent event) {
+        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedPickup(EntityPickupItemEvent event) {
+        if (event.getEntity() instanceof Player player && isBlocked(player)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         if (isBlocked(event.getPlayer())) event.setCancelled(true);
     }
@@ -849,6 +862,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         victim.deaths++;
         victim.lastLocation = p.getLocation().clone();
         if (p.getKiller() != null) profile(p.getKiller()).kills++;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && !isAuthed(player)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedAttack(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player player && !isAuthed(player)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -918,6 +941,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
+        if (isBlocked(p)) { event.setCancelled(true); return; }
         String menu = guiTypes.get(p.getUniqueId());
         if (menu == null || guiInventories.get(p.getUniqueId()) != event.getView().getTopInventory()) return;
         if (menu.equals("vault")) {
@@ -994,6 +1018,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
+        if (isBlocked(p)) { event.setCancelled(true); return; }
         Inventory tracked = guiInventories.get(p.getUniqueId());
         if (tracked != null && tracked == event.getView().getTopInventory()) event.setCancelled(true);
     }
@@ -1095,7 +1120,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return Math.max(1, eventMultiplier);
     }
 
-    private boolean eventNameIsEmpty() { return eventName == null || eventName.isBlank(); }
+    boolean eventNameIsEmpty() { return eventName == null || eventName.isBlank(); }
 
     void startEvent(String raw, int seconds) {
         String preset = raw.toLowerCase(Locale.ROOT);
@@ -1452,31 +1477,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         };
     }
 
-    String stylize(String text, String fontName) {
-        if (text == null) return "";
-        if ("clean".equals(fontName) || "normal".equals(fontName)) return text;
-        if ("serif".equals(fontName)) return text.toUpperCase(Locale.ROOT);
-        StringBuilder out = new StringBuilder();
-        String runes = "ᚨᛒᚲᛞᛖᚠᚷᚺᛁᛃᚲᛚᛗᚾᛟᛈᛩᚱᛊᛏᚢᚡᚹᛪᛦᛉ";
-        for (char c : text.toCharArray()) {
-            char lower = Character.toLowerCase(c);
-            if ("runic".equals(fontName) && lower >= 'a' && lower <= 'z') {
-                out.append(runes.charAt(lower - 'a'));
-            } else if ("bold".equals(fontName) && lower >= 'a' && lower <= 'z') {
-                out.appendCodePoint(0x1D41A + lower - 'a');
-            } else if ("bold".equals(fontName) && lower >= '0' && lower <= '9') {
-                out.appendCodePoint(0x1D7CE + lower - '0');
-            } else if ("monospace".equals(fontName) && lower >= 'a' && lower <= 'z') {
-                out.appendCodePoint(0x1D68A + lower - 'a');
-            } else if ("monospace".equals(fontName) && lower >= '0' && lower <= '9') {
-                out.appendCodePoint(0x1D7F6 + lower - '0');
-            } else if (lower >= 'a' && lower <= 'z') {
-                String[] small = {"ᴀ","ʙ","ᴄ","ᴅ","ᴇ","ғ","ɢ","ʜ","ɪ","ᴊ","ᴋ","ʟ","ᴍ","ɴ","ᴏ","ᴘ","ǫ","ʀ","s","ᴛ","ᴜ","ᴠ","ᴡ","x","ʏ","ᴢ"};
-                out.append(small[lower - 'a']);
-            } else out.append(c);
-        }
-        return out.toString();
-    }
+    String stylize(String text, String fontName) { return visuals.font(text); }
 
     String stylizeLegacy(String input) {
         if (input == null || input.isEmpty()) return "";
@@ -1489,37 +1490,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return out.toString();
     }
 
-    String gradientLegacy(String text, String themeName) {
-        String[] colors = switch (themeName) {
-            case "eclipse", "crimson", "rose" -> new String[]{"§4", "§c", "§c", "§6"};
-            case "obsidian" -> new String[]{"§8", "§7", "§c", "§8"};
-            case "gold" -> new String[]{"§6", "§e", "§c", "§6"};
-            case "amethyst", "purple" -> new String[]{"§5", "§d", "§c", "§6"};
-            case "ash", "midnight" -> new String[]{"§8", "§7", "§c", "§4"};
-            case "ocean", "ice" -> new String[]{"§3", "§b", "§f", "§9"};
-            case "forest" -> new String[]{"§2", "§a", "§e", "§6"};
-            default -> new String[]{"§c", "§d", "§5", "§6"};
-        };
-        StringBuilder out = new StringBuilder();
-        int i = 0;
-        for (char c : text.toCharArray()) {
-            if (!Character.isWhitespace(c)) out.append(colors[i++ % colors.length]);
-            out.append(c);
-        }
-        return out.toString();
-    }
+    String gradientLegacy(String text, String themeName) { return visuals.gradient(text); }
 
-    String themeFrameColor() {
-        return switch (theme) {
-            case "eclipse", "crimson", "rose" -> "§4";
-            case "gold" -> "§6";
-            case "amethyst" -> "§5";
-            case "ocean", "ice" -> "§3";
-            case "forest" -> "§2";
-            case "ash", "midnight", "obsidian" -> "§8";
-            default -> "§4";
-        };
-    }
+    String themeFrameColor() { return visuals.palette().primary(); }
 
     String eventBanner() {
         if (eventNameIsEmpty()) return null;
