@@ -84,7 +84,13 @@ final class VisualEngine {
         return out.toString();
     }
 
-    String symbol(int index) { return SYMBOLS[Math.floorMod(index, SYMBOLS.length)]; }\n\n    private String color(String configured, String fallback) {\n        if (configured == null || configured.isBlank()) return fallback;\n        String value = configured.replace("&", "§");\n        return value.matches("§[0-9a-fk-or]") ? value : fallback;\n    }
+    String symbol(int index) { return SYMBOLS[Math.floorMod(index, SYMBOLS.length)]; }
+
+    private String color(String configured, String fallback) {
+        if (configured == null || configured.isBlank()) return fallback;
+        String value = configured.replace("&", "§");
+        return value.matches("§[0-9a-fk-or]") ? value : fallback;
+    }
 
     void render(Player player) {
         if (!plugin.isAuthed(player)) { renderLogin(player); return; }
