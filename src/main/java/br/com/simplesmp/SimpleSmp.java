@@ -928,7 +928,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         String customTag = displayTag(p);
         String nick = stylize(displayNick(p), font);
         String line = rankTag + " §8│ " + customTag + clan
-                + (p.hasPermission("simplesmp.staff") ? "§6" : "§f") + nick + " §6› §f" + message;
+                + (p.hasPermission("simplesmp.staff") ? "§6" : "§f") + nick + " §6› §f" + stylizeLegacy(message);
         Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage(line));
         getLogger().info("[CHAT] [" + prefix + "] " + displayNick(p) + ": " + message);
     }
