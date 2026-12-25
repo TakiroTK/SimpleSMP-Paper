@@ -56,7 +56,7 @@ final class FontEngine {
                     case "italic" -> out.appendCodePoint(0x1D44E + n);
                     case "monospace" -> out.appendCodePoint(0x1D68A + n);
                     case "smallcaps" -> out.append("ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ".charAt(n));
-                    case "runic" -> out.append("ᚨᛒᚲᛞᛖᚠᚷᚺᛁᛃᚲᛚᛗᚾᛟᛈᚱᛊᛏᚢᚡᚹᛪᛃᛉ".charAt(n));
+                    case "runic" -> out.append("ᚨᛒᚲᛞᛖᚠᚷᚺᛁᛃᚲᛚᛗᚾᛟᛈᚱᛊᛏᚢᚡᚹᛪᛃᛉᛋ".charAt(n));
                     default -> out.appendCodePoint(cp);
                 }
             } else out.appendCodePoint(cp);
