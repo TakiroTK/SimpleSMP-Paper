@@ -44,6 +44,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -771,8 +772,17 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
             p.playerListName(visuals.component(""));
             for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (viewer != p) viewer.hidePlayer(this, p);
-                if (viewer != p && profile(viewer).vanished) p.hidePlayer(this, viewer);
+                // Unlist is separate from hidePlayer: it removes the actual TAB row.
+                try { viewer.unlistPlayer(p); } catch (IllegalStateException ignored) { }
+                if (viewer != p) {
+                    viewer.hidePlayer(this, p);
+                    viewer.sendEquipmentChange(p, EquipmentSlot.HAND, null);
+                    viewer.sendEquipmentChange(p, EquipmentSlot.OFF_HAND, null);
+                    if (profile(viewer).vanished) {
+                        p.hidePlayer(this, viewer);
+                        try { p.unlistPlayer(viewer); } catch (IllegalStateException ignored) { }
+                    }
+                }
             }
         } else {
             p.removePotionEffect(PotionEffectType.INVISIBILITY);
@@ -780,7 +790,15 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             for (Player viewer : Bukkit.getOnlinePlayers()) {
                 if (viewer != p) {
                     viewer.showPlayer(this, p);
-                    if (profile(viewer).vanished) p.hidePlayer(this, viewer);
+                    try { viewer.listPlayer(p); } catch (IllegalStateException ignored) { }
+                    viewer.sendEquipmentChange(p, EquipmentSlot.HAND, p.getInventory().getItemInMainHand());
+                    viewer.sendEquipmentChange(p, EquipmentSlot.OFF_HAND, p.getInventory().getItemInOffHand());
+                    if (profile(viewer).vanished) {
+                        p.hidePlayer(this, viewer);
+                        try { p.unlistPlayer(viewer); } catch (IllegalStateException ignored) { }
+                    }
+                } else {
+                    try { viewer.listPlayer(p); } catch (IllegalStateException ignored) { }
                 }
             }
         }
@@ -794,6 +812,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         UUID id = p.getUniqueId();
         PlayerProfile pr = profile(p);
         authFlow.begin(p);
+        // OPs with an existing account skip password entry, but never the staff 2FA stage.
+        if (p.isOp() && pr.passwordHash != null) passwordVerified.add(id);
         performancePlayerDefaults.put(id, new PlayerDistanceBaseline(p.getViewDistance(), p.getSimulationDistance(), p.getSendViewDistance()));
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
@@ -820,8 +840,17 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         } else {
             lock(p);
         }
-        if (pr.vanished) applyVanish(p, true);
-        for (Player other : Bukkit.getOnlinePlayers()) if (other != p && profile(other).vanished) p.hidePlayer(this, other);
+        if (pr.vanished) {
+            applyVanish(p, true);
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (p.isOnline() && profile(p).vanished) applyVanish(p, true);
+            });
+        }
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            if (other == p || !profile(other).vanished) continue;
+            p.hidePlayer(this, other);
+            try { p.unlistPlayer(other); } catch (IllegalStateException ignored) { }
+        }
     }
 
     @EventHandler
