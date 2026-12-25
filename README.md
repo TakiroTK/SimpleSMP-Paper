@@ -162,3 +162,8 @@ visual:
 ```
 
 Aponte o domínio HTTPS/reverse proxy para a porta configurada no servidor (rota `/simplesmp/resourcepack.zip`). A URL pública deve ser acessível pelos clientes. O plugin não abre portas no firewall, não cria DNS nem emite certificados TLS; isso precisa estar configurado na hospedagem. Se já houver uma URL de CDN/host, use `resource-pack-url` e deixe `public-base-url` vazio. O resource pack é opcional por padrão; altere `required` para `true` apenas se quiser exigir a aceitação.
+
+
+## Fontes sem resource pack — modo padrão
+
+As fontes `pixel`, `elegant`, `techno`, `mono`, `bold`, `italic`, `bolditalic`, `double` e `smallcaps` são aplicadas por substituição Unicode diretamente no Java. Não exigem ZIP, hospedagem HTTPS, configuração de proxy ou aceitação de pacote pelo jogador. Caracteres acentuados, emojis e símbolos não cobertos permanecem inalterados para preservar a leitura. A aparência final depende dos glifos disponíveis na fonte instalada no cliente Minecraft. A geração e o envio de resource pack ficam desativados no modo source-only.
