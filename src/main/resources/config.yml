@@ -34,14 +34,14 @@ visual:
       # Cada URL deve servir /simplesmp/resourcepack/26.1.zip até 26.4.zip
       # Exemplos: reverse proxy, Cloudflare Tunnel, R2/CDN ou endpoint HTTPS da MCSh.gg.
       https-mirrors:
-        - "https://raw.githubusercontent.com/TakiroTK/SimpleSMP-Paper/6870271972b6aec49c1c6bde618fca4e91845a3e/public-resourcepacks"
+        - "https://raw.githubusercontent.com/TakiroTK/SimpleSMP-Paper/7b78ac81923df2f1d5e1506470c046a75f380c7e/public-resourcepacks"
       # SHA-256 esperado opcional por versão (64 caracteres hexadecimais).
       # Deixe vazio para calcular automaticamente e registrar no console.
       expected-sha256:
-        "26.1": "f6c2dbb1b7ef756d63f89ee272e7e1b8cca1651998dcf4a72369d8b14c0933dc"
-        "26.2": "c09afee1b6bddecf34703c129086a9f04cc7f919e0b8152d3ca38c7cd866f7fa"
-        "26.3": "a4caf04f1ba576622d0668917a28e663b175d18d36d81818db297835b06860bb"
-        "26.4": "f084783297c4c3a0ed5ed4334fa1c628e2919d5770d2aac41eb723a15628752b"
+        "26.1": "9625ac3dfa55ac2b0db29dc6e64c957630b54c6ebf49797996391dc2c5c298bd"
+        "26.2": "da0211703b4415906bcb5ee9f0c82d78b12397e671ea3d088ae21bfa08189d53"
+        "26.3": "e13d6c8f000fcd64812d7b7ae7a87f66f0f2727114b32bf3fe78227e5ed1c055"
+        "26.4": "7120265f9ed07e0bc6b5bc4c945677dfe5d9c5ea346dc74e90921b216414a04c"
     required: true
     pack-format: 84
 
