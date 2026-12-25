@@ -145,6 +145,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     YamlConfiguration data;
     File dataFile;
     byte[] ipSalt;
+    String passSecret;
     Location spawn;
     Location eventSpawn;
     String theme = "obsidian";
@@ -192,12 +193,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     private void loadData() {
         String encodedSalt = data.getString("security.ip-salt", "");
+        String savedPassSecret = data.getString("security.pass-secret", "");
         try {
             ipSalt = encodedSalt.isEmpty() ? randomBytes(24) : Base64.getDecoder().decode(encodedSalt);
         } catch (IllegalArgumentException ex) {
             getLogger().warning("Salt de segurança inválido; gerando um novo.");
             ipSalt = randomBytes(24);
         }
+        passSecret = savedPassSecret.isEmpty() ? hex(randomBytes(24)) : savedPassSecret;
         ConfigurationSection ps = data.getConfigurationSection("profiles");
         if (ps != null) {
             for (String key : ps.getKeys(false)) {
@@ -226,6 +229,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     p.recoveryHash = s.getString("recovery-hash");
                     p.lastIpHash = s.getString("last-ip-hash");
                     p.lastAuth = s.getLong("last-auth");
+                    p.failedLogins = s.getInt("failed-logins");
+                    p.loginLockedUntil = s.getLong("login-locked-until");
                     p.lastLocation = readLocation(s.getConfigurationSection("last-location"));
                     List<?> savedVault = s.getList("vault", List.of());
                     for (int i = 0; i < Math.min(savedVault.size(), p.vault.length); i++) {
@@ -280,12 +285,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         sounds = data.getBoolean("settings.sounds", true);
         slowChat = data.getInt("settings.slow-chat");
         trustedOperators.addAll(data.getStringList("security.trusted-ops").stream().map(UUID::fromString).toList());
-        if (encodedSalt.isEmpty()) saveData();
+        if (encodedSalt.isEmpty() || savedPassSecret.isEmpty()) saveData();
     }
 
     void saveData() {
         YamlConfiguration out = new YamlConfiguration();
         out.set("security.ip-salt", Base64.getEncoder().encodeToString(ipSalt));
+        out.set("security.pass-secret", passSecret);
         out.set("security.trusted-ops", trustedOperators.stream().map(UUID::toString).toList());
         for (Map.Entry<UUID, PlayerProfile> entry : profiles.entrySet()) {
             String root = "profiles." + entry.getKey();
@@ -310,6 +316,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             out.set(root + ".recovery-hash", p.recoveryHash);
             out.set(root + ".last-ip-hash", p.lastIpHash);
             out.set(root + ".last-auth", p.lastAuth);
+            out.set(root + ".failed-logins", p.failedLogins);
+            out.set(root + ".login-locked-until", p.loginLockedUntil);
             writeLocation(out, root + ".last-location", p.lastLocation);
             out.set(root + ".vault", java.util.Arrays.asList(p.vault));
             p.homes.forEach((name, loc) -> writeLocation(out, root + ".homes." + name, loc));
@@ -1041,7 +1049,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String eventPass(String label) throws GeneralSecurityException {
         Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(ipSalt, "HmacSHA256"));
+        mac.init(new SecretKeySpec(passSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         byte[] digest = mac.doFinal(label.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
         return "SMP-" + hex(digest).substring(0, 8).toUpperCase(Locale.ROOT);
     }

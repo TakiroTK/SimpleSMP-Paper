@@ -162,10 +162,25 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         need(args, 1, "/login <senha>");
         PlayerProfile pr = plugin.profile(p);
         if (pr.passwordHash == null) throw new UserError("Conta não registrada. Use /register.");
-        if (!plugin.verifySecret(args[0], pr.passwordHash)) {
-            plugin.record(p.getName() + " | Senha incorreta");
-            throw new UserError("Senha incorreta.");
+        long now = System.currentTimeMillis();
+        if (pr.loginLockedUntil > now) {
+            long secondsLeft = (pr.loginLockedUntil - now + 999) / 1000;
+            throw new UserError("Conta bloqueada! Aguarde " + secondsLeft + "s.");
         }
+        if (!plugin.verifySecret(args[0], pr.passwordHash)) {
+            pr.failedLogins++;
+            if (pr.failedLogins >= 5) {
+                pr.failedLogins = 0;
+                pr.loginLockedUntil = now + 60_000L;
+                plugin.saveData();
+                throw new UserError("5 tentativas erradas! Bloqueado por 60s.");
+            }
+            plugin.saveData();
+            plugin.record(p.getName() + " | Senha incorreta");
+            throw new UserError("Senha incorreta (" + pr.failedLogins + "/5).");
+        }
+        pr.failedLogins = 0;
+        pr.loginLockedUntil = 0;
         pr.lastAuth = System.currentTimeMillis();
         pr.lastIpHash = currentIpHash(p);
         plugin.passwordVerified.add(p.getUniqueId());

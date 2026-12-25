@@ -27,6 +27,8 @@ final class PlayerProfile {
     String recoveryHash;
     String lastIpHash;
     long lastAuth;
+    int failedLogins;
+    long loginLockedUntil;
     Location lastLocation;
     final ItemStack[] vault = new ItemStack[27];
     final Map<String, Location> homes = new HashMap<>();
