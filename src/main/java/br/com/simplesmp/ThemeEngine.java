@@ -6,8 +6,8 @@ import java.util.Map;
 /** Palette resolver. Built-ins are stable; server owners can add unlimited named palettes in config.yml. */
 final class ThemeEngine {
     private static final Map<String, VisualEngine.Palette> THEMES = Map.ofEntries(
-        Map.entry("crimson", p("§4","§c","§6","§f","§8")),
-        Map.entry("eclipse", p("§4","§c","§6","§f","§8")),
+        Map.entry("crimson", p("§5","§c","§d","§f","§8")),
+        Map.entry("eclipse", p("§5","§c","§d","§f","§8")),
         Map.entry("obsidian", p("§8","§7","§c","§f","§0")),
         Map.entry("gold", p("§6","§e","§c","§f","§8")),
         Map.entry("amethyst", p("§5","§d","§c","§f","§8")),
