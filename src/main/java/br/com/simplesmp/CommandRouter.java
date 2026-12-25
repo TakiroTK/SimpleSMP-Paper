@@ -220,9 +220,14 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.authenticated.add(p.getUniqueId());
             plugin.unlock(p);
             sender.sendMessage("§6Código de recuperação (anote): §e" + java.util.HexFormat.of().formatHex(raw));
-        } else if (plugin.verifySecret(args[0], pr.pinHash) || (pr.recoveryHash != null && plugin.verifySecret(args[0], pr.recoveryHash))) {
+        } else if (plugin.verifySecret(args[0], pr.pinHash)) {
             plugin.verifiedStaff.add(p.getUniqueId());
             plugin.unlock(p);
+        } else if (pr.recoveryHash != null && plugin.verifySecret(args[0], pr.recoveryHash)) {
+            pr.recoveryHash = null;
+            plugin.verifiedStaff.add(p.getUniqueId());
+            plugin.unlock(p);
+            sender.sendMessage("§eCódigo de recuperação utilizado e invalidado. Gere um novo em caso de necessidade.");
         } else {
             plugin.record(p.getName() + " | Falha 2FA");
             throw new UserError("PIN ou código de recuperação inválido.");
