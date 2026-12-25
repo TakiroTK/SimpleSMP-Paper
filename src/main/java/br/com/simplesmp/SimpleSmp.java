@@ -37,7 +37,8 @@ import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.event.player.PlayerQuitEvent;\nimport org.bukkit.event.player.PlayerResourcePackStatusEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
@@ -670,7 +671,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             p.kickPlayer("Servidor em manutenção.");
             return;
         }
-        if (resourcePackServer != null) resourcePackServer.offerPack(p);\n        String currentHash = currentIpHash(p);
+        if (resourcePackServer != null) resourcePackServer.offerPack(p);
+        String currentHash = currentIpHash(p);
         boolean remembered = !p.hasPermission("simplesmp.staff") && pr.autoLogin
                 && pr.lastIpHash != null && currentHash != null
                 && constantEquals(pr.lastIpHash, currentHash)
