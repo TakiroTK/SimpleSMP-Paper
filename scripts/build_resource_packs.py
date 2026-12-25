@@ -29,6 +29,9 @@ def make_atlas(path, font_file):
     for i, glyph in enumerate(GLYPHS):
         x, y = (i % COLS) * CELL, (i // COLS) * CELL
         if glyph == " ":
+            # An almost transparent marker gives the bitmap provider a natural
+            # five-pixel advance for spaces instead of collapsing word gaps.
+            atlas.putpixel((x + 4, y + 8), (255, 255, 255, 1))
             continue
         bounds = draw.textbbox((0, 0), glyph, font=font, stroke_width=0)
         w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
