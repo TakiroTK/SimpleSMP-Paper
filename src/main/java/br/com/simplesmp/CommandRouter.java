@@ -353,17 +353,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.fontMode = "auto";
             plugin.updateAutomaticAppearance();
         } else {
-            if (!Set.of("smallcaps", "caps", "simple", "serif", "bold", "serifbold",
-                    "runic", "gothic", "clean", "normal", "custom", "pixel", "bitmap",
-                    "elegant", "techno", "mono", "monospace", "italic").contains(value))
+            if (!Set.of("smallcaps", "serif", "runic", "clean").contains(value))
                 throw new UserError("Fonte desconhecida. Use smallcaps, serif, runic, clean ou auto.");
-            plugin.font = switch (value) {
-                case "caps", "simple", "pixel", "bitmap", "techno" -> "smallcaps";
-                case "bold", "serifbold", "elegant" -> "serif";
-                case "gothic" -> "runic";
-                case "normal", "custom", "mono", "monospace", "italic" -> "clean";
-                default -> value;
-            };
+            plugin.font = value;
             plugin.fontMode = "manual";
         }
         plugin.saveData();
