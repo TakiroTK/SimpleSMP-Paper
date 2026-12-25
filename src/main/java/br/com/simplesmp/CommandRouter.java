@@ -57,7 +57,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "staffajuda" -> staffHelp(sender);
                 case "ec" -> { Player p = authed(sender); plugin.openVault(p, p.getUniqueId()); }
                 case "spawn" -> { Player p = authed(sender); plugin.teleport(p, plugin.spawn); }
-                case "setspawn" -> { verifiedStaff(sender); plugin.spawn = player(sender).getLocation().clone(); plugin.saveData(); sender.sendMessage(SimpleSmp.PREFIX + "Spawn salvo."); }
+                case "setspawn" -> { verifiedStaff(sender); plugin.spawn = player(sender).getLocation().clone(); plugin.saveData(); sender.sendMessage(plugin.prefix() + "Spawn salvo."); }
                 case "sethome" -> setHome(sender, args);
                 case "home" -> home(sender, args);
                 case "delhome" -> delHome(sender, args);
@@ -115,7 +115,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "bc" -> broadcast(sender, args);
                 case "clearlag" -> { verifiedStaff(sender); clearLag(); sender.sendMessage("§aClearLag executado."); }
                 case "lockchat" -> { verifiedStaff(sender); plugin.chatLocked = !plugin.chatLocked; plugin.saveData(); sender.sendMessage("§6Chat " + (plugin.chatLocked ? "TRAVADO" : "ABERTO")); }
-                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) p.sendMessage(""); Bukkit.broadcastMessage(SimpleSmp.PREFIX + "§eChat limpo pela equipe."); }
+                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) p.sendMessage(""); Bukkit.broadcastMessage(plugin.prefix() + "§eChat limpo pela equipe."); }
                 case "slowchat" -> { verifiedStaff(sender); need(args, 1, "/slowchat <segundos>"); plugin.slowChat = Math.max(0, Integer.parseInt(args[0])); plugin.saveData(); sender.sendMessage("§aSlowChat: " + plugin.slowChat + "s."); }
                 case "maintenance" -> { verifiedStaff(sender); plugin.maintenance = !plugin.maintenance; plugin.saveData(); sender.sendMessage("§6Manutenção " + (plugin.maintenance ? "ATIVA" : "OFF")); }
                 case "salvar" -> { verifiedStaff(sender); plugin.saveData(); sender.sendMessage("§aBanco salvo em disco."); }
@@ -150,7 +150,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.lastIpHash = currentIpHash(p);
         if (p.hasPermission("simplesmp.staff")) {
             plugin.passwordVerified.add(p.getUniqueId());
-            sender.sendMessage(SimpleSmp.PREFIX + "Conta registrada. Defina seu PIN usando /2fa <novo_pin>.");
+            sender.sendMessage(plugin.prefix() + "Conta registrada. Defina seu PIN usando /2fa <novo_pin>.");
         } else {
             plugin.unlock(p);
         }
@@ -189,7 +189,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.lastIpHash = currentIpHash(p);
         plugin.passwordVerified.add(p.getUniqueId());
         if (p.hasPermission("simplesmp.staff")) {
-            sender.sendMessage(SimpleSmp.PREFIX + (pr.pinHash == null ? "Defina seu PIN com /2fa <novo_pin>." : "Confirme sua equipe com /2fa <pin>."));
+            sender.sendMessage(plugin.prefix() + (pr.pinHash == null ? "Defina seu PIN com /2fa <novo_pin>." : "Confirme sua equipe com /2fa <pin>."));
             p.sendTitle("§c§lVERIFICAÇÃO STAFF", "§6Use /2fa <pin>", 5, 70, 10);
         } else {
             plugin.unlock(p);
@@ -371,7 +371,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 verifiedStaff(sender); need(args, 3, "/evento premio <jogador> <rubis>");
                 long amount = Long.parseLong(args[2]); if (amount < 1) throw new UserError("Valor deve ser positivo.");
                 Player target = online(args[1]); plugin.profile(target).balance = SimpleSmp.saturatingAdd(plugin.profile(target).balance, amount);
-                plugin.saveData(); Bukkit.broadcastMessage(SimpleSmp.PREFIX + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
+                plugin.saveData(); Bukkit.broadcastMessage(plugin.prefix() + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
             }
             default -> { verifiedStaff(sender); int duration = args.length > 2 ? Integer.parseInt(args[2]) : 300; plugin.startEvent(action, duration); }
         }
@@ -420,7 +420,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.balance -= 1000;
         pr.clan = tag;
         plugin.saveData();
-        Bukkit.broadcastMessage(SimpleSmp.PREFIX + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
+        Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
     }
 
     private void inviteGuild(Player p, String[] args) {
@@ -431,7 +431,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[1]);
         if (plugin.guildOf(target.getUniqueId()) != null) throw new UserError("Esse jogador já está em um clã.");
         plugin.guildInvites.put(target.getUniqueId(), new SimpleSmp.GuildInvite(g.tag.toLowerCase(Locale.ROOT), System.currentTimeMillis() + 90_000));
-        target.sendMessage(SimpleSmp.PREFIX + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
+        target.sendMessage(plugin.prefix() + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
         p.sendMessage("§aConvite enviado para " + target.getName() + ".");
     }
 
@@ -601,7 +601,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[0]);
         if (target == p) throw new UserError("Destino inválido.");
         plugin.tpaRequests.put(target.getUniqueId(), new SimpleSmp.TpaRequest(p.getUniqueId(), here, System.currentTimeMillis() + 60_000));
-        target.sendMessage(SimpleSmp.PREFIX + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
+        target.sendMessage(plugin.prefix() + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
         p.sendMessage("§aPedido de teleporte enviado.");
     }
 
@@ -942,7 +942,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.rank = SimpleSmp.RANKS[i + 1];
         pr.xp = Math.max(pr.xp, SimpleSmp.RANK_XP[i + 1]);
         plugin.saveData();
-        Bukkit.broadcastMessage(SimpleSmp.PREFIX + p.getName() + " evoluiu para " + pr.rank + "!");
+        Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " evoluiu para " + pr.rank + "!");
     }
 
     private void info(CommandSender sender) {
