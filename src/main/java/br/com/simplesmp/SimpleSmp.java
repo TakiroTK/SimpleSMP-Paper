@@ -391,6 +391,22 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
 
+    void refreshOpenMenus() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            String menu = guiTypes.get(id);
+            if (menu == null || guiInventories.get(id) != player.getOpenInventory().getTopInventory()) continue;
+            switch (menu) {
+                case "hub" -> openHub(player);
+                case "shop" -> openShop(player, Boolean.parseBoolean(guiTargets.getOrDefault(id, "false")));
+                case "kits" -> openKits(player);
+                case "admin" -> { if (staffVerified(player)) openAdmin(player); }
+                case "themes" -> { if (staffVerified(player)) openThemes(player); }
+                default -> { /* Preserve vault and inspection views. */ }
+            }
+        }
+    }
+
     boolean updateAutomaticAppearance() {
         String previousTheme = theme;
         String previousFont = font;
@@ -469,7 +485,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         long now = System.currentTimeMillis();
         if (now >= nextThemeCheck) {
             nextThemeCheck = now + 15_000L;
-            if (updateAutomaticAppearance()) Bukkit.getOnlinePlayers().forEach(this::renderHud);
+            if (updateAutomaticAppearance()) {
+                Bukkit.getOnlinePlayers().forEach(this::renderHud);
+                refreshOpenMenus();
+            }
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
