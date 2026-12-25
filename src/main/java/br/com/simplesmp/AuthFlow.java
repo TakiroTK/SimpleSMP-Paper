@@ -29,7 +29,7 @@ final class AuthFlow {
     boolean authenticated(Player player) { return stage(player) == Stage.AUTHENTICATED; }
 
     boolean blocked(Player player) {
-        return !authenticated(player) || plugin.profile(player).frozen;
+        return !plugin.isAuthed(player) || plugin.profile(player).frozen;
     }
 
     String prompt(Player player) {
