@@ -531,7 +531,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
-        event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(PREFIX + p.getName() + " entrou no servidor."));
+        if (pr.vanished) event.joinMessage(null);
+        else event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(PREFIX + p.getName() + " entrou no servidor."));
         if (maintenance && !p.hasPermission("simplesmp.staff")) {
             p.kickPlayer("Servidor em manutenção.");
             return;
@@ -544,12 +545,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (pr.passwordHash == null) {
             lock(p);
         } else if (p.hasPermission("simplesmp.staff")) {
-            if (remembered && trustedOperators.contains(id) && pr.pinHash != null) {
-                passwordVerified.add(id);
-                lock(p);
-            } else {
-                lock(p);
-            }
+            // Staff never bypass password or 2FA through AutoLogin.
+            lock(p);
         } else if (remembered) {
             authenticated.add(id);
             unlock(p);
