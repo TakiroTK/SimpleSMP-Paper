@@ -164,8 +164,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String passSecret;
     Location spawn;
     Location eventSpawn;
-    String theme = "crimson";
-    String font = "pixel";
+    String theme = "obsidian";
+    String font = "smallcaps";
     String themeMode = "auto";
     String fontMode = "auto";
     long nextThemeCheck;
@@ -450,11 +450,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             long time = Math.floorMod(world.getTime(), 24_000L);
             if (world.getEnvironment() == World.Environment.NETHER) theme = "crimson";
             else if (world.getEnvironment() == World.Environment.THE_END) theme = "amethyst";
-            else if (world.isThundering()) theme = "midnight";
-            else if (world.hasStorm()) theme = "ocean";
+            else if (world.isThundering()) theme = "ash";
+            else if (world.hasStorm()) theme = "scarlet";
             else if (time >= 13_000L && time < 23_000L) theme = "obsidian";
             else if (time >= 23_000L || time < 1_000L || (time >= 11_000L && time < 13_000L)) theme = "gold";
-            else theme = "forest";
+            else theme = "obsidian";
         }
         if ("auto".equals(fontMode)) {
             font = "smallcaps";
@@ -990,7 +990,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             saveData();
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
-            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 12 -> "gold"; case 13 -> "amethyst"; case 14 -> "ash"; case 15 -> "ocean"; case 16 -> "forest"; case 20 -> "rose"; case 22 -> "midnight"; case 24 -> "ice"; default -> null; };
+            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "scarlet"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
             if (picked != null) {
                 theme = picked;
                 themeMode = "manual";
@@ -1248,10 +1248,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     void openThemes(Player p) {
         Inventory inv = createMenu(p, "themes", 54, "§5🎨 Temas SimpleSMP " + ("auto".equals(themeMode) ? "§a[AUTO]" : "§e[MANUAL]") + " 🎨", null);
         decorate(inv);
-        String[] ids = {"obsidian", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice"};
-        String[] labels = {"Obsidiana Real", "Carmesim Imperial", "Sombra Dourada", "Ametista & Sangue", "Cinza & Carmesim", "Oceano Profundo", "Floresta Arcana", "Rosa Imperial", "Meia-noite", "Gelo Ártico"};
-        Material[] icons = {Material.NETHER_STAR, Material.RED_NETHER_BRICKS, Material.GOLD_BLOCK, Material.AMETHYST_SHARD, Material.REDSTONE_BLOCK, Material.PRISMARINE_CRYSTALS, Material.MOSS_BLOCK, Material.PINK_DYE, Material.OBSIDIAN, Material.PACKED_ICE};
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 22, 24};
+        String[] ids = {"obsidian", "scarlet", "gold", "amethyst", "ash"};
+        String[] labels = {"Obsidiana Real", "Eclipse Escarlate", "Sombra Dourada", "Ametista & Sangue", "Cinza Carmesim"};
+        Material[] icons = {Material.NETHER_STAR, Material.RED_NETHER_BRICKS, Material.GOLD_BLOCK, Material.AMETHYST_SHARD, Material.REDSTONE_BLOCK};
+        int[] slots = {10, 11, 13, 15, 16};
         for (int i = 0; i < ids.length; i++) put(inv, slots[i], icons[i], "§f" + labels[i] + (ids[i].equals(theme) ? " §a✔ ATIVO" : ""));
         put(inv, 31, Material.COMPASS, "§a✦ Tema automático: " + ("auto".equals(themeMode) ? "§aATIVO" : "§cDESATIVADO"));
         p.openInventory(inv);
