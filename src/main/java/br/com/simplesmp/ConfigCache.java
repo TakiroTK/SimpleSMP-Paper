@@ -50,20 +50,38 @@ final class ConfigCache {
         resourcePackMirrors = List.copyOf(config.getStringList("visual.fonts.server.https-mirrors"));
         Map<String, String> expected = new LinkedHashMap<>();
         ConfigurationSection expectedSection = config.getConfigurationSection("visual.fonts.server.expected-sha256");
-        if (expectedSection != null) for (String version : expectedSection.getKeys(false)) {
-            String digest = expectedSection.getString(version, "").trim();
-            if (!digest.isEmpty() && !digest.matches("(?i)[a-f0-9]{64}")) {
-                plugin.getLogger().warning("SHA-256 inválido para resource pack " + version
-                    + "; valor ignorado. Informe exatamente 64 caracteres hexadecimais ou deixe vazio.");
-                continue;
-            }
-            if (!digest.isEmpty()) expected.put(version, digest.toLowerCase(Locale.ROOT));
-        }
+        // Bukkit treats dots in YAML keys as path separators. Thus "26.1" can
+        // appear as nested sections ("26" -> "1") instead of one direct key.
+        // Flatten the complete subtree so version identifiers are reconstructed
+        // before validating their optional SHA-256 values.
+        if (expectedSection != null) loadExpectedSha256(expectedSection, "", expected, plugin);
         resourcePackExpectedSha256 = Map.copyOf(expected);
         resourcePackRequired = config.getBoolean("visual.fonts.required", false);
         resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));
         defaultFont = config.getString("visual.fonts.default", "bitmap");
         iconsEnabled = config.getBoolean("visual.icons.enabled", true);
+    }
+
+    private static void loadExpectedSha256(ConfigurationSection section, String prefix,
+                                             Map<String, String> target, SimpleSmp plugin) {
+        for (String key : section.getKeys(false)) {
+            String version = prefix.isEmpty() ? key : prefix + "." + key;
+            ConfigurationSection nested = section.getConfigurationSection(key);
+            if (nested != null) {
+                loadExpectedSha256(nested, version, target, plugin);
+                continue;
+            }
+
+            Object raw = section.get(key);
+            String digest = raw == null ? "" : String.valueOf(raw).trim();
+            if (digest.isEmpty()) continue;
+            if (!digest.matches("(?i)[a-f0-9]{64}")) {
+                plugin.getLogger().warning("SHA-256 inválido para resource pack " + version
+                    + "; valor ignorado. Use exatamente 64 caracteres hexadecimais ou deixe vazio.");
+                continue;
+            }
+            target.put(version, digest.toLowerCase(Locale.ROOT));
+        }
     }
 
     private static Map<String, VisualEngine.Palette> loadThemes(ConfigurationSection section) {
