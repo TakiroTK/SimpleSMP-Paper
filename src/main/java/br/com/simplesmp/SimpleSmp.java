@@ -693,6 +693,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        visuals.forget(event.getPlayer());
         UUID id = event.getPlayer().getUniqueId();
         authenticated.remove(id);
         passwordVerified.remove(id);
