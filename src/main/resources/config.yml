@@ -22,14 +22,14 @@ visual:
 
   fonts:
     # Fontes bitmap reais exigem resource pack aceito pelo cliente.
-    resource-pack-url: ""
+    resource-pack-url: ""\n    # Configure com HTTPS público apontando para o proxy reverso do servidor interno.\n    # Rotas geradas: /simplesmp/resourcepack/26.1.zip até 26.4.zip
     server:
       enabled: false
       bind-address: "127.0.0.1"
       port: 8765
       public-base-url: ""
-    required: false
-    pack-format: 64
+    required: true
+    pack-format: 84
 
   # Cada chave é um tema selecionável com /theme <nome>.
   # Os SVGs de referência correspondentes ficam empacotados em /simplesmp/assets/.
