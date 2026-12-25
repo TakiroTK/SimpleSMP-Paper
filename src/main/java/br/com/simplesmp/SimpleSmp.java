@@ -34,6 +34,9 @@ import org.bukkit.Particle;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
@@ -83,35 +86,35 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     static final int PASSWORD_ITERATIONS = 210_000;
     static final int MAX_PASSWORD_ITERATIONS = 500_000;
     static final String[] RANKS = {"Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real"};
-    static final long[] RANK_XP = {0, 180, 550, 1_300, 2_800, 5_500, 11_000};
-    static final long[] RANK_COST = {0, 1_200, 3_500, 8_000, 15_000, 28_000, 50_000};
+    static final long[] RANK_XP = {0, 300, 1_000, 2_500, 5_500, 11_000, 22_000};
+    static final long[] RANK_COST = {0, 2_000, 6_000, 14_000, 28_000, 52_000, 95_000};
     static final long[] RANK_BONUS = {0, 250, 600, 1_200, 2_200, 4_000, 7_500};
     static final double[] RANK_MULTIPLIER = {1, 1.15, 1.35, 1.6, 2, 2.5, 3};
     static final int[] RANK_HOMES = {2, 3, 5, 7, 10, 14, 20};
     static final String[][] OFFERS = {
-            {"COOKED_BEEF", "32", "150", "75", "Bife Assado (32x)"},
-            {"GOLDEN_APPLE", "4", "600", "280", "Maçã Dourada (4x)"},
-            {"ENCHANTED_GOLDEN_APPLE", "1", "3500", "1600", "Maçã Encantada"},
-            {"WHEAT", "32", "120", "75", "Trigo (32x)"},
-            {"CARROT", "32", "120", "75", "Cenoura (32x)"},
-            {"NETHER_WART", "32", "320", "180", "Fungo do Nether (32x)"},
-            {"OAK_LOG", "64", "200", "100", "Carvalho (64x)"},
-            {"IRON_INGOT", "16", "400", "220", "Ferro (16x)"},
-            {"GOLD_INGOT", "16", "550", "300", "Ouro (16x)"},
-            {"DIAMOND_BLOCK", "2", "3200", "1700", "Bloco Diamante (2x)"},
-            {"NETHERITE_INGOT", "2", "5500", "2800", "Netherite (2x)"},
-            {"EMERALD", "16", "1200", "650", "Esmeralda (16x)"},
-            {"ENDER_PEARL", "16", "750", "320", "Pérola do Fim (16x)"},
-            {"OBSIDIAN", "32", "600", "280", "Obsidiana (32x)"},
-            {"NETHERITE_SWORD", "1", "6500", "3000", "Espada de Netherite"},
-            {"NETHERITE_PICKAXE", "1", "6800", "3200", "Picareta de Netherite"},
-            {"TRIDENT", "1", "7500", "3400", "Tridente"},
-            {"ELYTRA", "1", "12000", "5500", "Élitros"},
-            {"FIREWORK_ROCKET", "32", "450", "180", "Foguetes (32x)"},
-            {"SHULKER_BOX", "1", "4000", "1800", "Shulker Box"},
-            {"TOTEM_OF_UNDYING", "1", "3800", "1600", "Totem"},
-            {"BEACON", "1", "15000", "7000", "Beacon"},
-            {"EXPERIENCE_BOTTLE", "32", "900", "350", "Frascos XP (32x)"}
+            {"COOKED_BEEF", "32", "240", "75", "Bife Assado (32x)"},
+            {"GOLDEN_APPLE", "4", "960", "280", "Maçã Dourada (4x)"},
+            {"ENCHANTED_GOLDEN_APPLE", "1", "5600", "1600", "Maçã Encantada"},
+            {"WHEAT", "32", "200", "75", "Trigo (32x)"},
+            {"CARROT", "32", "200", "75", "Cenoura (32x)"},
+            {"NETHER_WART", "32", "520", "180", "Fungo do Nether (32x)"},
+            {"OAK_LOG", "64", "320", "100", "Carvalho (64x)"},
+            {"IRON_INGOT", "16", "640", "220", "Ferro (16x)"},
+            {"GOLD_INGOT", "16", "880", "300", "Ouro (16x)"},
+            {"DIAMOND_BLOCK", "2", "5200", "1700", "Bloco Diamante (2x)"},
+            {"NETHERITE_INGOT", "2", "8800", "2800", "Netherite (2x)"},
+            {"EMERALD", "16", "1900", "650", "Esmeralda (16x)"},
+            {"ENDER_PEARL", "16", "1200", "320", "Pérola do Fim (16x)"},
+            {"OBSIDIAN", "32", "960", "280", "Obsidiana (32x)"},
+            {"NETHERITE_SWORD", "1", "10400", "3000", "Espada de Netherite"},
+            {"NETHERITE_PICKAXE", "1", "10900", "3200", "Picareta de Netherite"},
+            {"TRIDENT", "1", "12000", "3400", "Tridente"},
+            {"ELYTRA", "1", "19200", "5500", "Élitros"},
+            {"FIREWORK_ROCKET", "32", "720", "180", "Foguetes (32x)"},
+            {"SHULKER_BOX", "1", "6400", "1800", "Shulker Box"},
+            {"TOTEM_OF_UNDYING", "1", "6100", "1600", "Totem"},
+            {"BEACON", "1", "24000", "7000", "Beacon"},
+            {"EXPERIENCE_BOTTLE", "32", "1450", "350", "Frascos XP (32x)"}
     };
     static final int[] OFFER_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
@@ -819,7 +822,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
         if (pr.vanished) event.joinMessage(null);
-        else event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(prefix() + p.getName() + " entrou no servidor."));
+        else event.joinMessage(visuals.component(stylizeLegacy(prefix() + p.getName() + " entrou no servidor.")));
         if (maintenance && !p.hasPermission("simplesmp.staff")) {
             p.kickPlayer("Servidor em manutenção.");
             return;
@@ -840,6 +843,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         } else {
             lock(p);
         }
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (p.isOnline()) enforceItemRules(p);
+        });
         if (pr.vanished) {
             applyVanish(p, true);
             Bukkit.getScheduler().runTask(this, () -> {
@@ -977,17 +983,35 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedConsume(PlayerItemConsumeEvent event) {
-        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (isBlocked(player)) { event.setCancelled(true); return; }
+        if (!player.isOp() && isBannedItem(event.getItem().getType())) {
+            event.setCancelled(true);
+            player.sendMessage("§cEste item está banido neste servidor.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedPickup(EntityPickupItemEvent event) {
-        if (event.getEntity() instanceof Player player && isBlocked(player)) event.setCancelled(true);
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (isBlocked(player)) { event.setCancelled(true); return; }
+        if (player.isOp()) return;
+        ItemStack stack = event.getItem().getItemStack();
+        if (isBannedItem(stack.getType()) || wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
+            event.setCancelled(true);
+            player.sendMessage("§cEste item está banido ou excede o limite permitido.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
-        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (isBlocked(player)) { event.setCancelled(true); return; }
+        ItemStack item = event.getItem();
+        if (item != null && !player.isOp() && isBannedItem(item.getType())) {
+            event.setCancelled(true);
+            player.sendMessage("§cEste item está banido neste servidor.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -1018,6 +1042,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onPlace(BlockPlaceEvent event) {
         Player p = event.getPlayer();
         if (isBlocked(p)) { event.setCancelled(true); return; }
+        if (!p.isOp() && isBannedItem(event.getItemInHand().getType())) {
+            event.setCancelled(true);
+            p.sendMessage("§cEste item está banido neste servidor.");
+            return;
+        }
         Material m = event.getBlockPlaced().getType();
         String n = m.name().toLowerCase(Locale.ROOT);
         if (n.contains("wheat") || n.contains("carrot") || n.contains("potato") || n.contains("beetroot")
@@ -1120,6 +1149,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         if (isBlocked(p)) { event.setCancelled(true); return; }
+        if (!p.isOp()) {
+            ItemStack current = event.getCurrentItem();
+            ItemStack cursor = event.getCursor();
+            if ((current != null && isBannedItem(current.getType())) || (cursor != null && isBannedItem(cursor.getType()))) {
+                event.setCancelled(true);
+                p.sendMessage("§cEste item está banido neste servidor.");
+                return;
+            }
+            Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
+        }
         String menu = guiTypes.get(p.getUniqueId());
         if (menu == null || guiInventories.get(p.getUniqueId()) != event.getView().getTopInventory()) return;
         if (menu.equals("vault")) {
@@ -1197,8 +1236,98 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         if (isBlocked(p)) { event.setCancelled(true); return; }
+        if (!p.isOp()) {
+            ItemStack cursor = event.getOldCursor();
+            if (cursor != null && isBannedItem(cursor.getType())) {
+                event.setCancelled(true);
+                p.sendMessage("§cEste item está banido neste servidor.");
+                return;
+            }
+            Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
+        }
         Inventory tracked = guiInventories.get(p.getUniqueId());
         if (tracked != null && tracked == event.getView().getTopInventory()) event.setCancelled(true);
+    }
+
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedCraft(CraftItemEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || player.isOp()) return;
+        ItemStack result = event.getCurrentItem();
+        if (result == null || result.getType().isAir()) return;
+        if (isBannedItem(result.getType()) || wouldExceedItemLimit(player, result.getType(), result.getAmount())) {
+            event.setCancelled(true);
+            player.sendMessage("§cReceita bloqueada: item banido ou limite atingido.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedHopperMove(InventoryMoveItemEvent event) {
+        if (isBannedItem(event.getItem().getType())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedInventoryPickup(InventoryPickupItemEvent event) {
+        if (isBannedItem(event.getItem().getItemStack().getType())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedDrop(PlayerDropItemEvent event) {
+        Player player = event.getPlayer();
+        if (!player.isOp() && isBannedItem(event.getItemDrop().getItemStack().getType())) {
+            event.setCancelled(true);
+            player.sendMessage("§cEste item está banido neste servidor.");
+        }
+    }
+
+    boolean isBannedItem(Material material) {
+        return material != null && getConfig().getStringList("items.banned").stream()
+                .anyMatch(name -> name.equalsIgnoreCase(material.name()));
+    }
+
+    int itemLimit(Material material) {
+        if (material == Material.TOTEM_OF_UNDYING) return Math.max(0, getConfig().getInt("items.limits.totem", 2));
+        if (material == Material.MACE) return Math.max(0, getConfig().getInt("items.limits.mace", 1));
+        return Integer.MAX_VALUE;
+    }
+
+    int countItem(Player player, Material material) {
+        int total = 0;
+        for (ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && stack.getType() == material) total += stack.getAmount();
+        }
+        return total;
+    }
+
+    boolean wouldExceedItemLimit(Player player, Material material, int incoming) {
+        int limit = itemLimit(material);
+        return limit != Integer.MAX_VALUE && countItem(player, material) + incoming > limit;
+    }
+
+    void enforceItemRules(Player player) {
+        if (player == null || !player.isOnline() || player.isOp()) return;
+        org.bukkit.inventory.PlayerInventory inventory = player.getInventory();
+        Map<Material, Integer> counts = new EnumMap<>(Material.class);
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack == null || stack.getType().isAir()) continue;
+            Material material = stack.getType();
+            if (isBannedItem(material)) {
+                inventory.setItem(slot, null);
+                continue;
+            }
+            int previous = counts.getOrDefault(material, 0);
+            int limit = itemLimit(material);
+            if (limit == Integer.MAX_VALUE) continue;
+            int allowed = Math.max(0, Math.min(stack.getAmount(), limit - previous));
+            int excess = stack.getAmount() - allowed;
+            if (excess > 0) {
+                if (allowed == 0) inventory.setItem(slot, null);
+                else stack.setAmount(allowed);
+                player.getWorld().dropItemNaturally(player.getLocation(), new ItemStack(material, excess));
+            }
+            counts.put(material, previous + allowed);
+        }
     }
 
     @EventHandler
