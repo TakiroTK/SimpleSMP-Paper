@@ -14,6 +14,9 @@ final class ConfigCache {
     final List<String> fastPingTargets;
     final boolean adaptivePerformance;
     final long manualHudRefreshMs;
+    final int minimumViewDistance, minimumSimulationDistance;
+    final int highPingThreshold, highPingRecoveryThreshold, highPingViewDistance, highPingSimulationDistance;
+    final double pressuredMobCapScale, criticalMobCapScale, pressuredMobIntervalScale, criticalMobIntervalScale;
     final String customPrimary, customAccent, customHighlight, customText, customMuted;
     final Map<String, VisualEngine.Palette> customThemes;
     final boolean iconsEnabled;
@@ -26,6 +29,16 @@ final class ConfigCache {
         fastPingTargets = List.copyOf(config.getStringList("network.fastping.targets"));
         adaptivePerformance = config.getBoolean("performance.adaptive.enabled", true);
         manualHudRefreshMs = Math.max(1_000L, config.getLong("performance.hud-refresh-ms", 2_000L));
+        minimumViewDistance = Math.max(2, Math.min(16, config.getInt("performance.chunks.minimum-view-distance", 5)));
+        minimumSimulationDistance = Math.max(2, Math.min(12, config.getInt("performance.chunks.minimum-simulation-distance", 3)));
+        highPingThreshold = Math.max(80, Math.min(1_000, config.getInt("performance.network.high-ping-ms", 180)));
+        highPingRecoveryThreshold = Math.max(50, Math.min(highPingThreshold - 1, config.getInt("performance.network.recovery-ping-ms", 130)));
+        highPingViewDistance = Math.max(2, Math.min(16, config.getInt("performance.network.high-ping-view-distance", 6)));
+        highPingSimulationDistance = Math.max(2, Math.min(12, config.getInt("performance.network.high-ping-simulation-distance", 4)));
+        pressuredMobCapScale = clamp(config.getDouble("performance.mobs.pressured-cap-scale", 0.75), 0.25, 1.0);
+        criticalMobCapScale = clamp(config.getDouble("performance.mobs.critical-cap-scale", 0.50), 0.10, pressuredMobCapScale);
+        pressuredMobIntervalScale = clamp(config.getDouble("performance.mobs.pressured-interval-scale", 1.5), 1.0, 5.0);
+        criticalMobIntervalScale = clamp(config.getDouble("performance.mobs.critical-interval-scale", 2.5), pressuredMobIntervalScale, 10.0);
         customPrimary = config.getString("visual.custom.primary", "&4");
         customAccent = config.getString("visual.custom.accent", "&c");
         customHighlight = config.getString("visual.custom.highlight", "&6");
@@ -34,6 +47,8 @@ final class ConfigCache {
         customThemes = loadThemes(config.getConfigurationSection("visual.themes"));
         iconsEnabled = config.getBoolean("visual.icons.enabled", true);
     }
+
+    private static double clamp(double value, double min, double max) { return Math.max(min, Math.min(max, value)); }
 
     private static Map<String, VisualEngine.Palette> loadThemes(ConfigurationSection section) {
         if (section == null) return Map.of();
