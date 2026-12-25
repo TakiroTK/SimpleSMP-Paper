@@ -25,14 +25,13 @@ final class ResourcePackServer implements AutoCloseable {
     void start() {
         var config = plugin.configCache;
         if (config == null || !config.resourcePackServerEnabled) return;
-        if (config.resourcePackPublicBaseUrl == null || config.resourcePackPublicBaseUrl.isBlank()) {
-            plugin.getLogger().info("Resource pack gerado localmente; configure visual.fonts.server.public-base-url (HTTPS) para distribuição automática.");
-            return;
-        }
         try {
-            var uri = java.net.URI.create(config.resourcePackPublicBaseUrl);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
-                throw new IllegalArgumentException("public-base-url precisa ser uma URL HTTPS pública.");
+            if (config.resourcePackPublicBaseUrl != null && !config.resourcePackPublicBaseUrl.isBlank()) {
+                var uri = java.net.URI.create(config.resourcePackPublicBaseUrl);
+                if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) {
+                    throw new IllegalArgumentException("public-base-url precisa ser uma URL HTTPS pública.");
+                }
+                publicUrl = config.resourcePackPublicBaseUrl + ROUTE;
             }
             server = HttpServer.create(new InetSocketAddress(config.resourcePackBindAddress, config.resourcePackPort), 16);
             server.createContext(ROUTE, this::serve);
@@ -40,11 +39,13 @@ final class ResourcePackServer implements AutoCloseable {
                 Thread thread = new Thread(task, "SimpleSMP-ResourcePack");
                 thread.setDaemon(true);
                 return thread;
-            }));
+            });
+            server.setExecutor(executor);
             server.start();
-            publicUrl = config.resourcePackPublicBaseUrl + ROUTE;
             plugin.getLogger().info("Servidor interno de resource pack ativo em " + config.resourcePackBindAddress
-                + ":" + config.resourcePackPort + "; URL pública configurada: " + publicUrl);
+                + ":" + config.resourcePackPort + (publicUrl.isBlank()
+                ? "; configure uma URL HTTPS pública para entrega automática."
+                : "; URL pública: " + publicUrl));
         } catch (Exception ex) {
             plugin.getLogger().severe("Não foi possível iniciar o servidor de resource pack: " + ex.getMessage());
             publicUrl = "";
