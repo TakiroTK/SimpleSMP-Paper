@@ -619,9 +619,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         PlayerProfile pr = plugin.profile(target.getUniqueId());
         long amount = Long.parseLong(args[2]);
         switch (args[0].toLowerCase(Locale.ROOT)) {
-            case "give", "add" -> pr.balance = SimpleSmp.saturatingAdd(pr.balance, amount);
-            case "take" -> pr.balance = Math.max(0, pr.balance - amount);
-            case "set" -> pr.balance = amount;
+            case "give", "add" -> { if (amount <= 0) throw new UserError("Valor deve ser positivo."); pr.balance = SimpleSmp.saturatingAdd(pr.balance, amount); }
+            case "take" -> { if (amount <= 0) throw new UserError("Valor deve ser positivo."); pr.balance = Math.max(0, pr.balance - amount); }
+            case "set" -> { if (amount < 0) throw new UserError("Saldo não pode ser negativo."); pr.balance = amount; }
             default -> throw new UserError("Use give, take ou set.");
         }
         plugin.saveData();
