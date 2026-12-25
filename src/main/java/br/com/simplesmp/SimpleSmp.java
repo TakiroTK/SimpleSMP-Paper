@@ -899,6 +899,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (p.getKiller() != null) profile(p.getKiller()).kills++;
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedDamage(EntityDamageEvent event) {
+        if (event.getEntity() instanceof Player player && !isAuthed(player)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onUnauthenticatedAttack(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player player && !isAuthed(player)) event.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onChat(AsyncChatEvent event) {
         Player p = event.getPlayer();
