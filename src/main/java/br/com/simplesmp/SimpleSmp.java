@@ -878,6 +878,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (picked != null) {
                 theme = picked;
                 themeMode = "manual";
+                updateAutomaticAppearance();
                 saveData();
                 Bukkit.getOnlinePlayers().forEach(this::renderHud);
                 p.sendMessage(prefix() + "Tema manual: " + picked);
