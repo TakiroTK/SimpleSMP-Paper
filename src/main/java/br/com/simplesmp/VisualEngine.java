@@ -114,7 +114,8 @@ final class VisualEngine {
                 + "/" + Bukkit.getMaxPlayers() + p.muted + "  •  " + p.accent + "⚡ " + font("PING")
                 + " " + pingColor + player.getPing() + "ms\n" + p.accent + "◉ " + font("TPS")
                 + " " + p.text + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]);
-        player.setPlayerListHeader(header);\n        player.setPlayerListFooter(footer);
+        player.setPlayerListHeader(header);
+        player.setPlayerListFooter(footer);
     }
 
     void renderLogin(Player player) {
