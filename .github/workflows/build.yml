@@ -62,7 +62,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.6
-          name: SimpleSMP Paper 1.0.6 — Temas Automáticos & AntiCheat
+          name: SimpleSMP Paper 1.0.6 — Performance Adaptativa & FastPing
           target_commitish: ${{ github.sha }}
           draft: false
           prerelease: false
@@ -70,7 +70,7 @@ jobs:
           body: |
             ## Performance Adaptativa, FastPing, Temas Automáticos e Segurança
 
-            O SimpleSMP Paper 1.0.6 adiciona temas dinâmicos automáticos e verificações de movimento com bypass de operador.
+            O SimpleSMP Paper 1.0.6 adiciona performance adaptativa, FastPing TCP diagnóstico, temas automáticos e verificações de movimento.
 
             ### Destaques
             - Gerenciador adaptativo que reduz atualizações cosméticas sob carga, baseado em TPS e uso de memória JVM.
