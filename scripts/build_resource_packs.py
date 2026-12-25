@@ -9,7 +9,7 @@ VERSIONS = {"26.1": 84, "26.2": 88, "26.3": [97, 1], "26.4": 104}
 FONT_FILE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 GLYPHS = "".join(dict.fromkeys(
     "".join(chr(i) for i in range(32, 127)) +
-    "áàâãäéêëíìóôõöúùüçÁÀÂÃÄÉÊËÍÌÓÔÕÖÚÙÜÇñÑºª°•◆◇★✦✓✕→←↑↓"
+    "áàâãäéêëíìóôõöúùüçÁÀÂÃÄÉÊËÍÌÓÔÕÖÚÙÜÇñÑºª°•◆◇★✦✓✕→←↑↓♟⚡◉♛◆❖⚠│✧⬡➜⌂▣⚒✺⚙▤⚿▢♥⚔⛏⊙◷▦♜✥◈▰✉⌁◎♨⟳＋－✔✖ⓘ"
 ))
 CELL, COLS = 16, 16
 
@@ -87,7 +87,7 @@ def main():
             if file.is_file(): file.unlink()
             elif file.is_dir(): file.rmdir()
         staging.rmdir()
-        print(f"{version}: {target} ({hashlib.sha1(target.read_bytes()).hexdigest()})")
+        print(f"{version}: SHA-1={hashlib.sha1(target.read_bytes()).hexdigest()} SHA-256={hashlib.sha256(target.read_bytes()).hexdigest()}")
 
 if __name__ == "__main__":
     main()
