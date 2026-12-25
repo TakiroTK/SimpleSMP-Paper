@@ -672,7 +672,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             double speed = distance * 1000.0 / Math.max(1L, elapsed);
             PotionEffect speedEffect = p.getPotionEffect(PotionEffectType.SPEED);
             double allowed = 9.0 + (speedEffect == null ? 0.0 : (speedEffect.getAmplifier() + 1) * 1.5);
-            if (speed > allowed) flagMovement(p, state, "SPEED", String.format(Locale.ROOT, "%.1f blocks/s", speed));
+            // Knockback can create a legitimate short burst; leave it to vanilla movement handling.
+            if (speed > allowed && p.getVelocity().length() < 1.2)
+                flagMovement(p, state, "SPEED", String.format(Locale.ROOT, "%.1f blocks/s", speed));
         }
 
         if (p.isOnGround()) {
@@ -681,7 +683,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             state.airborneSince = now;
         } else if (now - state.airborneSince >= 2_000L
                 && Math.abs(p.getVelocity().getY()) < 0.025
-                && !p.hasPotionEffect(PotionEffectType.LEVITATION)) {
+                && !p.hasPotionEffect(PotionEffectType.LEVITATION)
+                && !Set.of("LADDER", "VINE", "SCAFFOLDING", "WEEPING_VINES", "TWISTING_VINES")
+                        .contains(p.getLocation().getBlock().getType().name())) {
             flagMovement(p, state, "FLY", "sustained hover");
             state.airborneSince = now;
         }
