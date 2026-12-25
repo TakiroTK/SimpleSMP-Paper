@@ -547,6 +547,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[0]);
         if (plugin.profile(p).muted) throw new UserError("Você está silenciado.");
         String msg = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+        if (msg.isBlank() || msg.length() > 220) throw new UserError("Mensagem vazia ou maior que 220 caracteres.");
         target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
         p.sendMessage("§5[PM p/ " + target.getName() + "] §d› §f" + msg);
         plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
@@ -557,10 +558,12 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void reply(CommandSender sender, String[] args) {
         Player p = authed(sender);
         need(args, 1, "/reply <mensagem>");
+        if (plugin.profile(p).muted) throw new UserError("Você está silenciado.");
         UUID id = plugin.lastReply.get(p.getUniqueId());
         Player target = id == null ? null : Bukkit.getPlayer(id);
         if (target == null) throw new UserError("Sem mensagem privada recente.");
         String msg = String.join(" ", args);
+        if (msg.isBlank() || msg.length() > 220) throw new UserError("Mensagem vazia ou maior que 220 caracteres.");
         target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
         p.sendMessage("§5[PM p/ " + target.getName() + "] §d› §f" + msg);
         plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
