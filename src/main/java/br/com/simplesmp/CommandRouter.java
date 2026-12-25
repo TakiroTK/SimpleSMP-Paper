@@ -159,6 +159,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void login(CommandSender sender, String[] args) throws GeneralSecurityException {
         Player p = player(sender);
+        if (plugin.isAuthed(p)) throw new UserError("Você já está autenticado. Use /logout para bloquear sua sessão.");
         need(args, 1, "/login <senha>");
         PlayerProfile pr = plugin.profile(p);
         if (pr.passwordHash == null) throw new UserError("Conta não registrada. Use /register.");
@@ -207,6 +208,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             sender.sendMessage("§aPIN 2FA alterado.");
             return;
         }
+        if (plugin.staffVerified(p)) throw new UserError("Seu 2FA já foi concluído nesta sessão. Use /2fa trocar <antigo> <novo> para alterar o PIN.");
         need(args, 1, "/2fa <pin>");
         if (!p.hasPermission("simplesmp.staff")) throw new UserError("2FA disponível apenas para equipe.");
         PlayerProfile pr = plugin.profile(p);
