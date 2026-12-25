@@ -95,6 +95,8 @@ final class ResourcePackServer implements AutoCloseable {
         if (server != null) {
             server.stop(1);
             server = null;
+            if (executor != null) executor.shutdownNow();
+            executor = null;
         }
     }
 }
