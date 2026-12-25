@@ -38,15 +38,15 @@ jobs:
         if: matrix.minecraft == '26.3'
         run: |
           mkdir -p dist
-          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.0.7.jar
+          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.2.0.jar
           cp README.md LICENSE dist/
-          (cd dist && sha256sum SimpleSMP-Paper-1.0.7.jar > SHA256SUMS)
-          (cd dist && zip -q SimpleSMP-Paper-1.0.7.zip SimpleSMP-Paper-1.0.7.jar README.md LICENSE SHA256SUMS)
+          (cd dist && sha256sum SimpleSMP-Paper-1.2.0.jar > SHA256SUMS)
+          (cd dist && zip -q SimpleSMP-Paper-1.2.0.zip SimpleSMP-Paper-1.2.0.jar README.md LICENSE SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: matrix.minecraft == '26.3'
         with:
-          name: SimpleSMP-Paper-1.0.7
-          path: dist/SimpleSMP-Paper-1.0.7.zip
+          name: SimpleSMP-Paper-1.2.0
+          path: dist/SimpleSMP-Paper-1.2.0.zip
 
   release:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
@@ -56,13 +56,13 @@ jobs:
       - name: Download validated release package
         uses: actions/download-artifact@v4
         with:
-          name: SimpleSMP-Paper-1.0.7
+          name: SimpleSMP-Paper-1.2.0
           path: dist
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.7
-          name: SimpleSMP Paper 1.0.7 — Login Persistente, UI Temática & FastPing
+          tag_name: v1.2.0
+          name: SimpleSMP Paper 1.2.0 — Núcleo Visual, Autenticação & Renderização 2D/3D
           target_commitish: ${{ github.sha }}
           draft: false
           prerelease: false
@@ -70,7 +70,7 @@ jobs:
           body: |
             ## Performance Adaptativa, FastPing, Temas Automáticos e Segurança
 
-            O SimpleSMP Paper 1.0.7 adiciona performance adaptativa, FastPing TCP diagnóstico, temas automáticos e verificações de movimento.
+            O SimpleSMP Paper 1.2.0 adiciona performance adaptativa, FastPing TCP diagnóstico, temas automáticos e verificações de movimento.
 
             ### Destaques
             - Tela de autenticação persistente sem expulsão por timeout; título, actionbar e partículas 3D discretas.
@@ -105,10 +105,10 @@ jobs:
 
             ### Instalação
             1. Baixe o ZIP abaixo.
-            2. Extraia SimpleSMP-Paper-1.0.7.jar.
+            2. Extraia SimpleSMP-Paper-1.2.0.jar.
             3. Coloque o JAR na pasta plugins/ do servidor Paper.
             4. Inicie o servidor. Faça backup de plugins/SimpleSMP/data.yml antes de atualizar.
 
             O pacote inclui JAR, README, licença e checksum SHA-256.
-          files: dist/SimpleSMP-Paper-1.0.7.zip
+          files: dist/SimpleSMP-Paper-1.2.0.zip
           overwrite_files: true
