@@ -323,7 +323,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         font = data.getString("settings.font", "smallcaps");
         fontMode = data.getString("settings.font-mode", "auto");
         if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";
-        if (!Set.of("smallcaps", "caps", "simple", "serif", "bold", "serifbold", "runic", "gothic", "clean", "normal", "custom", "pixel", "bitmap", "elegant", "techno", "mono", "monospace", "italic").contains(font)) font = "smallcaps";
+        if (!Set.of("smallcaps", "serif", "runic", "clean").contains(font)) font = "smallcaps";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
         chatLocked = data.getBoolean("settings.chat-locked");
