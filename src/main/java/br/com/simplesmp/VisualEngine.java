@@ -33,7 +33,6 @@ final class VisualEngine {
     String icon(String key) { return symbols.get(key); }
     net.kyori.adventure.text.Component component(String text) { return fonts.component(text); }
 
-    void prepareResourcePack() { fonts.generatePack(); }
 
     void render(Player player) {
         if (!plugin.isAuthed(player)) {
@@ -47,10 +46,8 @@ final class VisualEngine {
             () -> player.setPlayerListHeaderFooter("§5✦ SIMPLESMP ✦", "§7SMP • Clãs • Economia"));
     }
 
-    void forget(Player player) { fonts.forget(player); }
 
     void renderLogin(Player player) {
-        fonts.offerPack(player);
         core.run("login", () -> login.render(player),
             () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
     }
