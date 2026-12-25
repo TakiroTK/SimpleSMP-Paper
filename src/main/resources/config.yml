@@ -1,0 +1,11 @@
+network:
+  fastping:
+    enabled: true
+    timeout-ms: 1000
+    # Formato: Nome|host|porta. Configure apenas servidores sob sua administração.
+    targets: []
+performance:
+  adaptive:
+    enabled: true
+  # Usado somente quando o modo adaptativo estiver desativado.
+  hud-refresh-ms: 2000
