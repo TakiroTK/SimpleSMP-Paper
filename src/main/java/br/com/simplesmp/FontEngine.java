@@ -3,6 +3,7 @@ package br.com.simplesmp;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import java.util.Locale;
+import java.text.Normalizer;
 
 /** Unicode typography ported from PumpkinMC; no client resource pack is required. */
 final class FontEngine {
@@ -12,8 +13,15 @@ final class FontEngine {
     String transform(String input) {
         if (input == null || input.isEmpty()) return "";
         String id = plugin.font == null ? "smallcaps" : plugin.font.toLowerCase(Locale.ROOT);
-        StringBuilder out = new StringBuilder(input.length());
-        input.codePoints().forEach(cp -> out.appendCodePoint(map(cp,id)));
+        StringBuilder out = new StringBuilder(input.length() + 8);
+        input.codePoints().forEach(cp -> {
+            if (id.equals("smallcaps") && cp > 127 && Character.isLetter(cp)) {
+                String decomposed = Normalizer.normalize(new String(Character.toChars(cp)), Normalizer.Form.NFD);
+                decomposed.codePoints().forEach(part -> out.appendCodePoint(map(part, id)));
+            } else {
+                out.appendCodePoint(map(cp, id));
+            }
+        });
         return out.toString();
     }
 
@@ -34,8 +42,8 @@ final class FontEngine {
             case 'a'->'ᴀ';case 'b'->'ʙ';case 'c'->'ᴄ';case 'd'->'ᴅ';case 'e'->'ᴇ';
             case 'f'->'ғ';case 'g'->'ɢ';case 'h'->'ʜ';case 'i'->'ɪ';case 'j'->'ᴊ';
             case 'k'->'ᴋ';case 'l'->'ʟ';case 'm'->'ᴍ';case 'n'->'ɴ';case 'o'->'ᴏ';
-            case 'p'->'ᴘ';case 'q'->'ǫ';case 'r'->'ʀ';case 's'->'s';case 't'->'ᴛ';
-            case 'u'->'ᴜ';case 'v'->'ᴠ';case 'w'->'ᴡ';case 'x'->'x';case 'y'->'ʏ';
+            case 'p'->'ᴘ';case 'q'->'ǫ';case 'r'->'ʀ';case 's'->'ꜱ';case 't'->'ᴛ';
+            case 'u'->'ᴜ';case 'v'->'ᴠ';case 'w'->'ᴡ';case 'x'->'ˣ';case 'y'->'ʏ';
             case 'z'->'ᴢ';default->cp;
         };
     }
