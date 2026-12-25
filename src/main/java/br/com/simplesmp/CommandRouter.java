@@ -41,7 +41,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "login" -> login(sender, args);
                 case "2fa" -> twofa(sender, args);
                 case "changepass" -> changePass(sender, args);
-                case "autologin" -> autoLogin(sender);
+                case "autologin" -> autoLogin(sender, args);
                 case "logout" -> logout(sender);
                 case "opguard" -> opguard(sender, args);
                 case "seclog" -> { staff(sender); sender.sendMessage(plugin.audit.isEmpty() ? "§aSem incidentes." : String.join("\n", plugin.audit)); }
@@ -90,7 +90,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "setrank" -> setRank(sender, args);
                 case "theme" -> theme(sender, args);
                 case "themes" -> { verifiedStaff(sender); plugin.openThemes(player(sender)); }
-                case "font" -> { verifiedStaff(sender); need(args, 1, "/font <smallcaps|bold|runic|clean>"); plugin.font = args[0].toLowerCase(Locale.ROOT); plugin.saveData(); sender.sendMessage("§aFonte alterada."); }
+                case "font" -> setFont(sender, args);
                 case "logo" -> { verifiedStaff(sender); need(args, 1, "/logo <simple|eclipse|arcane>"); plugin.logo = args[0].toLowerCase(Locale.ROOT); plugin.saveData(); sender.sendMessage("§aLogo alterada."); }
                 case "hud" -> { Player p = authed(sender); plugin.profile(p).hud = !plugin.profile(p).hud; sender.sendMessage("§aHUD " + (plugin.profile(p).hud ? "ON" : "OFF")); }
                 case "tps" -> sender.sendMessage("§6TPS: §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + " §8• §6Online: §f" + Bukkit.getOnlinePlayers().size());
@@ -247,17 +247,53 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sender.sendMessage("§aSenha alterada.");
     }
 
-    private void autoLogin(CommandSender sender) {
+    private void autoLogin(CommandSender sender, String[] args) throws GeneralSecurityException {
         Player p = authed(sender);
         PlayerProfile pr = plugin.profile(p);
-        pr.autoLogin = !pr.autoLogin;
+        String action = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "on", "ativar", "ligar" -> {
+                need(args, 2, "/autologin on <sua_senha>");
+                if (!plugin.verifySecret(args[1], pr.passwordHash)) throw new UserError("Senha incorreta. O AutoLogin não foi ativado.");
+                if (p.hasPermission("simplesmp.staff")) throw new UserError("Contas da equipe sempre exigem senha e 2FA.");
+                String ip = currentIpHash(p);
+                if (ip == null) throw new UserError("Não foi possível validar seu dispositivo/rede.");
+                pr.autoLogin = true;
+                pr.lastIpHash = ip;
+                pr.lastAuth = System.currentTimeMillis();
+                plugin.saveData();
+                sender.sendMessage("§aAutoLogin ativado neste endereço de rede por até 12 horas. Use /autologin off para revogar.");
+            }
+            case "off", "desativar", "desligar" -> {
+                pr.autoLogin = false;
+                pr.lastIpHash = null;
+                pr.lastAuth = 0L;
+                plugin.saveData();
+                sender.sendMessage("§eAutoLogin desativado e sessão lembrada revogada.");
+            }
+            case "status" -> sender.sendMessage("§6AutoLogin: " + (pr.autoLogin ? "§aATIVO" : "§cDESATIVADO") + " §7(12h, mesmo IP; staff sempre exige 2FA).");
+            default -> throw new UserError("Use /autologin on <senha>, /autologin off ou /autologin status.");
+        }
+    }
+
+    private void setFont(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/font <clean|smallcaps|bold|runic|monospace|serif>");
+        String value = args[0].toLowerCase(Locale.ROOT);
+        if (!Set.of("clean", "normal", "smallcaps", "bold", "runic", "monospace", "serif").contains(value))
+            throw new UserError("Fontes: clean, smallcaps, bold, runic, monospace, serif.");
+        plugin.font = value;
         plugin.saveData();
-        sender.sendMessage("§6Auto-Login " + (pr.autoLogin ? "ATIVO" : "OFF"));
+        sender.sendMessage("§aFonte global alterada para " + value + ".");
     }
 
     private void logout(CommandSender sender) {
         Player p = authed(sender);
         plugin.authenticated.remove(p.getUniqueId());
+        PlayerProfile profile = plugin.profile(p);
+        profile.lastIpHash = null;
+        profile.lastAuth = 0L;
+        plugin.saveData();
         plugin.passwordVerified.remove(p.getUniqueId());
         plugin.verifiedStaff.remove(p.getUniqueId());
         plugin.loginStarted.put(p.getUniqueId(), System.currentTimeMillis());
@@ -707,8 +743,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         verifiedStaff(sender);
         need(args, 1, "/theme <crimson|obsidian|eclipse|gold|amethyst|ash>");
         String value = args[0].toLowerCase(Locale.ROOT);
-        if (!Set.of("obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson").contains(value))
-            throw new UserError("Temas: obsidian, eclipse, gold, amethyst, ash.");
+        if (!Set.of("obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value))
+            throw new UserError("Temas: obsidian, crimson, gold, amethyst, ash, ocean, forest, rose, midnight, ice.");
         plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
         plugin.saveData();
         sender.sendMessage("§aTema: " + plugin.theme);
@@ -733,10 +769,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player p = player(verifiedStaff(sender));
         PlayerProfile pr = plugin.profile(p);
         pr.vanished = !pr.vanished;
-        for (Player other : Bukkit.getOnlinePlayers()) if (other != p) {
-            if (pr.vanished) other.hidePlayer(plugin, p); else other.showPlayer(plugin, p);
-        }
-        if (pr.vanished) for (Player other : Bukkit.getOnlinePlayers()) if (plugin.profile(other).vanished) p.hidePlayer(plugin, other);
+        plugin.applyVanish(p, pr.vanished);
         plugin.saveData();
         sender.sendMessage("§5Vanish " + (pr.vanished ? "ON" : "OFF"));
     }
@@ -986,7 +1019,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("crimson", "obsidian", "gold", "amethyst", "ash");
+            case "theme", "themes" -> List.of("crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
+            case "font" -> List.of("clean", "smallcaps", "bold", "runic", "monospace", "serif");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         };
