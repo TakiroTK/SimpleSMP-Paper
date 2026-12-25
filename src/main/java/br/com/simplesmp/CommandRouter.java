@@ -1186,24 +1186,23 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void help(CommandSender sender) {
-        sendStyled(sender, "§6§lComandos SimpleSMP");
-        sendStyled(sender, "§fGeral: /menu /ajuda /simplesmp /hud /tps");
-        sendStyled(sender, "§fConta: /register /login /2fa /changepass /autologin /logout");
-        sendStyled(sender, "§fEconomia: /shop /sell /sellall /kit /bal /pay /baltop /rank /rankup");
-        sendStyled(sender, "§fClãs: /clan /c <mensagem> • Teleporte: /spawn /home /warp /tpa /back");
-        sendStyled(sender, "§fSocial: /msg /reply /afk /report /near • Eventos: /evento status|entrar");
-        sendStyled(sender, "§fUtilidades: /day /night /sun /rain /thunder /fly /speed /ptime /hat /workbench /anvil /repair");
+        sendStyled(sender, "§4§lSIMPLESMP §8/ §cCOMANDOS");
+        sendStyled(sender, "§cJOGAR §8» §f/menu §7• §f/spawn §7• §f/home §7• §f/warp §7• §f/tpa");
+        sendStyled(sender, "§cSOCIAL §8» §f/msg §7• §f/reply §7• §f/clan §7• §f/c §7• §f/report");
+        sendStyled(sender, "§cECONOMIA §8» §f/bal §7• §f/pay §7• §f/shop §7• §f/sell §7• §f/rank");
+        sendStyled(sender, "§cPERFIL §8» §f/nick §7• §f/tag §7• §f/font §7• §f/theme §7• §f/hud");
+        sendStyled(sender, "§cEXTRAS §8» §f/kit §7• §f/evento §7• §f/afk §7• §f/ping §7• §f/ajuda");
     }
 
     private void staffHelp(CommandSender sender) {
         verifiedStaff(sender);
-        sendStyled(sender, "§c§lComandos Staff (2FA)");
-        sendStyled(sender, "§f/admin /invsee /endersee /themes /evento iniciar|parar|avancar");
-        sendStyled(sender, "§f/vanish /gm /tp /tphere /tpall /heal /feed /freeze /kick /ban /mute");
-        sendStyled(sender, "§f/lockchat /clearchat /slowchat /maintenance /eco /setrank /setspawn /setwarp");
-        sendStyled(sender, "§f/opguard /seclog /anticheat /passe /salvar /som /font /logo /theme");
-        sendStyled(sender, "§fMundo: /day /noon /sunset /night /midnight /sun /rain /thunder");
-        sendStyled(sender, "§fAdmin: /fly <jogador> /speed <1-10> [jogador] /whois /feedall /healall /ext");
+        sendStyled(sender, "§4§lSIMPLESMP §8/ §cEQUIPE §7(2FA)");
+        sendStyled(sender, "§cGESTÃO §8» §f/admin §7• §f/vanish §7• §f/gm §7• §f/whois");
+        sendStyled(sender, "§cJOGADORES §8» §f/tp §7• §f/tphere §7• §f/heal §7• §f/feed §7• §f/freeze");
+        sendStyled(sender, "§cMODERAÇÃO §8» §f/kick §7• §f/ban §7• §f/mute §7• §f/spy §7• §f/seclog");
+        sendStyled(sender, "§cSERVIDOR §8» §f/maintenance §7• §f/lockchat §7• §f/clearchat §7• §f/eco");
+        sendStyled(sender, "§cMUNDO §8» §f/day §7• §f/night §7• §f/sun §7• §f/rain §7• §f/thunder");
+        sendStyled(sender, "§cCONFIG §8» §f/theme §7• §f/font §7• §f/logo §7• §f/opguard §7• §f/passe");
     }
 
     private void validatePassword(String player, String pass) {
