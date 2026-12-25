@@ -150,7 +150,7 @@ final class FontEngine {
                 generatedPackHash = MessageDigest.getInstance("SHA-1").digest(Files.readAllBytes(zip));
             }
             player.setResourcePack(java.util.UUID.randomUUID(), url, generatedPackHash,
-                config.resourcePackRequired, Component.text("SimpleSMP • Fontes e interface personalizadas"));
+                Component.text("SimpleSMP • Fontes e interface personalizadas"), config.resourcePackRequired);
         } catch (Exception ex) {
             packSent.remove(player.getUniqueId());
             plugin.getLogger().warning("Não foi possível enviar o resource pack para " + player.getName() + ": " + ex.getMessage());
