@@ -281,7 +281,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             guilds.put(key, g);
         }
         theme = data.getString("settings.theme", "crimson");
-        if ("obsidian".equals(theme)) theme = "crimson";
         if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash").contains(theme)) theme = "crimson";
         font = data.getString("settings.font", "smallcaps");
         logo = data.getString("settings.logo", "simple");
@@ -760,14 +759,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         viewer.getInventory().setItem(playerSlot, null);
         top.setItem(freeSlot, ownerProfile.vault[freeSlot].clone());
         saveData();
-    }
-
-    @EventHandler
-    public void onInventoryClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
-        if (event.getPlayer() instanceof Player p) {
-            guiTypes.remove(p.getUniqueId());
-            guiTargets.remove(p.getUniqueId());
-        }
     }
 
     private void grant(Player p, long coins, long xp, long multiplier) {
