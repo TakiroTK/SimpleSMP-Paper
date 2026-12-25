@@ -66,11 +66,11 @@ final class TabRenderer {
         int shift = frame % marks.length;
         String left = marks[shift] + " " + marks[(shift + 1) % 3];
         String right = marks[(shift + 2) % 3] + " " + marks[shift];
-        String header = "\\n" + c.highlight() + left + "  "
+        String header = "\n" + c.highlight() + left + "  "
             + themes.shimmer(fonts.transform(title), frame) + "  " + right
-            + "\\n" + c.muted() + fonts.transform("SMP  •  CLÃS  •  ECONOMIA  •  EVENTOS");
+            + "\n" + c.muted() + fonts.transform("SMP  •  CLÃS  •  ECONOMIA  •  EVENTOS");
         if (!plugin.eventNameIsEmpty()) {
-            header += "\\n" + c.accent() + "❖ " + themes.shimmer(fonts.transform(plugin.eventName), frame + 3);
+            header += "\n" + c.accent() + "❖ " + themes.shimmer(fonts.transform(plugin.eventName), frame + 3);
         }
 
         int online = Bukkit.getOnlinePlayers().size();
@@ -79,13 +79,13 @@ final class TabRenderer {
         double tpsValue = Bukkit.getTPS()[0];
         String pingColor = pingValue <= 70 ? "§a" : pingValue <= 150 ? "§6" : "§c";
         String tpsColor = tpsValue >= 19.0 ? "§a" : tpsValue >= 16.0 ? "§6" : "§c";
-        String footer = "\\n" + c.muted() + "━━━━━━━━━━━━━━━━━━━━━━━━"
-            + "\\n" + c.highlight() + "♛ " + c.text() + online + "/" + max
+        String footer = "\n" + c.muted() + "━━━━━━━━━━━━━━━━━━━━━━━━"
+            + "\n" + c.highlight() + "♛ " + c.text() + online + "/" + max
             + "   " + c.highlight() + "⚡ " + pingColor + pingValue + "ms"
             + "   " + c.highlight() + "◉ " + tpsColor + String.format(Locale.ROOT, "%.1f", tpsValue) + " TPS";
 
         UUID id = player.getUniqueId();
-        String layout = header + "\\u0000" + footer;
+        String layout = header + "|" + footer;
         if (!layout.equals(lastLayout.put(id, layout))) {
             player.sendPlayerListHeaderAndFooter(fonts.component(header), fonts.component(footer));
         }
