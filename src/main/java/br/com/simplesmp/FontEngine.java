@@ -2,17 +2,14 @@ package br.com.simplesmp;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import org.bukkit.entity.Player;
 
-import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 
 /**
- * Client-independent typography. Uses Unicode mathematical alphabets and small caps,
- * so styled text works without a downloaded resource pack. Glyph coverage depends on client font.
+ * Client-independent typography. Uses Unicode code points (not UTF-16 char indexes),
+ * so supplementary mathematical alphabets are never split into invalid surrogate halves.
+ * Actual glyph coverage depends on the player's Minecraft client font.
  */
 final class FontEngine {
     private static final Map<String, String> LOWER = Map.of(
@@ -47,26 +44,41 @@ final class FontEngine {
         "techno", "𝟬𝟭𝟮𝟯𝟰𝟱𝟲𝟳𝟴𝟵",
         "mono", "𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿"
     );
+    private static final Map<String, int[]> LOWER_CP = codePointMaps(LOWER);
+    private static final Map<String, int[]> UPPER_CP = codePointMaps(UPPER);
+    private static final Map<String, int[]> DIGIT_CP = codePointMaps(DIGITS);
 
     private final SimpleSmp plugin;
-    private final Set<UUID> unusedPackTracking = new HashSet<>();
     FontEngine(SimpleSmp plugin) { this.plugin = plugin; }
+
+    private static Map<String, int[]> codePointMaps(Map<String, String> source) {
+        return source.entrySet().stream().collect(java.util.stream.Collectors.toUnmodifiableMap(
+            Map.Entry::getKey, e -> e.getValue().codePoints().toArray()));
+    }
 
     String transform(String input) {
         if (input == null || input.isEmpty()) return "";
         String mode = plugin.font == null ? "clean" : plugin.font.toLowerCase(Locale.ROOT);
-        String lower = LOWER.get(mode), upper = UPPER.get(mode), digits = DIGITS.get(mode);
-        if (lower == null) return input;
+        mode = switch (mode) {
+            case "custom" -> "pixel";
+            case "normal", "default", "clean" -> "clean";
+            case "runic", "small-caps" -> "smallcaps";
+            case "mono" -> "monospace";
+            default -> mode;
+        };
+        int[] lower = LOWER_CP.get(mode), upper = UPPER_CP.get(mode), digits = DIGIT_CP.get(mode);
+        if (lower == null || upper == null) return input;
         StringBuilder out = new StringBuilder(input.length() + 8);
         for (int i = 0; i < input.length();) {
             char ch = input.charAt(i);
             if (ch == '§' && i + 1 < input.length()) {
                 out.append(ch).append(input.charAt(i + 1)); i += 2; continue;
             }
-            int cp = input.codePointAt(i); i += Character.charCount(cp);
-            if (cp >= 'a' && cp <= 'z') out.append(lower.charAt(cp - 'a'));
-            else if (cp >= 'A' && cp <= 'Z') out.append(upper.charAt(cp - 'A'));
-            else if (cp >= '0' && cp <= '9' && digits != null) out.append(digits.charAt(cp - '0'));
+            int cp = input.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp >= 'a' && cp <= 'z') out.appendCodePoint(lower[cp - 'a']);
+            else if (cp >= 'A' && cp <= 'Z') out.appendCodePoint(upper[cp - 'A']);
+            else if (cp >= '0' && cp <= '9' && digits != null) out.appendCodePoint(digits[cp - '0']);
             else out.appendCodePoint(cp);
         }
         return out.toString();
@@ -76,8 +88,8 @@ final class FontEngine {
         return LegacyComponentSerializer.legacySection().deserialize(transform(input == null ? "" : input));
     }
 
-    /** Retained as an explicit opt-in extension point; no pack is generated or sent by default. */
+    /** Source-only mode never creates or sends a resource pack. */
     void generatePack() { }
-    void forget(Player player) { unusedPackTracking.remove(player.getUniqueId()); }
-    void offerPack(Player player) { /* No resource-pack dependency in source-only mode. */ }
+    void forget(org.bukkit.entity.Player player) { }
+    void offerPack(org.bukkit.entity.Player player) { }
 }

@@ -1,8 +1,12 @@
 package br.com.simplesmp;
 
+import org.bukkit.configuration.ConfigurationSection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
-/** Immutable snapshot of config.yml. Bukkit configuration is read once on the server thread. */
+/** Immutable configuration snapshot; Bukkit config is read once on the server thread. */
 final class ConfigCache {
     final boolean fastPingEnabled;
     final int fastPingTimeoutMs;
@@ -11,6 +15,7 @@ final class ConfigCache {
     final boolean adaptivePerformance;
     final long manualHudRefreshMs;
     final String customPrimary, customAccent, customHighlight, customText, customMuted;
+    final Map<String, VisualEngine.Palette> customThemes;
     final String resourcePackUrl;
     final boolean resourcePackServerEnabled;
     final String resourcePackBindAddress;
@@ -34,8 +39,9 @@ final class ConfigCache {
         customHighlight = config.getString("visual.custom.highlight", "&6");
         customText = config.getString("visual.custom.text", "&f");
         customMuted = config.getString("visual.custom.muted", "&8");
+        customThemes = loadThemes(config.getConfigurationSection("visual.themes"));
         resourcePackUrl = config.getString("visual.fonts.resource-pack-url", "");
-        resourcePackServerEnabled = config.getBoolean("visual.fonts.server.enabled", true);
+        resourcePackServerEnabled = config.getBoolean("visual.fonts.server.enabled", false);
         resourcePackBindAddress = config.getString("visual.fonts.server.bind-address", "127.0.0.1");
         resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));
         resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
@@ -43,5 +49,28 @@ final class ConfigCache {
         resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));
         defaultFont = config.getString("visual.fonts.default", "pixel");
         iconsEnabled = config.getBoolean("visual.icons.enabled", true);
+    }
+
+    private static Map<String, VisualEngine.Palette> loadThemes(ConfigurationSection section) {
+        if (section == null) return Map.of();
+        Map<String, VisualEngine.Palette> themes = new LinkedHashMap<>();
+        for (String id : section.getKeys(false)) {
+            ConfigurationSection value = section.getConfigurationSection(id);
+            if (value == null) continue;
+            themes.put(id.toLowerCase(Locale.ROOT), new VisualEngine.Palette(
+                color(value.getString("primary"), "§5"),
+                color(value.getString("accent"), "§d"),
+                color(value.getString("highlight"), "§6"),
+                color(value.getString("text"), "§f"),
+                color(value.getString("muted"), "§8")
+            ));
+        }
+        return Map.copyOf(themes);
+    }
+
+    private static String color(String raw, String fallback) {
+        if (raw == null || raw.isBlank()) return fallback;
+        String value = raw.replace('&', '§');
+        return value.matches("§[0-9a-fk-or]") ? value : fallback;
     }
 }
