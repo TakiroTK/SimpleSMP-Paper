@@ -165,7 +165,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     Location spawn;
     Location eventSpawn;
     String theme = "crimson";
-    String font = "smallcaps";
+    String font = "pixel";
     String themeMode = "auto";
     String fontMode = "auto";
     long nextThemeCheck;
@@ -320,10 +320,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         themeMode = data.getString("settings.theme-mode", "auto");
         if (!Set.of("auto", "manual").contains(themeMode)) themeMode = "auto";
         if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "crimson";
-        font = data.getString("settings.font", "smallcaps");
+        font = data.getString("settings.font", "pixel");
         fontMode = data.getString("settings.font-mode", "auto");
         if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";
-        if (!Set.of("clean", "normal", "smallcaps", "bold", "runic", "monospace", "serif").contains(font)) font = "smallcaps";
+        if (!Set.of("pixel", "custom", "clean", "normal", "smallcaps", "bold", "italic", "runic", "monospace", "serif").contains(font)) font = "smallcaps";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
         chatLocked = data.getBoolean("settings.chat-locked");
