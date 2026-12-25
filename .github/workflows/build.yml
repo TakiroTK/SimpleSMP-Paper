@@ -15,11 +15,18 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '26.0.3'
           cache: maven
       - name: Build plugin
         run: mvn --batch-mode --no-transfer-progress verify
+      - name: Package release ZIP
+        run: |
+          mkdir -p dist
+          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.0.0.jar
+          cp README.md LICENSE dist/
+          (cd dist && sha256sum SimpleSMP-Paper-1.0.0.jar > SHA256SUMS)
+          (cd dist && zip -q SimpleSMP-Paper-1.0.0.zip SimpleSMP-Paper-1.0.0.jar README.md LICENSE SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
-          name: SimpleSMP-Paper
-          path: target/simplesmp-paper-*.jar
+          name: SimpleSMP-Paper-1.0.0
+          path: dist/SimpleSMP-Paper-1.0.0.zip

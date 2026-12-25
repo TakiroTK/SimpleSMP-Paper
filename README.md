@@ -4,13 +4,13 @@ Port Java do plugin SimpleSMP para Paper 1.21.4+, substituindo a integração Pu
 
 ## Compilar
 
-Requer Java 21 e Maven:
+Requer Java 26.0.3 ou superior e Maven:
 
 ```sh
 mvn test
 ```
 
-O JAR fica em `target/simplesmp-paper-1.0.0.jar`. Coloque-o em `plugins/` de um servidor Paper.
+O JAR fica em `target/simplesmp-paper-1.0.0.jar`. Esta build exige Java 26 ou superior no servidor Paper.
 
 ## Recursos portados
 
