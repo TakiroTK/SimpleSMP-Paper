@@ -179,6 +179,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.record(p.getName() + " | Senha incorreta");
             throw new UserError("Senha incorreta (" + pr.failedLogins + "/5).");
         }
+        if (plugin.needsRehash(pr.passwordHash)) pr.passwordHash = plugin.hashSecret(args[0]);
         pr.failedLogins = 0;
         pr.loginLockedUntil = 0;
         pr.lastAuth = System.currentTimeMillis();
