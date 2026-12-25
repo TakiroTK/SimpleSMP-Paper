@@ -14,8 +14,8 @@ performance:
 # Núcleo visual central do SimpleSMP 1.2.0-1.
 visual:
   custom:
-    primary: "&5"
-    accent: "&d"
+    primary: "&4"
+    accent: "&c"
     highlight: "&6"
     text: "&f"
     muted: "&8"
@@ -49,32 +49,32 @@ visual:
   # Os SVGs de referência correspondentes ficam empacotados em /simplesmp/assets/.
   themes:
     pumpkin:
-      primary: "&5"
-      accent: "&d"
-      highlight: "&c"
+      primary: "&4"
+      accent: "&c"
+      highlight: "&6"
       text: "&f"
       muted: "&8"
     scarlet:
       primary: "&4"
       accent: "&c"
-      highlight: "&d"
+      highlight: "&6"
       text: "&f"
       muted: "&8"
     royal:
-      primary: "&5"
-      accent: "&d"
+      primary: "&4"
+      accent: "&c"
       highlight: "&6"
       text: "&f"
       muted: "&8"
     cyber:
-      primary: "&1"
-      accent: "&b"
-      highlight: "&d"
+      primary: "&4"
+      accent: "&c"
+      highlight: "&b"
       text: "&f"
       muted: "&8"
     fantasy:
-      primary: "&6"
-      accent: "&e"
-      highlight: "&d"
+      primary: "&4"
+      accent: "&c"
+      highlight: "&6"
       text: "&f"
       muted: "&8"
