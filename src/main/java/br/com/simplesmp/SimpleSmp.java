@@ -32,6 +32,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -146,6 +147,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     final Map<UUID, Inventory> guiInventories = new HashMap<>();
     final Map<UUID, String> guiTargets = new HashMap<>();
     final Map<UUID, Boolean> savedVanish = new HashMap<>();
+    final Map<UUID, AntiCheatState> antiCheatStates = new HashMap<>();
     final Map<String, Integer> pendingEvent = new HashMap<>();
     YamlConfiguration data;
     File dataFile;
@@ -155,6 +157,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     Location eventSpawn;
     String theme = "crimson";
     String font = "smallcaps";
+    String themeMode = "auto";
+    String fontMode = "auto";
+    long nextThemeCheck;
     String logo = "simple";
     boolean maintenance;
     boolean chatLocked;
@@ -186,6 +191,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 getCommand(name).setTabCompleter(router);
             }
         }
+        updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
     }
@@ -291,8 +297,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             guilds.put(key, g);
         }
         theme = data.getString("settings.theme", "crimson");
+        themeMode = data.getString("settings.theme-mode", "auto");
+        if (!Set.of("auto", "manual").contains(themeMode)) themeMode = "auto";
         if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "crimson";
         font = data.getString("settings.font", "smallcaps");
+        fontMode = data.getString("settings.font-mode", "auto");
+        if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";
         if (!Set.of("clean", "normal", "smallcaps", "bold", "runic", "monospace", "serif").contains(font)) font = "smallcaps";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
@@ -358,7 +368,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             writeLocation(out, root + ".base", g.base);
         });
         out.set("settings.theme", theme);
+        out.set("settings.theme-mode", themeMode);
         out.set("settings.font", font);
+        out.set("settings.font-mode", fontMode);
         out.set("settings.logo", logo);
         out.set("settings.maintenance", maintenance);
         out.set("settings.chat-locked", chatLocked);
@@ -377,6 +389,62 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         } catch (IOException ex) {
             getLogger().severe("Não foi possível salvar data.yml com segurança: " + ex.getMessage());
         }
+    }
+
+
+    void refreshOpenMenus() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            String menu = guiTypes.get(id);
+            if (menu == null || guiInventories.get(id) != player.getOpenInventory().getTopInventory()) continue;
+            switch (menu) {
+                case "hub" -> openHub(player);
+                case "shop" -> openShop(player, Boolean.parseBoolean(guiTargets.getOrDefault(id, "false")));
+                case "kits" -> openKits(player);
+                case "admin" -> { if (staffVerified(player)) openAdmin(player); }
+                case "themes" -> { if (staffVerified(player)) openThemes(player); }
+                case "vault" -> {
+                    String owner = guiTargets.get(id);
+                    if (owner != null) {
+                        try { openVault(player, UUID.fromString(owner)); }
+                        catch (IllegalArgumentException ignored) { }
+                    }
+                }
+                case "invsee" -> {
+                    String targetName = guiTargets.get(id);
+                    Player target = targetName == null ? null : Bukkit.getPlayerExact(targetName);
+                    if (target != null && staffVerified(player)) openInvsee(player, target);
+                }
+                default -> { }
+
+            }
+        }
+    }
+
+    boolean updateAutomaticAppearance() {
+        String previousTheme = theme;
+        String previousFont = font;
+        if ("auto".equals(themeMode)) {
+            if (Bukkit.getWorlds().isEmpty()) return false;
+            World world = Bukkit.getWorlds().get(0);
+            long time = Math.floorMod(world.getTime(), 24_000L);
+            if (world.getEnvironment() == World.Environment.NETHER) theme = "crimson";
+            else if (world.getEnvironment() == World.Environment.THE_END) theme = "amethyst";
+            else if (world.isThundering()) theme = "midnight";
+            else if (world.hasStorm()) theme = "ocean";
+            else if (time >= 13_000L && time < 23_000L) theme = "obsidian";
+            else if (time >= 23_000L || time < 1_000L || (time >= 11_000L && time < 13_000L)) theme = "gold";
+            else theme = "forest";
+        }
+        if ("auto".equals(fontMode)) {
+            font = switch (theme) {
+                case "obsidian", "midnight" -> "monospace";
+                case "amethyst", "rose" -> "bold";
+                case "ocean", "ice", "ash", "gold" -> "clean";
+                default -> "smallcaps";
+            };
+        }
+        return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
 
     String prefix() { return "§8┃ " + gradientLegacy(stylize("SimpleSMP", font), theme) + " §6› §f"; }
@@ -429,6 +497,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     private void tick() {
         long now = System.currentTimeMillis();
+        if (now >= nextThemeCheck) {
+            nextThemeCheck = now + 15_000L;
+            if (updateAutomaticAppearance()) {
+                Bukkit.getOnlinePlayers().forEach(this::renderHud);
+                refreshOpenMenus();
+            }
+        }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
             if (!isAuthed(p)) {
@@ -484,7 +559,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
-    private void renderHud(Player p) {
+    void renderHud(Player p) {
         PlayerProfile pr = profile(p);
         if (pr.hud || pr.frozen) {
             String text = rankTagLegacy(pr.rank) + " " + rankMiniProgress(pr)
@@ -577,18 +652,94 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         guiInventories.remove(id);
         guiTargets.remove(id);
         savedVanish.remove(id);
+        antiCheatStates.remove(id);
         saveData();
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
         Player p = event.getPlayer();
-        if (!isBlocked(p)) return;
-        if (event.getTo() != null && (event.getFrom().getX() != event.getTo().getX()
-                || event.getFrom().getY() != event.getTo().getY() || event.getFrom().getZ() != event.getTo().getZ())) {
-            event.setCancelled(true);
-            Location lock = lockedLocations.get(p.getUniqueId());
-            if (lock != null && !p.getWorld().equals(lock.getWorld())) p.teleport(lock);
+        if (isBlocked(p)) {
+            if (event.getTo() != null && (event.getFrom().getX() != event.getTo().getX()
+                    || event.getFrom().getY() != event.getTo().getY() || event.getFrom().getZ() != event.getTo().getZ())) {
+                event.setCancelled(true);
+                Location lock = lockedLocations.get(p.getUniqueId());
+                if (lock != null && !p.getWorld().equals(lock.getWorld())) p.teleport(lock);
+            }
+            return;
+        }
+        // Teleports are not ordinary movement and must not generate speed flags.
+        if (event instanceof PlayerTeleportEvent) {
+            antiCheatStates.remove(p.getUniqueId());
+            return;
+        }
+        // OP bypass applies only to SimpleSMP movement checks, never to account authentication.
+        if (p.isOp()) {
+            antiCheatStates.remove(p.getUniqueId());
+            return;
+        }
+        checkMovementIntegrity(p, event.getTo());
+    }
+
+    private void checkMovementIntegrity(Player p, Location to) {
+        if (to == null || !isAuthed(p) || p.isFlying() || p.getAllowFlight() || p.isInsideVehicle()
+                || p.isGliding() || p.isRiptiding() || p.isInWater()
+                || p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) {
+            antiCheatStates.remove(p.getUniqueId());
+            return;
+        }
+        UUID id = p.getUniqueId();
+        long now = System.currentTimeMillis();
+        AntiCheatState state = antiCheatStates.computeIfAbsent(id,
+                ignored -> new AntiCheatState(to.clone(), now));
+        if (state.sample.getWorld() == null || to.getWorld() == null
+                || !state.sample.getWorld().equals(to.getWorld())) {
+            state.reset(to, now);
+            return;
+        }
+
+        long elapsed = now - state.sampleAt;
+        if (elapsed >= 900L) {
+            double distance = state.sample.distance(to);
+            state.reset(to, now);
+            // Large discontinuities are teleports or knockback, not speed hacks.
+            if (distance > 12.0) {
+                state.airborneSince = 0L;
+                return;
+            }
+            double speed = distance * 1000.0 / Math.max(1L, elapsed);
+            PotionEffect speedEffect = p.getPotionEffect(PotionEffectType.SPEED);
+            double allowed = 9.0 + (speedEffect == null ? 0.0 : (speedEffect.getAmplifier() + 1) * 1.5);
+            // Knockback can create a legitimate short burst; leave it to vanilla movement handling.
+            if (speed > allowed && p.getVelocity().length() < 1.2)
+                flagMovement(p, state, "SPEED", String.format(Locale.ROOT, "%.1f blocks/s", speed));
+        }
+
+        if (p.isOnGround()) {
+            state.airborneSince = 0L;
+        } else if (state.airborneSince == 0L) {
+            state.airborneSince = now;
+        } else if (now - state.airborneSince >= 2_000L
+                && Math.abs(p.getVelocity().getY()) < 0.025
+                && !p.hasPotionEffect(PotionEffectType.LEVITATION)
+                && !Set.of("LADDER", "VINE", "SCAFFOLDING", "WEEPING_VINES", "TWISTING_VINES")
+                        .contains(p.getLocation().getBlock().getType().name())) {
+            flagMovement(p, state, "FLY", "sustained hover");
+            state.airborneSince = now;
+        }
+    }
+
+    private void flagMovement(Player p, AntiCheatState state, String check, String detail) {
+        long now = System.currentTimeMillis();
+        if (now - state.lastAlertAt < 3_000L) return;
+        state.lastAlertAt = now;
+        state.flags++;
+        String message = "[AntiCheat] " + p.getName() + " flagged " + check + " (" + detail + "), flags=" + state.flags;
+        record(message);
+        getLogger().warning(message);
+        for (Player staff : Bukkit.getOnlinePlayers()) {
+            if (staff.hasPermission("simplesmp.staff") || staff.isOp())
+                staff.sendMessage("§c⚠ §f" + message);
         }
     }
 
@@ -762,7 +913,22 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
             String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 12 -> "gold"; case 13 -> "amethyst"; case 14 -> "ash"; case 15 -> "ocean"; case 16 -> "forest"; case 20 -> "rose"; case 22 -> "midnight"; case 24 -> "ice"; default -> null; };
-            if (picked != null) { theme = picked; saveData(); p.sendMessage(prefix() + "Tema alterado: " + picked); openThemes(p); }
+            if (picked != null) {
+                theme = picked;
+                themeMode = "manual";
+                updateAutomaticAppearance();
+                saveData();
+                Bukkit.getOnlinePlayers().forEach(this::renderHud);
+                refreshOpenMenus();
+                p.sendMessage(prefix() + "Tema manual: " + picked);
+            } else if (slot == 31) {
+                themeMode = "auto";
+                updateAutomaticAppearance();
+                saveData();
+                Bukkit.getOnlinePlayers().forEach(this::renderHud);
+                refreshOpenMenus();
+                p.sendMessage(prefix() + "Tema automático ativado.");
+            }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
         }
@@ -1001,13 +1167,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openThemes(Player p) {
-        Inventory inv = createMenu(p, "themes", 54, "§5🎨 Temas SimpleSMP 🎨", null);
+        Inventory inv = createMenu(p, "themes", 54, "§5🎨 Temas SimpleSMP " + ("auto".equals(themeMode) ? "§a[AUTO]" : "§e[MANUAL]") + " 🎨", null);
         decorate(inv);
         String[] ids = {"obsidian", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice"};
         String[] labels = {"Obsidiana Real", "Carmesim Imperial", "Sombra Dourada", "Ametista & Sangue", "Cinza & Carmesim", "Oceano Profundo", "Floresta Arcana", "Rosa Imperial", "Meia-noite", "Gelo Ártico"};
         Material[] icons = {Material.NETHER_STAR, Material.RED_NETHER_BRICKS, Material.GOLD_BLOCK, Material.AMETHYST_SHARD, Material.REDSTONE_BLOCK, Material.PRISMARINE_CRYSTALS, Material.MOSS_BLOCK, Material.PINK_DYE, Material.OBSIDIAN, Material.PACKED_ICE};
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 22, 24};
         for (int i = 0; i < ids.length; i++) put(inv, slots[i], icons[i], "§f" + labels[i] + (ids[i].equals(theme) ? " §a✔ ATIVO" : ""));
+        put(inv, 31, Material.COMPASS, "§a✦ Tema automático: " + ("auto".equals(themeMode) ? "§aATIVO" : "§cDESATIVADO"));
         p.openInventory(inv);
     }
 
@@ -1179,10 +1346,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openInvsee(Player staff, Player target) {
-        Inventory inv = Bukkit.createInventory(staff, 45, "§5InvSee: " + target.getName());
-        guiTypes.put(staff.getUniqueId(), "invsee");
-        guiInventories.put(staff.getUniqueId(), inv);
-        guiTargets.put(staff.getUniqueId(), target.getName());
+        Inventory inv = createMenu(staff, "invsee", 45, "§5InvSee: " + target.getName(), target.getName());
         for (int i = 0; i < 36; i++) inv.setItem(i, target.getInventory().getItem(i));
         for (int i = 0; i < 4; i++) inv.setItem(36 + i, target.getInventory().getArmorContents()[i]);
         inv.setItem(40, target.getInventory().getItemInOffHand());
@@ -1408,6 +1572,24 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         config.set(root + ".z", loc.getZ());
         config.set(root + ".yaw", loc.getYaw());
         config.set(root + ".pitch", loc.getPitch());
+    }
+
+    private static final class AntiCheatState {
+        Location sample;
+        long sampleAt;
+        long airborneSince;
+        long lastAlertAt;
+        int flags;
+
+        AntiCheatState(Location sample, long sampleAt) {
+            this.sample = sample;
+            this.sampleAt = sampleAt;
+        }
+
+        void reset(Location location, long now) {
+            sample = location.clone();
+            sampleAt = now;
+        }
     }
 
     static final class TpaRequest {

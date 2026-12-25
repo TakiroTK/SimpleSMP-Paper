@@ -1,5 +1,5 @@
 name: SimpleSMP
-version: 1.0.4
+version: 1.0.5
 main: br.com.simplesmp.SimpleSmp
 api-version: '26.1'
 description: Suite SimpleSMP portada para Paper
@@ -18,6 +18,7 @@ commands:
   logout: {description: Bloquear sua sessão}
   opguard: {description: Gerenciar a lista de operadores confiáveis, permission: simplesmp.staff}
   seclog: {aliases: [securitylog], description: Ver auditoria, permission: simplesmp.staff}
+  anticheat: {description: Ver estado do anti-cheat SimpleSMP, permission: simplesmp.staff}
   passe: {aliases: [convite], description: Gerar passe de evento, permission: simplesmp.staff}
   evento: {aliases: [event], description: Gerenciar eventos}
   clan: {aliases: [cla], description: Sistema de clãs}
@@ -82,9 +83,9 @@ commands:
   rankup: {description: Evoluir rank}
   setrank: {description: Definir rank, permission: simplesmp.staff}
   kit: {aliases: [kits], description: Usar kit}
-  theme: {aliases: [tema], description: Definir tema visual global, permission: simplesmp.staff}
+  theme: {aliases: [tema], description: Definir tema visual automático ou manual, permission: simplesmp.staff}
   themes: {aliases: [temas], description: Selecionar tema, permission: simplesmp.staff}
-  font: {aliases: [fonte], description: Definir fonte global, permission: simplesmp.staff}
+  font: {aliases: [fonte], description: Definir fonte automática ou manual, permission: simplesmp.staff}
   logo: {aliases: [tablogo], description: Definir logo da lista, permission: simplesmp.staff}
   hud: {description: Alternar HUD}
   tps: {description: Ver desempenho do servidor}
