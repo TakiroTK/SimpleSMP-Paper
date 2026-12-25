@@ -638,8 +638,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         ItemStack item = p.getInventory().getItemInMainHand();
         if (item.getType().isAir()) throw new UserError("Segure um item para vender.");
         String[] offer = Arrays.stream(SimpleSmp.OFFERS).filter(row -> row[0].equals(item.getType().name())).findFirst().orElse(null);
-        long base = offer == null ? item.getAmount() * 4L
-                : Math.max(Long.parseLong(offer[3]) * item.getAmount() / Long.parseLong(offer[1]), item.getAmount() * 3L);
+        if (offer == null) throw new UserError("Este item não faz parte do catálogo de venda.");
+        long base = Math.max(Long.parseLong(offer[3]) * item.getAmount() / Long.parseLong(offer[1]), item.getAmount() * 3L);
         item.setAmount(0);
         PlayerProfile pr = plugin.profile(p);
         long amount = Math.round(base * SimpleSmp.RANK_MULTIPLIER[rankIndex(pr.rank)]);
