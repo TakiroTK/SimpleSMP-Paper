@@ -67,7 +67,6 @@ import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
 public final class SimpleSmp extends JavaPlugin implements Listener {
-    static final String PREFIX = "§8┃ §c§lSimpleSMP §6› §f";
     static final long AUTH_TIMEOUT_MS = 90_000L;
     static final long AUTH_TTL_MS = 43_200_000L;
     static final int PASSWORD_ITERATIONS = 210_000;
@@ -380,6 +379,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
+    String prefix() { return "§8┃ " + gradientLegacy(stylize("SimpleSMP", font), theme) + " §6› §f"; }
+
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
     boolean isAuthed(Player p) { return authenticated.contains(p.getUniqueId()); }
@@ -413,8 +414,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         GameMode previous = savedGameModes.remove(p.getUniqueId());
         if (previous != null) p.setGameMode(previous);
         p.sendTitle(gradientLegacy("BEM-VINDO", theme), "§aSessão autenticada com sucesso!", 5, 45, 15);
-        p.sendMessage(PREFIX + "Bem-vindo de volta!");
-        p.sendMessage(PREFIX + "Abra a Central com /menu ou veja /ajuda.");
+        p.sendMessage(prefix() + "Bem-vindo de volta!");
+        p.sendMessage(prefix() + "Abra a Central com /menu ou veja /ajuda.");
     }
 
     boolean isBlocked(Player p) {
@@ -448,18 +449,18 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (!eventNameIsEmpty()) {
             if (--eventSeconds <= 0) advanceEvent();
             else if (eventSeconds <= 5 || eventSeconds == 10 || eventSeconds == 15 || eventSeconds == 30 || eventSeconds == 60) {
-                Bukkit.broadcastMessage(PREFIX + "§e" + eventName + ": restam " + eventSeconds + "s!");
+                Bukkit.broadcastMessage(prefix() + "§e" + eventName + ": restam " + eventSeconds + "s!");
                 if (sounds && eventSeconds <= 5) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, .5f, 1.3f));
             }
         }
         if (clearLagSeconds > 0 && !Bukkit.getOnlinePlayers().isEmpty() && --clearLagCountdown <= 0) {
             clearLagCountdown = clearLagSeconds;
             clearDroppedItems();
-            Bukkit.broadcastMessage(PREFIX + "§eClearLag: itens do chão limpos!");
+            Bukkit.broadcastMessage(prefix() + "§eClearLag: itens do chão limpos!");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 30) {
-            Bukkit.broadcastMessage(PREFIX + "§eClearLag em 30 segundos.");
+            Bukkit.broadcastMessage(prefix() + "§eClearLag em 30 segundos.");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 10) {
-            Bukkit.broadcastMessage(PREFIX + "§eClearLag em 10 segundos.");
+            Bukkit.broadcastMessage(prefix() + "§eClearLag em 10 segundos.");
         }
     }
 
@@ -532,7 +533,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
         if (pr.vanished) event.joinMessage(null);
-        else event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(PREFIX + p.getName() + " entrou no servidor."));
+        else event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(prefix() + p.getName() + " entrou no servidor."));
         if (maintenance && !p.hasPermission("simplesmp.staff")) {
             p.kickPlayer("Servidor em manutenção.");
             return;
@@ -761,7 +762,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
             String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 12 -> "gold"; case 13 -> "amethyst"; case 14 -> "ash"; case 15 -> "ocean"; case 16 -> "forest"; case 20 -> "rose"; case 22 -> "midnight"; case 24 -> "ice"; default -> null; };
-            if (picked != null) { theme = picked; saveData(); p.sendMessage(PREFIX + "Tema alterado: " + picked); openThemes(p); }
+            if (picked != null) { theme = picked; saveData(); p.sendMessage(prefix() + "Tema alterado: " + picked); openThemes(p); }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
         }
@@ -859,7 +860,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             final long totalBonus = bonus;
             Bukkit.getScheduler().runTask(this, () -> {
                 p.sendTitle("§6§l♛ " + nextRank, "§eBônus de evolução: +$" + totalBonus + " Rubis!", 5, 50, 15);
-                Bukkit.broadcastMessage(PREFIX + p.getName() + " evoluiu para " + nextRank + "!");
+                Bukkit.broadcastMessage(prefix() + p.getName() + " evoluiu para " + nextRank + "!");
             });
         }
     }
@@ -888,7 +889,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             case "torneio", "arena" -> { eventName = "TORNEIO DA COROA"; eventSeconds = 30; eventGrace = 10; eventActive = Math.max(60, seconds); eventMultiplier = 1; eventKind = "torneio"; }
             default -> { eventName = preset.toUpperCase(Locale.ROOT); eventSeconds = 20; eventActive = Math.max(30, seconds); }
         }
-        Bukkit.broadcastMessage(PREFIX + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
+        Bukkit.broadcastMessage(prefix() + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
         if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
         if ("eclipse".equals(preset) || "lua".equals(preset) || "bloodmoon".equals(preset)) {
             for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(gradientLegacy(eventName, "eclipse"),
@@ -906,7 +907,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             stopEvent();
             return;
         }
-        Bukkit.broadcastMessage(PREFIX + "§6" + eventName + " • Fase: " + eventPhase);
+        Bukkit.broadcastMessage(prefix() + "§6" + eventName + " • Fase: " + eventPhase);
         Bukkit.getOnlinePlayers().forEach(p -> p.sendTitle("§c" + eventName, "§6Fase: " + eventPhase, 8, 55, 15));
     }
 
@@ -916,7 +917,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         eventPhase = null;
         eventKind = null;
         eventSeconds = 0;
-        Bukkit.broadcastMessage(PREFIX + "§6Evento encerrado: " + name);
+        Bukkit.broadcastMessage(prefix() + "§6Evento encerrado: " + name);
     }
 
     private void clearDroppedItems() {
@@ -931,7 +932,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (location == null || location.getWorld() == null) { p.sendMessage("§cDestino ainda não foi definido."); return; }
         lastLocations.put(p.getUniqueId(), p.getLocation().clone());
         p.teleportAsync(location).thenAccept(ok -> {
-            if (ok) p.sendMessage(PREFIX + "Teleportado.");
+            if (ok) p.sendMessage(prefix() + "Teleportado.");
             else p.sendMessage("§cFalha no teleporte.");
         });
     }
@@ -1111,7 +1112,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             pr.balance -= price;
         }
         saveData();
-        p.sendMessage(PREFIX + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
+        p.sendMessage(prefix() + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
         openShop(p, sell);
     }
 
