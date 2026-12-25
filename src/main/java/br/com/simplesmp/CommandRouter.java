@@ -363,10 +363,14 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void acceptGuild(Player p, String[] args) {
         need(args, 2, "/clan aceitar <TAG>");
         if (plugin.guildOf(p.getUniqueId()) != null) throw new UserError("Você já está em um clã.");
-        SimpleSmp.GuildInvite invite = plugin.guildInvites.remove(p.getUniqueId());
-        if (invite == null || invite.expiresAt < System.currentTimeMillis()) throw new UserError("Sem convite válido.");
+        SimpleSmp.GuildInvite invite = plugin.guildInvites.get(p.getUniqueId());
+        if (invite == null || invite.expiresAt < System.currentTimeMillis()) {
+            plugin.guildInvites.remove(p.getUniqueId());
+            throw new UserError("Sem convite válido.");
+        }
         String key = invite.guildKey;
         if (!key.equalsIgnoreCase(args[1])) throw new UserError("Seu convite é de outro clã.");
+        plugin.guildInvites.remove(p.getUniqueId());
         SimpleSmp.Guild g = plugin.guilds.get(key);
         if (g == null || g.members.size() >= 15) throw new UserError("Clã não existe ou está cheio.");
         g.members.add(p.getUniqueId());
@@ -464,10 +468,18 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         SimpleSmp.Guild g = requireGuild(p);
         if (!g.canManage(p.getUniqueId())) throw new UserError("Só Líder/Oficial pode alterar relações.");
         String tag = args[1].toUpperCase(Locale.ROOT);
-        if (ally) { g.rivals.remove(tag); g.allies.add(tag); }
-        else { g.allies.remove(tag); g.rivals.add(tag); }
+        SimpleSmp.Guild target = plugin.guilds.get(tag.toLowerCase(Locale.ROOT));
+        if (target == null) throw new UserError("Clã não encontrado.");
+        if (target == g) throw new UserError("Um clã não pode definir relação consigo mesmo.");
+        if (ally) {
+            g.rivals.remove(target.tag); target.rivals.remove(g.tag);
+            g.allies.add(target.tag); target.allies.add(g.tag);
+        } else {
+            g.allies.remove(target.tag); target.allies.remove(g.tag);
+            g.rivals.add(target.tag); target.rivals.add(g.tag);
+        }
         plugin.saveData();
-        p.sendMessage("§6" + (ally ? "Aliado" : "Rival") + ": [" + tag + "]");
+        p.sendMessage("§6" + (ally ? "Aliado" : "Rival") + ": [" + target.tag + "]");
     }
 
     private void clanChat(CommandSender sender, String[] args) {
