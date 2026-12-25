@@ -12,14 +12,12 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.zip.*;
 
-/**
- * Font catalog and resource-pack atlas generator. The generated pack contains a real
- * bitmap provider; clients must accept a hosted pack URL to see this face.
- */
+/** Real bitmap-font pack generator plus a Unicode fallback catalog. */
 final class FontEngine {
     private final SimpleSmp plugin;
     private final Set<UUID> packSent = new HashSet<>();
     FontEngine(SimpleSmp plugin){this.plugin=plugin;}
+
     String transform(String input){
         if(input==null||input.isEmpty())return "";
         String mode=plugin.font==null?"pixel":plugin.font.toLowerCase(Locale.ROOT);
@@ -42,6 +40,7 @@ final class FontEngine {
         }
         return out.toString();
     }
+
     void generatePack(){
         try{
             Path dir=plugin.getDataFolder().toPath().resolve("generated-pack");
@@ -57,29 +56,35 @@ final class FontEngine {
                 if(row>0)rows.append(',');
                 rows.append('"');
                 for(int col=0;col<16;col++){
-                    int cp=32+row*16+col; char ch=(char)cp; rows.append(ch);
-                    if(!Character.isWhitespace(ch))g.drawString(String.valueOf(ch),col*8,row*8+7);
+                    int cp=32+row*16+col; char ch=(char)cp;
+                    // Keep the provider JSON valid; unsupported JSON control glyphs map to blank.
+                    char mapped=(ch=='"'||ch=='\\'||cp==127)?' ':ch;
+                    rows.append(mapped);
+                    if(!Character.isWhitespace(ch)&&mapped==ch)g.drawString(String.valueOf(ch),col*8,row*8+7);
                 }
                 rows.append('"');
             }
             rows.append(']');g.dispose();ImageIO.write(atlas,"png",texture.toFile());
             String json="{\"providers\":[{\"type\":\"bitmap\",\"file\":\"simplesmp:font/pixel.png\",\"ascent\":7,\"height\":8,\"chars\":"+rows+"}]}";
             Files.writeString(fontJson,json,StandardCharsets.UTF_8);
+            int packFormat=plugin.configCache==null?64:plugin.configCache.resourcePackFormat;
             Path mcmeta=dir.resolve("pack.mcmeta");
-            Files.writeString(mcmeta,"{\"pack\":{\"pack_format\":34,\"description\":\"SimpleSMP Pixel Font\"}}",StandardCharsets.UTF_8);
+            Files.writeString(mcmeta,"{\"pack\":{\"pack_format\":"+packFormat+",\"description\":\"SimpleSMP Pixel Font\"}}",StandardCharsets.UTF_8);
             Path zip=plugin.getDataFolder().toPath().resolve("SimpleSMP-ResourcePack.zip");
             try(ZipOutputStream out=new ZipOutputStream(Files.newOutputStream(zip))){
-                try(var stream=Files.walk(dir)){for(Path f:stream.filter(Files::isRegularFile).toList()){
-                    String name=dir.relativize(f).toString().replace('\\','/');
-                    out.putNextEntry(new ZipEntry(name));Files.copy(f,out);out.closeEntry();
+                try(var stream=Files.walk(dir)){for(Path file:stream.filter(Files::isRegularFile).toList()){
+                    String name=dir.relativize(file).toString().replace('\\','/');
+                    out.putNextEntry(new ZipEntry(name));Files.copy(file,out);out.closeEntry();
                 }}
             }
-            plugin.getLogger().info("Resource pack de fonte bitmap gerado em "+zip);
-        }catch(Exception ex){plugin.getLogger().warning("Não foi possível gerar o resource pack de fontes: "+ex.getMessage());}
+            plugin.getLogger().info("Resource pack bitmap gerado: "+zip);
+        }catch(Exception ex){plugin.getLogger().warning("Falha ao gerar resource pack de fontes: "+ex.getMessage());}
     }
+
     void offerPack(Player player){
-        String url=plugin.getConfig().getString("visual.fonts.resource-pack-url","");
+        String url=plugin.configCache==null?"":plugin.configCache.resourcePackUrl;
         if(url==null||url.isBlank()||!packSent.add(player.getUniqueId()))return;
-        try{player.setResourcePack(url);}catch(IllegalArgumentException ex){plugin.getLogger().warning("URL de resource pack inválida: "+ex.getMessage());}
+        try{player.setResourcePack(url);}
+        catch(IllegalArgumentException ex){packSent.remove(player.getUniqueId());plugin.getLogger().warning("URL de resource pack inválida: "+ex.getMessage());}
     }
 }
