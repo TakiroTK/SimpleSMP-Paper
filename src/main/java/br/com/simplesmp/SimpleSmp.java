@@ -677,8 +677,26 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         getLogger().info("[CHAT] [" + prefix + "] " + p.getName() + ": " + message);
     }
 
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void redactSensitiveCommands(PlayerCommandPreprocessEvent event) {
+        String raw = event.getMessage();
+        String trimmed = raw.stripLeading();
+        if (!trimmed.startsWith("/")) return;
+        String[] parts = trimmed.substring(1).split("\\s+", 3);
+        String label = parts[0].toLowerCase(Locale.ROOT);
+        boolean sensitive = Set.of("register", "reg", "login", "l", "2fa", "pin", "changepass").contains(label)
+                || (label.equals("autologin") && parts.length > 1
+                && Set.of("on", "ativar", "ligar").contains(parts[1].toLowerCase(Locale.ROOT)));
+        if (!sensitive) return;
+        Player player = event.getPlayer();
+        event.setMessage("/" + label + " [REDACTED]");
+        event.setCancelled(true);
+        Bukkit.getScheduler().runTask(this, () -> Bukkit.dispatchCommand(player, trimmed.substring(1)));
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommand(PlayerCommandPreprocessEvent event) {
+        if (event.isCancelled()) return;
         Player p = event.getPlayer();
         if (isAuthed(p)) return;
         String cmd = event.getMessage().split(" ", 2)[0].toLowerCase(Locale.ROOT);
