@@ -125,3 +125,33 @@ src/main/resources/
 ## Licença
 
 GPL-3.0-or-later.
+
+
+## Resource pack bitmap obrigatório (Minecraft 26.1–26.4)
+
+O build gera quatro pacotes independentes antes da compilação e os incorpora ao JAR:
+
+| Cliente | Protocolo | Resource format | Arquivo interno |
+|---|---:|---:|---|
+| 26.1 / 26.1.2 | 775 | 84 | `pack-26.1.zip` |
+| 26.2 | 776 | 88 | `pack-26.2.zip` |
+| 26.3 | 777 | 97.1 | `pack-26.3.zip` |
+| 26.4 / 26.4.1 | 778 / 779 | 104 | `pack-26.4.zip` |
+
+A fonte bitmap é registrada como `simplesmp:ui`; o plugin deixa de substituir letras por alfabetos Unicode matemáticos, evitando espaçamento falso e perda de acentos. Os componentes visuais usam a fonte bitmap, com fallback do cliente.
+
+### Hospedagem HTTPS obrigatória
+
+O plugin extrai os quatro ZIPs em `plugins/SimpleSMP/resource-packs/` e os serve na porta interna configurada. O cliente Minecraft precisa alcançar uma URL HTTPS pública; o bind privado `127.0.0.1:8765` não é uma URL de download para os jogadores.
+
+Configure um proxy reverso TLS (exemplo Caddy):
+
+```caddy
+packs.seudominio.com {
+    reverse_proxy /simplesmp/resourcepack/* 127.0.0.1:8765
+}
+```
+
+Em `config.yml`, configure `visual.fonts.server.public-base-url: "https://packs.seudominio.com"`. O plugin solicita o port correto pelo protocolo do cliente e envia o SHA-1 de cada ZIP. A opção `required: true` usa a confirmação normal do Minecraft e desconecta quem recusar ou falhar no download; não existe download silencioso/forçado sem confirmação.
+
+**Não publique o servidor com URL vazia:** com pacote obrigatório, a conexão é recusada até que a URL HTTPS esteja configurada e acessível. Teste os quatro links externamente antes de abrir o servidor.
