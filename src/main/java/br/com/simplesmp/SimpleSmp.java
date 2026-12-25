@@ -391,7 +391,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
 
-    private boolean updateAutomaticAppearance() {
+    boolean updateAutomaticAppearance() {
         String previousTheme = theme;
         String previousFont = font;
         if ("auto".equals(themeMode)) {
@@ -526,7 +526,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
-    private void renderHud(Player p) {
+    void renderHud(Player p) {
         PlayerProfile pr = profile(p);
         if (pr.hud || pr.frozen) {
             String text = rankTagLegacy(pr.rank) + " " + rankMiniProgress(pr)
