@@ -1,3 +1,3 @@
 # SimpleSMP 1.2.0-1 integration status
 
-This file records the visual-resource integration checkpoint. Bundled artwork is located under `src/main/resources/simplesmp/assets/` and is packaged by Maven as JAR resources. The build matrix validates Paper 26.1.2, 26.2, 26.3, and 26.4.1-beta. Bitmap font assets require a version-matched client resource pack; the bundled SVG files are branding/reference artwork only.
+The Paper implementation shares the native visual identity of SimpleSMP-PumpkinMC: five RGB palettes, animated gradients, four Unicode typography families, matching glyph vocabulary, and coordinated login/TAB/HUD/menu rendering. No client resource pack, bitmap atlas, texture, external download endpoint, or SVG UI asset is required. The build matrix validates Paper 26.1.2, 26.2, 26.3, and 26.4.1-beta. Gameplay, authentication, security, economy, clans, events, moderation, and Paper-specific utilities remain native to this port.
