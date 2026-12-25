@@ -114,10 +114,10 @@ final class VisualEngine {
     void renderLogin(Player player) {
         Palette p = palette();
         player.setPlayerListName(" ");
-        player.setPlayerListHeaderAndFooter("\n" + p.primary + "✦ " + gradient(font("SIMPLESMP")) + " ✦\n"
-                + p.accent + font("ACESSO PROTEGIDO") + "\n" + p.muted + "━━━━━━━━━━━━━━━━━━━━",
-                "\n" + p.accent + font("AUTENTICAÇÃO OBRIGATÓRIA") + "\n" + p.text + font(plugin.authPrompt(player))
-                        + "\n" + p.muted + "Sua conta está protegida");
+        player.setPlayerListHeader("\\n" + p.primary + "✦ " + gradient(font("SIMPLESMP")) + " ✦\\n"
+                + p.accent + font("ACESSO PROTEGIDO") + "\\n" + p.muted + "━━━━━━━━━━━━━━━━━━━━");
+        player.setPlayerListFooter("\\n" + p.accent + font("AUTENTICAÇÃO OBRIGATÓRIA") + "\\n"
+                + p.text + font(plugin.authPrompt(player)) + "\\n" + p.muted + "Sua conta está protegida");
         player.sendActionBar(p.accent + "🔒 " + font(plugin.authPrompt(player)) + " " + p.muted + "• LOGIN");
         player.sendTitle(p.primary + "✦ " + gradient(font("SIMPLESMP")) + " ✦",
                 p.accent + font(plugin.authPrompt(player)), 0, 45, 5);
