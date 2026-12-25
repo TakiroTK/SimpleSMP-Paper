@@ -27,7 +27,7 @@ visual:
     resource-pack-url: ""
     # Distribuição integrada. Configure um domínio HTTPS e encaminhe-o para bind-address:port.
     server:
-      enabled: true
+      enabled: false
       bind-address: "127.0.0.1"
       port: 8765
       # Exemplo: https://packs.seudominio.com (sem barra no final).
