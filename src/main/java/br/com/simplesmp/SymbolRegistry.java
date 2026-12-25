@@ -3,7 +3,10 @@ package br.com.simplesmp;
 import java.util.Map;
 
 /** Semantic icon registry shared by TAB, login, scorebar, menus and command feedback. */
-final class SymbolRegistry {\n    private final SimpleSmp plugin;\n    SymbolRegistry(SimpleSmp plugin) { this.plugin = plugin; }\n    private boolean enabled() { return plugin.configCache == null || plugin.configCache.iconsEnabled; }
+final class SymbolRegistry {
+    private final SimpleSmp plugin;
+    SymbolRegistry(SimpleSmp plugin) { this.plugin = plugin; }
+    private boolean enabled() { return plugin.configCache == null || plugin.configCache.iconsEnabled; }
     private static final Map<String,String> ICONS = Map.ofEntries(
         Map.entry("brand","✦"), Map.entry("online","♟"), Map.entry("ping","⚡"),
         Map.entry("tps","◉"), Map.entry("rank","♛"), Map.entry("money","◆"),
