@@ -871,7 +871,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
             String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 12 -> "gold"; case 13 -> "amethyst"; case 14 -> "ash"; case 15 -> "ocean"; case 16 -> "forest"; case 20 -> "rose"; case 22 -> "midnight"; case 24 -> "ice"; default -> null; };
-            if (picked != null) { theme = picked; saveData(); p.sendMessage(prefix() + "Tema alterado: " + picked); openThemes(p); }
+            if (picked != null) {
+                theme = picked;
+                themeMode = "manual";
+                saveData();
+                Bukkit.getOnlinePlayers().forEach(this::renderHud);
+                p.sendMessage(prefix() + "Tema manual: " + picked);
+                openThemes(p);
+            } else if (slot == 31) {
+                themeMode = "auto";
+                updateAutomaticAppearance();
+                saveData();
+                Bukkit.getOnlinePlayers().forEach(this::renderHud);
+                p.sendMessage(prefix() + "Tema automático ativado.");
+                openThemes(p);
+            }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
         }
@@ -1110,13 +1124,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openThemes(Player p) {
-        Inventory inv = createMenu(p, "themes", 54, "§5🎨 Temas SimpleSMP 🎨", null);
+        Inventory inv = createMenu(p, "themes", 54, "§5🎨 Temas SimpleSMP " + ("auto".equals(themeMode) ? "§a[AUTO]" : "§e[MANUAL]") + " 🎨", null);
         decorate(inv);
         String[] ids = {"obsidian", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice"};
         String[] labels = {"Obsidiana Real", "Carmesim Imperial", "Sombra Dourada", "Ametista & Sangue", "Cinza & Carmesim", "Oceano Profundo", "Floresta Arcana", "Rosa Imperial", "Meia-noite", "Gelo Ártico"};
         Material[] icons = {Material.NETHER_STAR, Material.RED_NETHER_BRICKS, Material.GOLD_BLOCK, Material.AMETHYST_SHARD, Material.REDSTONE_BLOCK, Material.PRISMARINE_CRYSTALS, Material.MOSS_BLOCK, Material.PINK_DYE, Material.OBSIDIAN, Material.PACKED_ICE};
         int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 22, 24};
         for (int i = 0; i < ids.length; i++) put(inv, slots[i], icons[i], "§f" + labels[i] + (ids[i].equals(theme) ? " §a✔ ATIVO" : ""));
+        put(inv, 31, Material.COMPASS, "§a✦ Tema automático: " + ("auto".equals(themeMode) ? "§aATIVO" : "§cDESATIVADO"));
         p.openInventory(inv);
     }
 
