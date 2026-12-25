@@ -32,7 +32,7 @@ final class VisualEngine {
     String font(String input){return fonts.transform(input);}
     String gradient(String input){return themes.gradient(input);}
     String symbol(int index){return symbols.at(index);}
-    String icon(String key){return symbols.get(key);}
+    String icon(String key){return symbols.get(key);}\n    net.kyori.adventure.text.Component component(String text){return fonts.component(text);}
 
     void render(Player player){
         fonts.offerPack(player);
