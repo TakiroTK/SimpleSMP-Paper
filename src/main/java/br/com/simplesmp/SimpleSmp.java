@@ -74,30 +74,51 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     static final double[] RANK_MULTIPLIER = {1, 1.15, 1.35, 1.6, 2, 2.5, 3};
     static final int[] RANK_HOMES = {2, 3, 5, 7, 10, 14, 20};
     static final String[][] OFFERS = {
-            {"COOKED_BEEF", "32", "150", "75", "Bife Assado"},
-            {"GOLDEN_APPLE", "4", "600", "280", "Maçã Dourada"},
+            {"COOKED_BEEF", "32", "150", "75", "Bife Assado (32x)"},
+            {"GOLDEN_APPLE", "4", "600", "280", "Maçã Dourada (4x)"},
             {"ENCHANTED_GOLDEN_APPLE", "1", "3500", "1600", "Maçã Encantada"},
-            {"WHEAT", "32", "120", "75", "Trigo"},
-            {"CARROT", "32", "120", "75", "Cenoura"},
-            {"NETHER_WART", "32", "320", "180", "Fungo do Nether"},
-            {"OAK_LOG", "64", "200", "100", "Carvalho"},
-            {"IRON_INGOT", "16", "400", "220", "Ferro"},
-            {"GOLD_INGOT", "16", "550", "300", "Ouro"},
-            {"DIAMOND_BLOCK", "2", "3200", "1700", "Bloco de Diamante"},
-            {"NETHERITE_INGOT", "2", "5500", "2800", "Netherite"},
-            {"EMERALD", "16", "1200", "650", "Esmeralda"},
-            {"ENDER_PEARL", "16", "750", "320", "Pérola do Fim"},
-            {"OBSIDIAN", "32", "600", "280", "Obsidiana"},
+            {"WHEAT", "32", "120", "75", "Trigo (32x)"},
+            {"CARROT", "32", "120", "75", "Cenoura (32x)"},
+            {"NETHER_WART", "32", "320", "180", "Fungo do Nether (32x)"},
+            {"OAK_LOG", "64", "200", "100", "Carvalho (64x)"},
+            {"IRON_INGOT", "16", "400", "220", "Ferro (16x)"},
+            {"GOLD_INGOT", "16", "550", "300", "Ouro (16x)"},
+            {"DIAMOND_BLOCK", "2", "3200", "1700", "Bloco Diamante (2x)"},
+            {"NETHERITE_INGOT", "2", "5500", "2800", "Netherite (2x)"},
+            {"EMERALD", "16", "1200", "650", "Esmeralda (16x)"},
+            {"ENDER_PEARL", "16", "750", "320", "Pérola do Fim (16x)"},
+            {"OBSIDIAN", "32", "600", "280", "Obsidiana (32x)"},
             {"NETHERITE_SWORD", "1", "6500", "3000", "Espada de Netherite"},
             {"NETHERITE_PICKAXE", "1", "6800", "3200", "Picareta de Netherite"},
             {"TRIDENT", "1", "7500", "3400", "Tridente"},
             {"ELYTRA", "1", "12000", "5500", "Élitros"},
-            {"FIREWORK_ROCKET", "32", "450", "180", "Foguetes"},
+            {"FIREWORK_ROCKET", "32", "450", "180", "Foguetes (32x)"},
             {"SHULKER_BOX", "1", "4000", "1800", "Shulker Box"},
             {"TOTEM_OF_UNDYING", "1", "3800", "1600", "Totem"},
             {"BEACON", "1", "15000", "7000", "Beacon"},
-            {"EXPERIENCE_BOTTLE", "32", "900", "350", "Frascos de XP"}
+            {"EXPERIENCE_BOTTLE", "32", "900", "350", "Frascos XP (32x)"}
     };
+    static final int[] OFFER_SLOTS = {
+            10, 11, 12, 13, 14, 15, 16,
+            19, 20, 21, 22, 23, 24, 25,
+            28, 29, 30, 31, 32, 33, 34,
+            40, 41
+    };
+    static final Set<String> VAULT_ITEMS = Set.of(
+            "DIAMOND", "DIAMOND_BLOCK", "NETHERITE_INGOT", "NETHERITE_SCRAP", "ANCIENT_DEBRIS",
+            "IRON_INGOT", "IRON_BLOCK", "GOLD_INGOT", "GOLD_BLOCK", "EMERALD", "EMERALD_BLOCK",
+            "COAL", "REDSTONE", "LAPIS_LAZULI", "OBSIDIAN", "CRYING_OBSIDIAN", "COOKED_BEEF",
+            "BREAD", "GOLDEN_APPLE", "ENCHANTED_GOLDEN_APPLE", "WHEAT", "CARROT", "POTATO",
+            "NETHER_WART", "SUGAR_CANE", "OAK_LOG", "SPRUCE_LOG", "COBBLESTONE", "STONE",
+            "ENDER_PEARL", "BLAZE_ROD", "TOTEM_OF_UNDYING", "ELYTRA", "FIREWORK_ROCKET", "TRIDENT",
+            "BEACON", "SHULKER_BOX", "EXPERIENCE_BOTTLE", "NETHER_STAR", "NETHERITE_SWORD",
+            "NETHERITE_PICKAXE", "NETHERITE_AXE", "NETHERITE_HELMET", "NETHERITE_CHESTPLATE",
+            "NETHERITE_LEGGINGS", "NETHERITE_BOOTS", "DIAMOND_SWORD", "DIAMOND_PICKAXE",
+            "DIAMOND_AXE", "DIAMOND_HELMET", "DIAMOND_CHESTPLATE", "DIAMOND_LEGGINGS",
+            "DIAMOND_BOOTS", "IRON_SWORD", "IRON_PICKAXE", "BOW", "CROSSBOW", "ARROW", "SHIELD",
+            "TORCH", "ENDER_CHEST", "CHEST", "TNT", "FLINT_AND_STEEL", "WATER_BUCKET", "LAVA_BUCKET",
+            "APPLE", "STONE_SWORD", "STONE_PICKAXE", "GOLDEN_CARROT", "IRON_HOE", "BONE_MEAL"
+    );
 
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
@@ -577,8 +598,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         String menu = guiTypes.get(p.getUniqueId());
         if (menu == null) return;
+        if (menu.equals("vault")) {
+            event.setCancelled(true);
+            handleVaultClick(p, event);
+            return;
+        }
         if (event.getView().getTopInventory() != event.getClickedInventory() || event.getClickedInventory() == null) {
-            if (menu.equals("vault")) return;
             if (menu.equals("invsee")) { event.setCancelled(true); return; }
             event.setCancelled(true);
             return;
@@ -624,30 +649,68 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         } else if (menu.equals("themes")) {
             String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "eclipse"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
             if (picked != null) { theme = picked; saveData(); p.sendMessage(PREFIX + "Tema alterado: " + picked); openThemes(p); }
-        } else if (menu.equals("vault")) {
-            if (event.getClickedInventory() != event.getView().getTopInventory()) return;
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
         }
     }
 
+    private void handleVaultClick(Player viewer, InventoryClickEvent event) {
+        String rawOwner = guiTargets.get(viewer.getUniqueId());
+        if (rawOwner == null) return;
+        UUID owner;
+        try {
+            owner = UUID.fromString(rawOwner);
+        } catch (IllegalArgumentException ex) {
+            getLogger().warning("Baú virtual descartado: UUID inválido.");
+            viewer.closeInventory();
+            return;
+        }
+        if (!owner.equals(viewer.getUniqueId()) && !staffVerified(viewer)) return;
+
+        Inventory top = event.getView().getTopInventory();
+        int rawSlot = event.getRawSlot();
+        if (event.getClickedInventory() == top && rawSlot >= 0 && rawSlot < 27) {
+            ItemStack item = top.getItem(rawSlot);
+            if (item == null || item.getType().isAir()) return;
+            top.setItem(rawSlot, null);
+            Map<Integer, ItemStack> overflow = viewer.getInventory().addItem(item.clone());
+            overflow.values().forEach(stack -> viewer.getWorld().dropItemNaturally(viewer.getLocation(), stack));
+            profile(owner).vault[rawSlot] = null;
+            saveData();
+            return;
+        }
+
+        if (event.getClickedInventory() != event.getView().getBottomInventory()) return;
+        int relativeSlot = rawSlot - top.getSize();
+        if (relativeSlot < 0 || relativeSlot >= 36) return;
+        int playerSlot = relativeSlot < 27 ? relativeSlot + 9 : relativeSlot - 27;
+        ItemStack item = viewer.getInventory().getItem(playerSlot);
+        if (item == null || item.getType().isAir()) return;
+        if (!VAULT_ITEMS.contains(item.getType().name())) {
+            viewer.sendMessage("§cItem não catalogado no Baú do Fim.");
+            return;
+        }
+        PlayerProfile ownerProfile = profile(owner);
+        int freeSlot = -1;
+        for (int i = 0; i < ownerProfile.vault.length; i++) {
+            if (ownerProfile.vault[i] == null || ownerProfile.vault[i].getType().isAir()) {
+                freeSlot = i;
+                break;
+            }
+        }
+        if (freeSlot < 0) {
+            viewer.sendMessage("§cBaú cheio (27/27)!");
+            return;
+        }
+        ownerProfile.vault[freeSlot] = new ItemStack(item.getType(), item.getAmount());
+        viewer.getInventory().setItem(playerSlot, null);
+        top.setItem(freeSlot, ownerProfile.vault[freeSlot].clone());
+        saveData();
+    }
+
     @EventHandler
     public void onInventoryClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
         if (event.getPlayer() instanceof Player p) {
-            if ("vault".equals(guiTypes.get(p.getUniqueId()))) {
-                String rawOwner = guiTargets.get(p.getUniqueId());
-                if (rawOwner != null) {
-                    try {
-                        UUID owner = UUID.fromString(rawOwner);
-                        PlayerProfile pr = profile(owner);
-                        Inventory inv = event.getInventory();
-                        for (int i = 0; i < pr.vault.length; i++) pr.vault[i] = inv.getItem(i);
-                        saveData();
-                    } catch (IllegalArgumentException ex) {
-                        getLogger().warning("Baú virtual descartado: UUID inválido.");
-                    }
-                }
-            }
             guiTypes.remove(p.getUniqueId());
             guiTargets.remove(p.getUniqueId());
         }
@@ -761,7 +824,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openShop(Player p, boolean sell) {
-        Inventory inv = createMenu(p, "shop", 54, sell ? "§6Loja SimpleSMP • VENDER" : "§aLoja SimpleSMP • COMPRAR", Boolean.toString(sell));
+    Inventory inv = createMenu(p, "shop", 54, sell ? "§5❖ Loja SimpleSMP • VENDER ❖" : "§5❖ Loja SimpleSMP • COMPRAR ❖", Boolean.toString(sell));
         decorate(inv);
         put(inv, 4, Material.SUNFLOWER, "§6Saldo: $" + profile(p).balance + " Rubis");
         put(inv, 48, Material.PAPER, "§5/sell • /sellall • /menu");
@@ -777,7 +840,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     : "§6Comprar " + OFFERS[i][4] + " — $" + OFFERS[i][2]));
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER, i);
             item.setItemMeta(meta);
-            inv.setItem(10 + i, item);
+            inv.setItem(OFFER_SLOTS[i], item);
         }
         p.openInventory(inv);
     }
@@ -831,9 +894,38 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void decorate(Inventory inv) {
+        Material corner;
+        Material even;
+        Material odd;
+        switch (theme) {
+            case "eclipse" -> {
+                corner = Material.MAGENTA_STAINED_GLASS_PANE;
+                even = Material.RED_STAINED_GLASS_PANE;
+                odd = Material.BLACK_STAINED_GLASS_PANE;
+            }
+            case "gold" -> {
+                corner = Material.YELLOW_STAINED_GLASS_PANE;
+                even = Material.ORANGE_STAINED_GLASS_PANE;
+                odd = Material.BLACK_STAINED_GLASS_PANE;
+            }
+            case "ash" -> {
+                corner = Material.RED_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
+                odd = Material.GRAY_STAINED_GLASS_PANE;
+            }
+            default -> {
+                corner = Material.YELLOW_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
+                odd = Material.BLACK_STAINED_GLASS_PANE;
+            }
+        }
         for (int slot = 0; slot < inv.getSize(); slot++) {
             int row = slot / 9, col = slot % 9;
-            if (row == 0 || row == inv.getSize() / 9 - 1 || col == 0 || col == 8) put(inv, slot, Material.PURPLE_STAINED_GLASS_PANE, "§5✧");
+            if (row == 0 || row == inv.getSize() / 9 - 1 || col == 0 || col == 8) {
+                boolean isCorner = (row == 0 || row == inv.getSize() / 9 - 1) && (col == 0 || col == 8);
+                Material pane = isCorner ? corner : (row + col) % 2 == 0 ? even : odd;
+                put(inv, slot, pane, "§6✧");
+            }
         }
     }
 

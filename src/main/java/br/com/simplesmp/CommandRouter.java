@@ -809,13 +809,16 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         long left = cooldown - System.currentTimeMillis();
         if (left > 0) throw new UserError("Aguarde " + (left / 60_000 + 1) + " minuto(s) para usar esse kit.");
         List<ItemStack> items = switch (name) {
-            case "inicial" -> List.of(new ItemStack(Material.IRON_SWORD), new ItemStack(Material.IRON_PICKAXE), new ItemStack(Material.COOKED_BEEF, 16));
-            case "combate" -> List.of(new ItemStack(Material.DIAMOND_SWORD), new ItemStack(Material.GOLDEN_APPLE, 2), new ItemStack(Material.COOKED_BEEF, 16));
-            case "minerador" -> List.of(new ItemStack(Material.IRON_PICKAXE), new ItemStack(Material.TORCH, 32), new ItemStack(Material.COOKED_BEEF, 16));
-            case "fazendeiro" -> List.of(new ItemStack(Material.IRON_HOE), new ItemStack(Material.WHEAT_SEEDS, 32), new ItemStack(Material.CARROT, 16));
+            case "inicial", "starter" -> List.of(new ItemStack(Material.IRON_SWORD), new ItemStack(Material.IRON_PICKAXE), new ItemStack(Material.COOKED_BEEF, 32));
+            case "combate", "pvp" -> List.of(new ItemStack(Material.DIAMOND_SWORD), new ItemStack(Material.SHIELD), new ItemStack(Material.GOLDEN_APPLE, 4), new ItemStack(Material.ARROW, 16));
+            case "minerador" -> List.of(new ItemStack(Material.IRON_PICKAXE), new ItemStack(Material.TORCH, 32), new ItemStack(Material.BREAD, 16));
+            case "fazendeiro" -> List.of(new ItemStack(Material.IRON_HOE), new ItemStack(Material.WHEAT_SEEDS, 32), new ItemStack(Material.GOLDEN_CARROT, 8), new ItemStack(Material.BONE_MEAL, 16));
             default -> throw new UserError("Kits: inicial, combate, minerador, fazendeiro.");
         };
-        for (ItemStack item : items) p.getInventory().addItem(item);
+        for (ItemStack item : items) {
+            Map<Integer, ItemStack> overflow = p.getInventory().addItem(item);
+            overflow.values().forEach(stack -> p.getWorld().dropItemNaturally(p.getLocation(), stack));
+        }
         plugin.profile(p).kitCooldowns.put(name, System.currentTimeMillis() + 1_800_000L);
         plugin.saveData();
         sender.sendMessage("§aKit " + name + " entregue (30 min cooldown).");
@@ -825,11 +828,10 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         PlayerProfile pr = plugin.profile(p);
         int i = rankIndex(pr.rank);
         if (i >= SimpleSmp.RANKS.length - 1) { p.sendMessage("§6Você já está no rank máximo."); return; }
-        if (pr.xp < SimpleSmp.RANK_XP[i + 1]) { p.sendMessage("§cXP insuficiente."); return; }
         if (pr.balance < SimpleSmp.RANK_COST[i + 1]) { p.sendMessage("§cVocê precisa de $" + SimpleSmp.RANK_COST[i + 1] + "."); return; }
         pr.balance -= SimpleSmp.RANK_COST[i + 1];
         pr.rank = SimpleSmp.RANKS[i + 1];
-        pr.balance = SimpleSmp.saturatingAdd(pr.balance, SimpleSmp.RANK_BONUS[i + 1]);
+        pr.xp = Math.max(pr.xp, SimpleSmp.RANK_XP[i + 1]);
         plugin.saveData();
         Bukkit.broadcastMessage(SimpleSmp.PREFIX + p.getName() + " evoluiu para " + pr.rank + "!");
     }
