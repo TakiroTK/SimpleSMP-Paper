@@ -213,7 +213,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         configCache = new ConfigCache(this);
         resourcePackServer = new ResourcePackServer(this);
         resourcePackServer.start();
-        visuals.prepareResourcePack();
         startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
