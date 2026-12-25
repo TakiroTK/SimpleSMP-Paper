@@ -321,7 +321,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setFont(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/font <auto|pixel|custom|clean|smallcaps|bold|italic|runic|monospace>");
+        need(args, 1, "/font <auto|pixel|elegant|techno|mono|smallcaps|bold|italic|runic>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (value.equals("auto")) {
             plugin.fontMode = "auto";
@@ -332,8 +332,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             sendStyled(sender, "§aFonte automática ativada.");
             return;
         }
-        if (!Set.of("pixel", "custom", "clean", "normal", "smallcaps", "bold", "italic", "runic", "monospace", "mono").contains(value))
-            throw new UserError("Fontes: auto, pixel, custom, clean, smallcaps, bold, italic, runic, monospace.");
+        if (!Set.of("pixel", "custom", "elegant", "techno", "mono", "clean", "normal", "smallcaps", "bold", "italic", "runic", "monospace").contains(value))
+            throw new UserError("Fontes bitmap: pixel, elegant, techno, mono. Unicode: smallcaps, bold, italic, runic. Use /font auto para acompanhar o tema.");
         plugin.font = value;
         plugin.fontMode = "manual";
         plugin.saveData();
