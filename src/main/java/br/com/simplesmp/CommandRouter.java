@@ -63,7 +63,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "delhome" -> delHome(sender, args);
                 case "homes" -> { Player p = authed(sender); sender.sendMessage("§6Homes: " + String.join(", ", plugin.profile(p).homes.keySet())); }
                 case "setwarp" -> { verifiedStaff(sender); need(args, 1, "/setwarp <nome>"); plugin.warps.put(safeKey(args[0], "warp"), player(sender).getLocation().clone()); plugin.saveData(); sender.sendMessage("§aWarp salva."); }
-                case "warp" -> { authed(sender); need(args, 1, "/warp <nome>"); plugin.teleport(player(sender), plugin.warps.get(safeKey(args[0], "warp"))); }
+                case "warp" -> { authed(sender); need(args, 1, "/warp <nome>"); Location destination = plugin.warps.get(safeKey(args[0], "warp")); if (destination == null) throw new UserError("Warp não encontrada."); plugin.teleport(player(sender), destination); }
                 case "delwarp" -> { verifiedStaff(sender); need(args, 1, "/delwarp <nome>"); if (plugin.warps.remove(safeKey(args[0], "warp")) == null) throw new UserError("Warp não encontrada."); plugin.saveData(); sender.sendMessage("§aWarp removida."); }
                 case "warps" -> { authed(sender); sender.sendMessage("§6Warps: " + String.join(", ", plugin.warps.keySet())); }
                 case "tpa" -> tpa(sender, args, false);
@@ -506,7 +506,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void home(CommandSender sender, String[] args) {
         Player p = authed(sender);
-        String name = args.length == 0 ? "principal" : args[0].toLowerCase(Locale.ROOT);
+        String name = args.length == 0 ? "principal" : safeKey(args[0], "home");
         Location loc = plugin.profile(p).homes.get(name);
         if (loc == null) throw new UserError("Home inexistente.");
         plugin.teleport(p, loc);
