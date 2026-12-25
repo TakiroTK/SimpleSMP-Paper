@@ -33,6 +33,8 @@ final class VisualEngine {
     String icon(String key) { return symbols.get(key); }
     net.kyori.adventure.text.Component component(String text) { return fonts.component(text); }
 
+    void prepareResourcePack() { fonts.generatePack(); }
+
     void render(Player player) {
         fonts.offerPack(player);
         if (!plugin.isAuthed(player)) {
