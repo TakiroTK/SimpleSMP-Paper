@@ -683,11 +683,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void theme(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/theme <obsidian|eclipse|gold|amethyst|ash>");
+        need(args, 1, "/theme <crimson|obsidian|eclipse|gold|amethyst|ash>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (!Set.of("obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson").contains(value))
             throw new UserError("Temas: obsidian, eclipse, gold, amethyst, ash.");
-        plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet" -> "eclipse"; case "gilded" -> "gold"; case "purple" -> "amethyst"; case "crimson" -> "ash"; default -> value; };
+        plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
         plugin.saveData();
         sender.sendMessage("§aTema: " + plugin.theme);
     }
@@ -957,7 +957,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("obsidian", "eclipse", "gold", "amethyst", "ash");
+            case "theme", "themes" -> List.of("crimson", "obsidian", "gold", "amethyst", "ash");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         };
