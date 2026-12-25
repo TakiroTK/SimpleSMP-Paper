@@ -1,0 +1,954 @@
+package br.com.simplesmp;
+
+import org.bukkit.BanList;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.Sound;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.security.GeneralSecurityException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+final class CommandRouter implements CommandExecutor, TabCompleter {
+    private final SimpleSmp plugin;
+
+    CommandRouter(SimpleSmp plugin) { this.plugin = plugin; }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        plugin.commandCount++;
+        String name = command.getName().toLowerCase(Locale.ROOT);
+        try {
+            switch (name) {
+                case "register" -> register(sender, args);
+                case "login" -> login(sender, args);
+                case "2fa" -> twofa(sender, args);
+                case "changepass" -> changePass(sender, args);
+                case "autologin" -> autoLogin(sender);
+                case "logout" -> logout(sender);
+                case "opguard" -> opguard(sender, args);
+                case "seclog" -> { staff(sender); sender.sendMessage(plugin.audit.isEmpty() ? "§aSem incidentes." : String.join("\n", plugin.audit)); }
+                case "passe" -> pass(sender, args);
+                case "menu" -> plugin.openHub(authed(sender));
+                case "admin" -> { verifiedStaff(sender); plugin.openAdmin(player(sender)); }
+                case "kit" -> kit(sender, args);
+                case "evento" -> event(sender, args);
+                case "clan" -> clan(sender, args);
+                case "c" -> clanChat(sender, args);
+                case "simplesmp" -> info(sender);
+                case "ajuda" -> help(sender);
+                case "staffajuda" -> staffHelp(sender);
+                case "ec" -> { Player p = authed(sender); plugin.openVault(p, p.getUniqueId()); }
+                case "spawn" -> { Player p = authed(sender); plugin.teleport(p, plugin.spawn); }
+                case "setspawn" -> { verifiedStaff(sender); plugin.spawn = player(sender).getLocation().clone(); plugin.saveData(); sender.sendMessage(SimpleSmp.PREFIX + "Spawn salvo."); }
+                case "sethome" -> setHome(sender, args);
+                case "home" -> home(sender, args);
+                case "delhome" -> delHome(sender, args);
+                case "homes" -> { Player p = authed(sender); sender.sendMessage("§6Homes: " + String.join(", ", plugin.profile(p).homes.keySet())); }
+                case "setwarp" -> { verifiedStaff(sender); need(args, 1, "/setwarp <nome>"); plugin.warps.put(args[0].toLowerCase(Locale.ROOT), player(sender).getLocation().clone()); plugin.saveData(); sender.sendMessage("§aWarp salva."); }
+                case "warp" -> { authed(sender); need(args, 1, "/warp <nome>"); plugin.teleport(player(sender), plugin.warps.get(args[0].toLowerCase(Locale.ROOT))); }
+                case "delwarp" -> { verifiedStaff(sender); need(args, 1, "/delwarp <nome>"); plugin.warps.remove(args[0].toLowerCase(Locale.ROOT)); plugin.saveData(); sender.sendMessage("§aWarp removida."); }
+                case "warps" -> { authed(sender); sender.sendMessage("§6Warps: " + String.join(", ", plugin.warps.keySet())); }
+                case "tpa" -> tpa(sender, args, false);
+                case "tpahere" -> tpa(sender, args, true);
+                case "tpaccept" -> tpAccept(sender);
+                case "tpdeny" -> { Player p = authed(sender); if (plugin.tpaRequests.remove(p.getUniqueId()) == null) throw new UserError("Sem pedidos pendentes."); p.sendMessage("§cTPA recusado."); }
+                case "back" -> { Player p = authed(sender); Location loc = plugin.lastLocations.remove(p.getUniqueId()); if (loc == null) loc = plugin.profile(p).lastLocation; if (loc == null) throw new UserError("Sem ponto anterior."); plugin.teleport(p, loc); }
+                case "msg" -> message(sender, args);
+                case "reply" -> reply(sender, args);
+                case "afk" -> { PlayerProfile p = plugin.profile(authed(sender)); p.afk = !p.afk; sender.sendMessage("§6AFK " + (p.afk ? "ON" : "OFF")); }
+                case "ping" -> ping(sender, args);
+                case "coords" -> coords(sender);
+                case "stats" -> stats(sender, args);
+                case "report" -> report(sender, args);
+                case "bal" -> balance(sender, args);
+                case "pay" -> pay(sender, args);
+                case "baltop" -> balanceTop(sender);
+                case "eco" -> eco(sender, args);
+                case "shop" -> plugin.openShop(player(authed(sender)), false);
+                case "sell" -> sellHand(sender);
+                case "sellall" -> sellAll(sender);
+                case "rank" -> rank(sender);
+                case "rankup" -> rankUp(player(authed(sender)));
+                case "setrank" -> setRank(sender, args);
+                case "theme" -> theme(sender, args);
+                case "themes" -> { verifiedStaff(sender); plugin.openThemes(player(sender)); }
+                case "font" -> { verifiedStaff(sender); need(args, 1, "/font <smallcaps|bold|runic|clean>"); plugin.font = args[0].toLowerCase(Locale.ROOT); plugin.saveData(); sender.sendMessage("§aFonte alterada."); }
+                case "logo" -> { verifiedStaff(sender); need(args, 1, "/logo <simple|eclipse|arcane>"); plugin.logo = args[0].toLowerCase(Locale.ROOT); plugin.saveData(); sender.sendMessage("§aLogo alterada."); }
+                case "hud" -> { Player p = authed(sender); plugin.profile(p).hud = !plugin.profile(p).hud; sender.sendMessage("§aHUD " + (plugin.profile(p).hud ? "ON" : "OFF")); }
+                case "tps" -> sender.sendMessage("§6TPS: §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + " §8• §6Online: §f" + Bukkit.getOnlinePlayers().size());
+                case "gm" -> gamemode(sender, args);
+                case "vanish" -> vanish(sender);
+                case "invsee" -> invsee(sender, args);
+                case "endersee" -> endersee(sender, args);
+                case "tp" -> { verifiedStaff(sender); need(args, 1, "/tp <jogador>"); plugin.teleport(player(sender), online(args[0])); }
+                case "tphere" -> { verifiedStaff(sender); need(args, 1, "/tphere <jogador>"); plugin.teleport(online(args[0]), player(sender).getLocation()); }
+                case "tpall" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) if (p != sender && plugin.isAuthed(p)) plugin.teleport(p, player(sender).getLocation()); }
+                case "heal" -> heal(sender, args);
+                case "feed" -> feed(sender, args);
+                case "freeze" -> freeze(sender, args, true);
+                case "unfreeze" -> freeze(sender, args, false);
+                case "kick" -> punishment(sender, args, false);
+                case "ban" -> punishment(sender, args, true);
+                case "unban" -> unban(sender, args);
+                case "mute" -> mute(sender, args, true);
+                case "unmute" -> mute(sender, args, false);
+                case "sc" -> staffChat(sender, args);
+                case "spy" -> spy(sender);
+                case "bc" -> broadcast(sender, args);
+                case "clearlag" -> { verifiedStaff(sender); clearLag(); sender.sendMessage("§aClearLag executado."); }
+                case "lockchat" -> { verifiedStaff(sender); plugin.chatLocked = !plugin.chatLocked; plugin.saveData(); sender.sendMessage("§6Chat " + (plugin.chatLocked ? "TRAVADO" : "ABERTO")); }
+                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) p.sendMessage(""); Bukkit.broadcastMessage(SimpleSmp.PREFIX + "§eChat limpo pela equipe."); }
+                case "slowchat" -> { verifiedStaff(sender); need(args, 1, "/slowchat <segundos>"); plugin.slowChat = Math.max(0, Integer.parseInt(args[0])); plugin.saveData(); sender.sendMessage("§aSlowChat: " + plugin.slowChat + "s."); }
+                case "maintenance" -> { verifiedStaff(sender); plugin.maintenance = !plugin.maintenance; plugin.saveData(); sender.sendMessage("§6Manutenção " + (plugin.maintenance ? "ATIVA" : "OFF")); }
+                case "salvar" -> { verifiedStaff(sender); plugin.saveData(); sender.sendMessage("§aBanco salvo em disco."); }
+                case "som" -> { verifiedStaff(sender); plugin.sounds = !plugin.sounds; plugin.saveData(); sender.sendMessage("§aSons " + (plugin.sounds ? "ON" : "OFF")); }
+                default -> sender.sendMessage("§cComando ainda não implementado.");
+            }
+        } catch (UserError ex) {
+            sender.sendMessage("§c" + ex.getMessage());
+        } catch (NumberFormatException ex) {
+            sender.sendMessage("§cValor inválido.");
+        } catch (GeneralSecurityException ex) {
+            plugin.getLogger().severe("Erro de criptografia: " + ex.getMessage());
+            sender.sendMessage("§cFalha segura ao processar sua conta.");
+        } catch (IllegalArgumentException ex) {
+            sender.sendMessage("§cArgumento inválido: " + ex.getMessage());
+        } catch (Exception ex) {
+            plugin.getLogger().warning("Falha em /" + command.getName() + ": " + ex.getMessage());
+            sender.sendMessage("§cNão foi possível concluir o comando.");
+        }
+        return true;
+    }
+
+    private void register(CommandSender sender, String[] args) throws GeneralSecurityException {
+        Player p = player(sender);
+        need(args, 2, "/register <senha> <confirmar>");
+        if (plugin.profile(p).passwordHash != null) throw new UserError("Conta já registrada. Use /login.");
+        validatePassword(p.getName(), args[0]);
+        if (!args[0].equals(args[1])) throw new UserError("As senhas não coincidem.");
+        PlayerProfile pr = plugin.profile(p);
+        pr.passwordHash = plugin.hashSecret(args[0]);
+        pr.lastAuth = System.currentTimeMillis();
+        pr.lastIpHash = currentIpHash(p);
+        if (p.hasPermission("simplesmp.staff")) {
+            plugin.passwordVerified.add(p.getUniqueId());
+            sender.sendMessage(SimpleSmp.PREFIX + "Conta registrada. Defina seu PIN usando /2fa <novo_pin>.");
+        } else {
+            plugin.unlock(p);
+        }
+        plugin.saveData();
+    }
+
+    private void login(CommandSender sender, String[] args) throws GeneralSecurityException {
+        Player p = player(sender);
+        need(args, 1, "/login <senha>");
+        PlayerProfile pr = plugin.profile(p);
+        if (pr.passwordHash == null) throw new UserError("Conta não registrada. Use /register.");
+        if (!plugin.verifySecret(args[0], pr.passwordHash)) {
+            plugin.record(p.getName() + " | Senha incorreta");
+            throw new UserError("Senha incorreta.");
+        }
+        pr.lastAuth = System.currentTimeMillis();
+        pr.lastIpHash = currentIpHash(p);
+        plugin.passwordVerified.add(p.getUniqueId());
+        if (p.hasPermission("simplesmp.staff")) {
+            sender.sendMessage(SimpleSmp.PREFIX + (pr.pinHash == null ? "Defina seu PIN com /2fa <novo_pin>." : "Confirme sua equipe com /2fa <pin>."));
+            p.sendTitle("§c§lVERIFICAÇÃO STAFF", "§6Use /2fa <pin>", 5, 70, 10);
+        } else {
+            plugin.unlock(p);
+        }
+        plugin.saveData();
+    }
+
+    private void twofa(CommandSender sender, String[] args) throws GeneralSecurityException {
+        Player p = player(sender);
+        if (args.length > 0 && args[0].equalsIgnoreCase("trocar")) {
+            need(args, 3, "/2fa trocar <antigo> <novo>");
+            if (!plugin.staffVerified(p)) throw new UserError("Conclua /login e /2fa antes de trocar o PIN.");
+            validatePin(args[2]);
+            PlayerProfile changing = plugin.profile(p);
+            if (changing.pinHash == null || !plugin.verifySecret(args[1], changing.pinHash)) throw new UserError("PIN atual inválido.");
+            changing.pinHash = plugin.hashSecret(args[2]);
+            plugin.saveData();
+            sender.sendMessage("§aPIN 2FA alterado.");
+            return;
+        }
+        need(args, 1, "/2fa <pin>");
+        if (!p.hasPermission("simplesmp.staff")) throw new UserError("2FA disponível apenas para equipe.");
+        PlayerProfile pr = plugin.profile(p);
+        if (!plugin.passwordVerified.contains(p.getUniqueId())) throw new UserError("Faça /login <senha> antes de confirmar o 2FA.");
+        if (pr.pinHash == null) {
+            validatePin(args[0]);
+            pr.pinHash = plugin.hashSecret(args[0]);
+            byte[] raw = new byte[4];
+            new java.security.SecureRandom().nextBytes(raw);
+            pr.recoveryHash = plugin.hashSecret(java.util.HexFormat.of().formatHex(raw));
+            plugin.verifiedStaff.add(p.getUniqueId());
+            plugin.authenticated.add(p.getUniqueId());
+            plugin.unlock(p);
+            sender.sendMessage("§6Código de recuperação (anote): §e" + java.util.HexFormat.of().formatHex(raw));
+        } else if (plugin.verifySecret(args[0], pr.pinHash) || (pr.recoveryHash != null && plugin.verifySecret(args[0], pr.recoveryHash))) {
+            plugin.verifiedStaff.add(p.getUniqueId());
+            plugin.unlock(p);
+        } else {
+            plugin.record(p.getName() + " | Falha 2FA");
+            throw new UserError("PIN ou código de recuperação inválido.");
+        }
+        plugin.trustedOperators.add(p.getUniqueId());
+        plugin.saveData();
+    }
+
+    private void changePass(CommandSender sender, String[] args) throws GeneralSecurityException {
+        Player p = authed(sender);
+        need(args, 2, "/changepass <antiga> <nova>");
+        PlayerProfile pr = plugin.profile(p);
+        if (!plugin.verifySecret(args[0], pr.passwordHash)) throw new UserError("Senha antiga incorreta.");
+        validatePassword(p.getName(), args[1]);
+        pr.passwordHash = plugin.hashSecret(args[1]);
+        plugin.saveData();
+        sender.sendMessage("§aSenha alterada.");
+    }
+
+    private void autoLogin(CommandSender sender) {
+        Player p = authed(sender);
+        PlayerProfile pr = plugin.profile(p);
+        pr.autoLogin = !pr.autoLogin;
+        plugin.saveData();
+        sender.sendMessage("§6Auto-Login " + (pr.autoLogin ? "ATIVO" : "OFF"));
+    }
+
+    private void logout(CommandSender sender) {
+        Player p = authed(sender);
+        plugin.authenticated.remove(p.getUniqueId());
+        plugin.passwordVerified.remove(p.getUniqueId());
+        plugin.verifiedStaff.remove(p.getUniqueId());
+        plugin.loginStarted.put(p.getUniqueId(), System.currentTimeMillis());
+        plugin.lockedLocations.put(p.getUniqueId(), p.getLocation().clone());
+        plugin.lock(p);
+    }
+
+    private void opguard(CommandSender sender, String[] args) {
+        staff(sender);
+        if (args.length == 0) { sender.sendMessage("§6Operadores confiáveis: " + plugin.trustedOperators.size()); return; }
+        need(args, 2, "/opguard <trust|untrust> <jogador>");
+        OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+        if (args[0].equalsIgnoreCase("trust")) plugin.trustedOperators.add(target.getUniqueId());
+        else if (args[0].equalsIgnoreCase("untrust")) plugin.trustedOperators.remove(target.getUniqueId());
+        else throw new UserError("Use trust ou untrust.");
+        plugin.saveData();
+        sender.sendMessage("§aOpGuard atualizado.");
+    }
+
+    private void pass(CommandSender sender, String[] args) throws GeneralSecurityException {
+        staff(sender);
+        need(args, 1, "/passe <etiqueta>");
+        sender.sendMessage("§6Passe de evento para " + args[0] + ": §e" + plugin.eventPass(args[0]));
+    }
+
+    private void event(CommandSender sender, String[] args) {
+        String action = args.length == 0 ? "status" : args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "status" -> sender.sendMessage(plugin.eventName == null ? "§7Sem evento ativo." : "§6" + plugin.eventName + " • " + plugin.eventPhase + " • " + plugin.eventSeconds + "s");
+            case "entrar", "join" -> { Player p = authed(sender); plugin.teleport(p, plugin.eventSpawn != null ? plugin.eventSpawn : plugin.spawn); }
+            case "setlocal" -> { verifiedStaff(sender); plugin.eventSpawn = player(sender).getLocation().clone(); plugin.saveData(); sender.sendMessage("§aLocal de evento definido."); }
+            case "iniciar", "start" -> { verifiedStaff(sender); String preset = args.length > 1 ? args[1] : "eclipse"; int duration = args.length > 2 ? Integer.parseInt(args[2]) : 600; plugin.startEvent(preset, duration); }
+            case "parar", "stop" -> { verifiedStaff(sender); if (plugin.eventName == null) throw new UserError("Nenhum evento ativo."); plugin.stopEvent(); }
+            case "avancar", "fase" -> { verifiedStaff(sender); if (plugin.eventName == null) throw new UserError("Nenhum evento ativo."); plugin.advanceEvent(); }
+            case "premio" -> {
+                verifiedStaff(sender); need(args, 3, "/evento premio <jogador> <rubis>");
+                long amount = Long.parseLong(args[2]); if (amount < 1) throw new UserError("Valor deve ser positivo.");
+                Player target = online(args[1]); plugin.profile(target).balance = SimpleSmp.saturatingAdd(plugin.profile(target).balance, amount);
+                plugin.saveData(); Bukkit.broadcastMessage(SimpleSmp.PREFIX + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
+            }
+            default -> { verifiedStaff(sender); int duration = args.length > 2 ? Integer.parseInt(args[2]) : 300; plugin.startEvent(action, duration); }
+        }
+    }
+
+    private void clan(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        if (args.length == 0) {
+            SimpleSmp.Guild g = plugin.guildOf(p.getUniqueId());
+            sender.sendMessage("§6/clan criar <TAG> <nome> ($1000) • convidar <nick> • aceitar <TAG> • sair • desfazer • expulsar <nick> • promover <nick> • banco <dep|sacar> <valor> • setbase • base • top");
+            if (g != null) sender.sendMessage("§6[" + g.tag + "] " + g.name + " • " + g.members.size() + " membros • Banco $" + g.bank + " • " + g.points + " pontos");
+            return;
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "criar" -> createGuild(p, args);
+            case "convidar" -> inviteGuild(p, args);
+            case "aceitar", "entrar" -> acceptGuild(p, args);
+            case "sair" -> leaveGuild(p);
+            case "desfazer" -> disbandGuild(p);
+            case "expulsar" -> kickGuild(p, args);
+            case "promover" -> promoteGuild(p, args);
+            case "setbase" -> setGuildBase(p);
+            case "base" -> { SimpleSmp.Guild g = requireGuild(p); if (g.base == null) throw new UserError("Clã sem base definida."); plugin.teleport(p, g.base); }
+            case "top", "listar" -> guildTop(sender);
+            case "banco" -> guildBank(p, args);
+            case "aliado", "guerra" -> guildRelation(p, args, sub.equals("aliado"));
+            default -> throw new UserError("Subcomando de clã inválido. Use /clan.");
+        }
+    }
+
+    private void createGuild(Player p, String[] args) {
+        need(args, 3, "/clan criar <TAG> <nome>");
+        String tag = args[1].toUpperCase(Locale.ROOT), key = tag.toLowerCase(Locale.ROOT);
+        String guildName = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+        if (tag.length() < 2 || tag.length() > 5 || !tag.matches("[A-Z0-9]+")) throw new UserError("TAG deve ter 2 a 5 letras/números.");
+        if (guildName.length() < 3 || guildName.length() > 20) throw new UserError("Nome deve ter de 3 a 20 caracteres.");
+        if (plugin.guildOf(p.getUniqueId()) != null) throw new UserError("Você já pertence a um clã.");
+        if (plugin.guilds.containsKey(key)) throw new UserError("Essa TAG já está em uso.");
+        PlayerProfile pr = plugin.profile(p);
+        if (pr.balance < 1000) throw new UserError("Criar clã custa $1000 Rubis.");
+        SimpleSmp.Guild g = new SimpleSmp.Guild(tag, guildName, p.getUniqueId().toString());
+        g.members.add(p.getUniqueId());
+        plugin.guilds.put(key, g);
+        plugin.memberGuild.put(p.getUniqueId(), key);
+        pr.balance -= 1000;
+        pr.clan = tag;
+        plugin.saveData();
+        Bukkit.broadcastMessage(SimpleSmp.PREFIX + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
+    }
+
+    private void inviteGuild(Player p, String[] args) {
+        need(args, 2, "/clan convidar <jogador>");
+        SimpleSmp.Guild g = requireGuild(p);
+        if (!g.canManage(p.getUniqueId())) throw new UserError("Apenas Líder ou Oficial pode convidar.");
+        if (g.members.size() >= 15) throw new UserError("Clã cheio (máx. 15 membros).");
+        Player target = online(args[1]);
+        if (plugin.guildOf(target.getUniqueId()) != null) throw new UserError("Esse jogador já está em um clã.");
+        plugin.guildInvites.put(target.getUniqueId(), new SimpleSmp.GuildInvite(g.tag.toLowerCase(Locale.ROOT), System.currentTimeMillis() + 90_000));
+        target.sendMessage(SimpleSmp.PREFIX + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
+        p.sendMessage("§aConvite enviado para " + target.getName() + ".");
+    }
+
+    private void acceptGuild(Player p, String[] args) {
+        need(args, 2, "/clan aceitar <TAG>");
+        if (plugin.guildOf(p.getUniqueId()) != null) throw new UserError("Você já está em um clã.");
+        SimpleSmp.GuildInvite invite = plugin.guildInvites.remove(p.getUniqueId());
+        if (invite == null || invite.expiresAt < System.currentTimeMillis()) throw new UserError("Sem convite válido.");
+        String key = invite.guildKey;
+        if (!key.equalsIgnoreCase(args[1])) throw new UserError("Seu convite é de outro clã.");
+        SimpleSmp.Guild g = plugin.guilds.get(key);
+        if (g == null || g.members.size() >= 15) throw new UserError("Clã não existe ou está cheio.");
+        g.members.add(p.getUniqueId());
+        plugin.memberGuild.put(p.getUniqueId(), key);
+        plugin.profile(p).clan = g.tag;
+        plugin.saveData();
+        p.sendMessage("§aVocê entrou no clã [" + g.tag + "].");
+    }
+
+    private void leaveGuild(Player p) {
+        SimpleSmp.Guild g = requireGuild(p);
+        if (g.leader.equalsIgnoreCase(p.getUniqueId().toString()) && g.members.size() > 1) throw new UserError("Líder não pode sair enquanto houver membros; use /clan desfazer.");
+        String tag = g.tag;
+        removeGuildMember(g, p.getUniqueId());
+        if (g.members.isEmpty()) plugin.guilds.remove(tag.toLowerCase(Locale.ROOT));
+        plugin.saveData();
+        p.sendMessage("§6Você saiu do clã [" + tag + "].");
+    }
+
+    private void disbandGuild(Player p) {
+        SimpleSmp.Guild g = requireGuild(p);
+        if (!g.leader.equalsIgnoreCase(p.getUniqueId().toString())) throw new UserError("Apenas o Líder pode desfazer o clã.");
+        for (UUID member : new ArrayList<>(g.members)) {
+            plugin.memberGuild.remove(member);
+            plugin.profile(member).clan = null;
+        }
+        plugin.guilds.remove(g.tag.toLowerCase(Locale.ROOT));
+        plugin.saveData();
+        p.sendMessage("§cClã [" + g.tag + "] desfeito.");
+    }
+
+    private void kickGuild(Player p, String[] args) {
+        need(args, 2, "/clan expulsar <jogador>");
+        SimpleSmp.Guild g = requireGuild(p);
+        if (!g.canManage(p.getUniqueId())) throw new UserError("Sem permissão.");
+        Player target = online(args[1]);
+        if (!g.members.contains(target.getUniqueId())) throw new UserError("Esse jogador não está no clã.");
+        if (g.leader.equalsIgnoreCase(target.getUniqueId().toString())) throw new UserError("Não pode expulsar o líder.");
+        removeGuildMember(g, target.getUniqueId());
+        plugin.saveData();
+        target.sendMessage("§cVocê foi removido do clã [" + g.tag + "].");
+    }
+
+    private void promoteGuild(Player p, String[] args) {
+        need(args, 2, "/clan promover <jogador>");
+        SimpleSmp.Guild g = requireGuild(p);
+        if (!g.leader.equalsIgnoreCase(p.getUniqueId().toString())) throw new UserError("Apenas o líder pode promover.");
+        Player target = online(args[1]);
+        if (!g.members.contains(target.getUniqueId())) throw new UserError("Jogador não é membro.");
+        g.officers.add(target.getUniqueId());
+        plugin.saveData();
+        p.sendMessage("§6" + target.getName() + " promovido a Oficial.");
+    }
+
+    private void setGuildBase(Player p) {
+        SimpleSmp.Guild g = requireGuild(p);
+        if (!g.canManage(p.getUniqueId())) throw new UserError("Só Líder/Oficial pode definir a base.");
+        g.base = p.getLocation().clone();
+        plugin.saveData();
+        p.sendMessage("§aBase do clã definida.");
+    }
+
+    private void guildTop(CommandSender sender) {
+        List<SimpleSmp.Guild> list = plugin.guilds.values().stream()
+                .sorted(Comparator.comparingLong((SimpleSmp.Guild g) -> g.points).reversed().thenComparing(Comparator.comparingLong((SimpleSmp.Guild g) -> g.bank).reversed()))
+                .limit(6).toList();
+        for (int i = 0; i < list.size(); i++) {
+            SimpleSmp.Guild g = list.get(i);
+            sender.sendMessage("§6#" + (i + 1) + " [" + g.tag + "] $" + g.bank + " • " + g.members.size() + " membros • " + g.points + " pts");
+        }
+    }
+
+    private void guildBank(Player p, String[] args) {
+        need(args, 3, "/clan banco <depositar|sacar> <valor>");
+        SimpleSmp.Guild g = requireGuild(p);
+        long amount = Long.parseLong(args[2]);
+        if (amount <= 0) throw new UserError("Valor deve ser positivo.");
+        PlayerProfile pr = plugin.profile(p);
+        if (args[1].equalsIgnoreCase("depositar") || args[1].equalsIgnoreCase("dep")) {
+            if (pr.balance < amount) throw new UserError("Saldo insuficiente.");
+            pr.balance -= amount;
+            g.bank = SimpleSmp.saturatingAdd(g.bank, amount);
+        } else if (args[1].equalsIgnoreCase("sacar")) {
+            if (!g.canManage(p.getUniqueId())) throw new UserError("Apenas Líder/Oficial pode sacar.");
+            if (g.bank < amount) throw new UserError("Saldo insuficiente no banco.");
+            g.bank -= amount;
+            pr.balance = SimpleSmp.saturatingAdd(pr.balance, amount);
+        } else throw new UserError("Use depositar ou sacar.");
+        plugin.saveData();
+        p.sendMessage("§6Banco do clã: $" + g.bank);
+    }
+
+    private void guildRelation(Player p, String[] args, boolean ally) {
+        need(args, 2, "/clan " + (ally ? "aliado" : "guerra") + " <TAG>");
+        SimpleSmp.Guild g = requireGuild(p);
+        if (!g.canManage(p.getUniqueId())) throw new UserError("Só Líder/Oficial pode alterar relações.");
+        String tag = args[1].toUpperCase(Locale.ROOT);
+        if (ally) { g.rivals.remove(tag); g.allies.add(tag); }
+        else { g.allies.remove(tag); g.rivals.add(tag); }
+        plugin.saveData();
+        p.sendMessage("§6" + (ally ? "Aliado" : "Rival") + ": [" + tag + "]");
+    }
+
+    private void clanChat(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 1, "/c <mensagem>");
+        SimpleSmp.Guild g = requireGuild(p);
+        String line = "§6[" + g.tag + "] §d" + p.getName() + " §5› §f" + String.join(" ", args);
+        for (UUID id : g.members) {
+            Player member = Bukkit.getPlayer(id);
+            if (member != null) member.sendMessage(line);
+        }
+    }
+
+    private void setHome(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        String name = args.length == 0 ? "principal" : args[0].toLowerCase(Locale.ROOT);
+        PlayerProfile pr = plugin.profile(p);
+        int max = SimpleSmp.RANK_HOMES[rankIndex(pr.rank)];
+        if (!pr.homes.containsKey(name) && pr.homes.size() >= max) throw new UserError("Limite de " + max + " homes para seu rank.");
+        pr.homes.put(name, p.getLocation().clone());
+        plugin.saveData();
+        sender.sendMessage("§aHome '" + name + "' salva.");
+    }
+
+    private void home(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        String name = args.length == 0 ? "principal" : args[0].toLowerCase(Locale.ROOT);
+        Location loc = plugin.profile(p).homes.get(name);
+        if (loc == null) throw new UserError("Home inexistente.");
+        plugin.teleport(p, loc);
+    }
+
+    private void delHome(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 1, "/delhome <nome>");
+        if (plugin.profile(p).homes.remove(args[0].toLowerCase(Locale.ROOT)) == null) throw new UserError("Home não encontrada.");
+        plugin.saveData();
+        sender.sendMessage("§aHome removida.");
+    }
+
+    private void tpa(CommandSender sender, String[] args, boolean here) {
+        Player p = authed(sender);
+        need(args, 1, "/" + (here ? "tpahere" : "tpa") + " <jogador>");
+        Player target = online(args[0]);
+        if (target == p) throw new UserError("Destino inválido.");
+        plugin.tpaRequests.put(target.getUniqueId(), new SimpleSmp.TpaRequest(p.getUniqueId(), here, System.currentTimeMillis() + 60_000));
+        target.sendMessage(SimpleSmp.PREFIX + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
+        p.sendMessage("§aPedido de teleporte enviado.");
+    }
+
+    private void tpAccept(CommandSender sender) {
+        Player p = authed(sender);
+        SimpleSmp.TpaRequest request = plugin.tpaRequests.remove(p.getUniqueId());
+        if (request == null || request.expiresAt < System.currentTimeMillis()) throw new UserError("Sem pedido válido.");
+        Player from = Bukkit.getPlayer(request.from);
+        if (from == null) throw new UserError("Jogador saiu.");
+        if (request.here) plugin.teleport(p, from.getLocation());
+        else plugin.teleport(from, p.getLocation());
+        p.sendMessage("§aTPA aceito.");
+    }
+
+    private void message(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 2, "/msg <jogador> <mensagem>");
+        Player target = online(args[0]);
+        if (plugin.profile(p).muted) throw new UserError("Você está silenciado.");
+        String msg = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+        target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
+        p.sendMessage("§5[PM p/ " + target.getName() + "] §d› §f" + msg);
+        plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
+        for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p && viewer != target && plugin.profile(viewer).spy)
+            viewer.sendMessage("§7[SPY " + p.getName() + "→" + target.getName() + "] " + msg);
+    }
+
+    private void reply(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 1, "/reply <mensagem>");
+        UUID id = plugin.lastReply.get(p.getUniqueId());
+        Player target = id == null ? null : Bukkit.getPlayer(id);
+        if (target == null) throw new UserError("Sem mensagem privada recente.");
+        String msg = String.join(" ", args);
+        target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
+        p.sendMessage("§5[PM p/ " + target.getName() + "] §d› §f" + msg);
+        plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
+    }
+
+    private void ping(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        Player target = args.length > 0 ? online(args[0]) : p;
+        sender.sendMessage("§6" + target.getName() + ": §f" + target.getPing() + "ms");
+    }
+
+    private void coords(CommandSender sender) {
+        Player p = authed(sender);
+        Location loc = p.getLocation();
+        sender.sendMessage("§6" + p.getWorld().getName() + " §f| " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ());
+    }
+
+    private void stats(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        Player target = args.length > 0 ? Bukkit.getPlayerExact(args[0]) : p;
+        if (target == null) throw new UserError("Jogador não encontrado online.");
+        PlayerProfile pr = plugin.profile(target);
+        sender.sendMessage("§6Perfil: " + target.getName() + " §8| §e" + pr.rank + " (" + pr.xp + " XP) §8| §6$" + pr.balance);
+        sender.sendMessage("§5Clã: " + (pr.clan == null ? "Nenhum" : pr.clan) + " §8| §cMortes: " + pr.deaths + " §8| §fBlocos: " + pr.blocksMined + " §8| §aPlantios: " + pr.cropsPlanted);
+    }
+
+    private void report(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 2, "/report <jogador> <motivo>");
+        String reason = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+        plugin.record("REPORT " + p.getName() + " -> " + args[0] + ": " + reason);
+        for (Player staff : Bukkit.getOnlinePlayers()) if (staff.hasPermission("simplesmp.staff"))
+            staff.sendMessage("§c[DENÚNCIA] " + p.getName() + " → " + args[0] + ": " + reason);
+        sender.sendMessage("§aDenúncia enviada à equipe.");
+    }
+
+    private void balance(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        if (args.length == 0) sender.sendMessage("§6Saldo: §e$" + plugin.profile(p).balance);
+        else {
+            OfflinePlayer offline = Bukkit.getOfflinePlayer(args[0]);
+            sender.sendMessage("§6Saldo de " + args[0] + ": §e$" + plugin.profile(offline.getUniqueId()).balance);
+        }
+    }
+
+    private void pay(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 2, "/pay <jogador> <valor>");
+        Player target = online(args[0]);
+        long amount = Long.parseLong(args[1]);
+        if (amount <= 0 || target == p) throw new UserError("Transferência inválida.");
+        PlayerProfile from = plugin.profile(p), to = plugin.profile(target);
+        if (from.balance < amount) throw new UserError("Saldo insuficiente.");
+        from.balance -= amount;
+        to.balance = SimpleSmp.saturatingAdd(to.balance, amount);
+        plugin.saveData();
+        target.sendMessage("§aVocê recebeu $" + amount + " de " + p.getName() + ".");
+        p.sendMessage("§aTransferiu $" + amount + " para " + target.getName() + ".");
+    }
+
+    private void balanceTop(CommandSender sender) {
+        authed(sender);
+        List<Map.Entry<UUID, PlayerProfile>> top = plugin.profiles.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue(Comparator.comparingLong((PlayerProfile pr) -> pr.balance).reversed()))
+                .limit(5).toList();
+        for (int i = 0; i < top.size(); i++) sender.sendMessage("§6#" + (i + 1) + " " + Bukkit.getOfflinePlayer(top.get(i).getKey()).getName() + " — $" + top.get(i).getValue().balance);
+    }
+
+    private void eco(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 3, "/eco <give|take|set> <jogador> <valor>");
+        OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+        PlayerProfile pr = plugin.profile(target.getUniqueId());
+        long amount = Long.parseLong(args[2]);
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "give", "add" -> pr.balance = SimpleSmp.saturatingAdd(pr.balance, amount);
+            case "take" -> pr.balance = Math.max(0, pr.balance - amount);
+            case "set" -> pr.balance = amount;
+            default -> throw new UserError("Use give, take ou set.");
+        }
+        plugin.saveData();
+        sender.sendMessage("§6" + target.getName() + ": $" + pr.balance);
+    }
+
+    private void sellHand(CommandSender sender) {
+        Player p = authed(sender);
+        ItemStack item = p.getInventory().getItemInMainHand();
+        if (item.getType().isAir()) throw new UserError("Segure um item para vender.");
+        String[] offer = Arrays.stream(SimpleSmp.OFFERS).filter(row -> row[0].equals(item.getType().name())).findFirst().orElse(null);
+        long base = offer == null ? item.getAmount() * 4L
+                : Math.max(Long.parseLong(offer[3]) * item.getAmount() / Long.parseLong(offer[1]), item.getAmount() * 3L);
+        item.setAmount(0);
+        PlayerProfile pr = plugin.profile(p);
+        long amount = Math.round(base * SimpleSmp.RANK_MULTIPLIER[rankIndex(pr.rank)]);
+        pr.balance = SimpleSmp.saturatingAdd(pr.balance, amount);
+        plugin.saveData();
+        sender.sendMessage("§aVendido por +$" + amount + ". Saldo: $" + pr.balance);
+    }
+
+    private void sellAll(CommandSender sender) {
+        Player p = authed(sender);
+        long total = 0;
+        for (ItemStack item : p.getInventory().getContents()) {
+            if (item == null || item.getType().isAir()) continue;
+            String[] offer = Arrays.stream(SimpleSmp.OFFERS).filter(row -> row[0].equals(item.getType().name())).findFirst().orElse(null);
+            if (offer == null) continue;
+            long value = Math.max(Long.parseLong(offer[3]) * item.getAmount() / Long.parseLong(offer[1]), item.getAmount() * 3L);
+            total = SimpleSmp.saturatingAdd(total, value);
+            item.setAmount(0);
+        }
+        if (total == 0) throw new UserError("Nenhum item catalogado para venda.");
+        PlayerProfile pr = plugin.profile(p);
+        total = Math.round(total * SimpleSmp.RANK_MULTIPLIER[rankIndex(pr.rank)]);
+        pr.balance = SimpleSmp.saturatingAdd(pr.balance, total);
+        plugin.saveData();
+        sender.sendMessage("§aItens vendidos por +$" + total + ". Saldo: $" + pr.balance);
+    }
+
+    private void rank(CommandSender sender) {
+        Player p = authed(sender);
+        PlayerProfile pr = plugin.profile(p);
+        int i = rankIndex(pr.rank);
+        if (i == SimpleSmp.RANKS.length - 1) sender.sendMessage("§6Rank " + pr.rank + " • nível máximo • " + pr.xp + " XP");
+        else sender.sendMessage("§6" + pr.rank + " → " + SimpleSmp.RANKS[i + 1] + " • " + pr.xp + "/" + SimpleSmp.RANK_XP[i + 1] + " XP • $" + SimpleSmp.RANK_COST[i + 1]);
+    }
+
+    private void setRank(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 2, "/setrank <jogador> <rank>");
+        OfflinePlayer target = Bukkit.getOfflinePlayer(args[0]);
+        int index = rankIndex(args[1]);
+        PlayerProfile pr = plugin.profile(target.getUniqueId());
+        pr.rank = SimpleSmp.RANKS[index];
+        plugin.saveData();
+        sender.sendMessage("§a" + args[0] + " → " + pr.rank);
+    }
+
+    private void theme(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/theme <obsidian|eclipse|gold|amethyst|ash>");
+        String value = args[0].toLowerCase(Locale.ROOT);
+        if (!Set.of("obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson").contains(value))
+            throw new UserError("Temas: obsidian, eclipse, gold, amethyst, ash.");
+        plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet" -> "eclipse"; case "gilded" -> "gold"; case "purple" -> "amethyst"; case "crimson" -> "ash"; default -> value; };
+        plugin.saveData();
+        sender.sendMessage("§aTema: " + plugin.theme);
+    }
+
+    private void gamemode(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/gm <survival|creative|adventure|spectator> [jogador]");
+        Player target = args.length > 1 ? online(args[1]) : player(sender);
+        GameMode mode = switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "s", "survival", "0" -> GameMode.SURVIVAL;
+            case "c", "creative", "1" -> GameMode.CREATIVE;
+            case "a", "adventure", "2" -> GameMode.ADVENTURE;
+            case "sp", "spectator", "3" -> GameMode.SPECTATOR;
+            default -> throw new UserError("Modo inválido.");
+        };
+        target.setGameMode(mode);
+        sender.sendMessage("§aModo de " + target.getName() + ": " + mode.name());
+    }
+
+    private void vanish(CommandSender sender) {
+        Player p = player(verifiedStaff(sender));
+        PlayerProfile pr = plugin.profile(p);
+        pr.vanished = !pr.vanished;
+        for (Player other : Bukkit.getOnlinePlayers()) if (other != p) {
+            if (pr.vanished) other.hidePlayer(plugin, p); else other.showPlayer(plugin, p);
+        }
+        if (pr.vanished) for (Player other : Bukkit.getOnlinePlayers()) if (plugin.profile(other).vanished) p.hidePlayer(plugin, other);
+        plugin.saveData();
+        sender.sendMessage("§5Vanish " + (pr.vanished ? "ON" : "OFF"));
+    }
+
+    private void invsee(CommandSender sender, String[] args) {
+        Player staff = player(verifiedStaff(sender));
+        need(args, 1, "/invsee <jogador>");
+        plugin.openInvsee(staff, online(args[0]));
+    }
+
+    private void endersee(CommandSender sender, String[] args) {
+        Player staff = player(verifiedStaff(sender));
+        if (args.length == 0) plugin.openVault(staff, staff.getUniqueId());
+        else plugin.openVault(staff, online(args[0]).getUniqueId());
+    }
+
+    private void heal(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        Player target = args.length > 0 ? online(args[0]) : player(sender);
+        target.setHealth(target.getMaxHealth());
+        target.setFireTicks(0);
+        sender.sendMessage("§a" + target.getName() + " curado.");
+    }
+
+    private void feed(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        Player target = args.length > 0 ? online(args[0]) : player(sender);
+        target.setFoodLevel(20);
+        target.setSaturation(20);
+        sender.sendMessage("§a" + target.getName() + " alimentado.");
+    }
+
+    private void freeze(CommandSender sender, String[] args, boolean frozen) {
+        verifiedStaff(sender);
+        need(args, 1, "/" + (frozen ? "freeze" : "unfreeze") + " <jogador>");
+        Player target = online(args[0]);
+        plugin.profile(target).frozen = frozen;
+        if (frozen) plugin.lockedLocations.put(target.getUniqueId(), target.getLocation().clone());
+        else plugin.lockedLocations.remove(target.getUniqueId());
+        plugin.saveData();
+        sender.sendMessage("§6" + target.getName() + (frozen ? " congelado." : " descongelado."));
+    }
+
+    private void punishment(CommandSender sender, String[] args, boolean ban) {
+        verifiedStaff(sender);
+        need(args, 1, "/" + (ban ? "ban" : "kick") + " <jogador> [motivo]");
+        String reason = args.length > 1 ? String.join(" ", Arrays.copyOfRange(args, 1, args.length)) : "Ação da equipe";
+        Player target = Bukkit.getPlayerExact(args[0]);
+        if (ban) {
+            Bukkit.getBanList(BanList.Type.NAME).addBan(args[0], reason, null, sender.getName());
+            if (target != null) target.kickPlayer(reason);
+        } else {
+            if (target == null) throw new UserError("Jogador offline.");
+            target.kickPlayer(reason);
+        }
+        sender.sendMessage("§a" + (ban ? "Banido" : "Expulso") + ": " + args[0]);
+    }
+
+    private void unban(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/unban <jogador>");
+        Bukkit.getBanList(BanList.Type.NAME).pardon(args[0]);
+        sender.sendMessage("§aBanimento removido.");
+    }
+
+    private void mute(CommandSender sender, String[] args, boolean muted) {
+        verifiedStaff(sender);
+        need(args, 1, "/" + (muted ? "mute" : "unmute") + " <jogador>");
+        Player target = online(args[0]);
+        plugin.profile(target).muted = muted;
+        plugin.saveData();
+        sender.sendMessage("§6" + target.getName() + (muted ? " silenciado." : " liberado."));
+    }
+
+    private void staffChat(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/sc <mensagem>");
+        String line = "§c[STAFF] §f" + sender.getName() + " §8» §e" + String.join(" ", args);
+        for (Player p : Bukkit.getOnlinePlayers()) if (p.hasPermission("simplesmp.staff")) p.sendMessage(line);
+    }
+
+    private void spy(CommandSender sender) {
+        verifiedStaff(sender);
+        Player p = player(sender);
+        plugin.profile(p).spy = !plugin.profile(p).spy;
+        sender.sendMessage("§6SocialSpy " + (plugin.profile(p).spy ? "ON" : "OFF"));
+    }
+
+    private void broadcast(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/bc <mensagem>");
+        Bukkit.broadcastMessage("§8§m──── §c§lAVISO §8§m────");
+        Bukkit.broadcastMessage("§6" + String.join(" ", args));
+        Bukkit.broadcastMessage("§8§m─────────────────");
+    }
+
+    private void clearLag() {
+        for (org.bukkit.World world : Bukkit.getWorlds()) for (org.bukkit.entity.Entity entity : world.getEntities())
+            if (entity instanceof org.bukkit.entity.Item) entity.remove();
+    }
+
+    private void kit(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        if (args.length == 0) { plugin.openKits(p); return; }
+        String name = args[0].toLowerCase(Locale.ROOT);
+        long cooldown = plugin.profile(p).kitCooldowns.getOrDefault(name, 0L);
+        long left = cooldown - System.currentTimeMillis();
+        if (left > 0) throw new UserError("Aguarde " + (left / 60_000 + 1) + " minuto(s) para usar esse kit.");
+        List<ItemStack> items = switch (name) {
+            case "inicial" -> List.of(new ItemStack(Material.IRON_SWORD), new ItemStack(Material.IRON_PICKAXE), new ItemStack(Material.COOKED_BEEF, 16));
+            case "combate" -> List.of(new ItemStack(Material.DIAMOND_SWORD), new ItemStack(Material.GOLDEN_APPLE, 2), new ItemStack(Material.COOKED_BEEF, 16));
+            case "minerador" -> List.of(new ItemStack(Material.IRON_PICKAXE), new ItemStack(Material.TORCH, 32), new ItemStack(Material.COOKED_BEEF, 16));
+            case "fazendeiro" -> List.of(new ItemStack(Material.IRON_HOE), new ItemStack(Material.WHEAT_SEEDS, 32), new ItemStack(Material.CARROT, 16));
+            default -> throw new UserError("Kits: inicial, combate, minerador, fazendeiro.");
+        };
+        for (ItemStack item : items) p.getInventory().addItem(item);
+        plugin.profile(p).kitCooldowns.put(name, System.currentTimeMillis() + 1_800_000L);
+        plugin.saveData();
+        sender.sendMessage("§aKit " + name + " entregue (30 min cooldown).");
+    }
+
+    private void rankUp(Player p) {
+        PlayerProfile pr = plugin.profile(p);
+        int i = rankIndex(pr.rank);
+        if (i >= SimpleSmp.RANKS.length - 1) { p.sendMessage("§6Você já está no rank máximo."); return; }
+        if (pr.xp < SimpleSmp.RANK_XP[i + 1]) { p.sendMessage("§cXP insuficiente."); return; }
+        if (pr.balance < SimpleSmp.RANK_COST[i + 1]) { p.sendMessage("§cVocê precisa de $" + SimpleSmp.RANK_COST[i + 1] + "."); return; }
+        pr.balance -= SimpleSmp.RANK_COST[i + 1];
+        pr.rank = SimpleSmp.RANKS[i + 1];
+        pr.balance = SimpleSmp.saturatingAdd(pr.balance, SimpleSmp.RANK_BONUS[i + 1]);
+        plugin.saveData();
+        Bukkit.broadcastMessage(SimpleSmp.PREFIX + p.getName() + " evoluiu para " + pr.rank + "!");
+    }
+
+    private void info(CommandSender sender) {
+        sender.sendMessage("§6§lSimpleSMP Paper §8• §fPort para Paper 1.21+");
+        sender.sendMessage("§7Auth 2FA • Clãs • Eventos • Menus • Economia • Moderação");
+        sender.sendMessage("§7Comandos processados: " + plugin.commandCount + " • Use /ajuda ou /menu");
+    }
+
+    private void help(CommandSender sender) {
+        sender.sendMessage("§6§lComandos SimpleSMP");
+        sender.sendMessage("§fGeral: /menu /ajuda /simplesmp /hud /tps");
+        sender.sendMessage("§fConta: /register /login /2fa /changepass /autologin /logout");
+        sender.sendMessage("§fEconomia: /shop /sell /sellall /kit /bal /pay /baltop /rank /rankup");
+        sender.sendMessage("§fClãs: /clan /c <mensagem> • Teleporte: /spawn /home /warp /tpa /back");
+        sender.sendMessage("§fSocial: /msg /reply /afk /report • Eventos: /evento status|entrar");
+    }
+
+    private void staffHelp(CommandSender sender) {
+        verifiedStaff(sender);
+        sender.sendMessage("§c§lComandos Staff (2FA)");
+        sender.sendMessage("§f/admin /invsee /endersee /themes /evento iniciar|parar|avancar");
+        sender.sendMessage("§f/vanish /gm /tp /tphere /tpall /heal /feed /freeze /kick /ban /mute");
+        sender.sendMessage("§f/lockchat /clearchat /slowchat /maintenance /eco /setrank /setspawn /setwarp");
+        sender.sendMessage("§f/opguard /seclog /passe /salvar /som /font /logo /theme");
+    }
+
+    private void validatePassword(String player, String pass) {
+        if (pass.length() < 6) throw new UserError("Senha precisa ter no mínimo 6 caracteres.");
+        if (pass.equalsIgnoreCase(player)) throw new UserError("Senha não pode ser igual ao seu nick.");
+        if (Set.of("123456", "1234567", "12345678", "654321", "000000", "111111", "qwerty", "abcdef",
+                "password", "senha123", "admin123", "minecraft", "simplesmp").contains(pass.toLowerCase(Locale.ROOT)))
+            throw new UserError("Senha muito fraca.");
+    }
+
+    private void validatePin(String pin) {
+        if (pin.length() < 4) throw new UserError("PIN deve ter no mínimo 4 caracteres.");
+        if (Set.of("0000", "1111", "1234", "4321", "123456").contains(pin)) throw new UserError("PIN muito óbvio.");
+    }
+
+    private String currentIpHash(Player p) {
+        if (p.getAddress() == null || p.getAddress().getAddress() == null) return null;
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(new javax.crypto.spec.SecretKeySpec(plugin.ipSalt, "HmacSHA256"));
+            return java.util.HexFormat.of().formatHex(mac.doFinal(p.getAddress().getAddress().getAddress()));
+        } catch (GeneralSecurityException ex) {
+            throw new UserError("Falha ao validar endereço de login.");
+        }
+    }
+
+    private SimpleSmp.Guild requireGuild(Player p) {
+        SimpleSmp.Guild g = plugin.guildOf(p.getUniqueId());
+        if (g == null) throw new UserError("Você não pertence a um clã.");
+        return g;
+    }
+
+    private void removeGuildMember(SimpleSmp.Guild g, UUID id) {
+        g.members.remove(id);
+        g.officers.remove(id);
+        plugin.memberGuild.remove(id);
+        PlayerProfile pr = plugin.profile(id);
+        pr.clan = null;
+    }
+
+    private int rankIndex(String rank) {
+        for (int i = 0; i < SimpleSmp.RANKS.length; i++) if (SimpleSmp.RANKS[i].equalsIgnoreCase(rank)) return i;
+        return 0;
+    }
+
+    private void need(String[] args, int count, String usage) {
+        if (args.length < count) throw new UserError("Uso: " + usage);
+    }
+
+    private Player player(CommandSender sender) {
+        if (!(sender instanceof Player p)) throw new UserError("Este comando só pode ser usado por um jogador.");
+        return p;
+    }
+
+    private Player authed(CommandSender sender) {
+        Player p = player(sender);
+        if (!plugin.isAuthed(p)) throw new UserError("Faça /login ou /register primeiro.");
+        if (plugin.profile(p).frozen) throw new UserError("Você está congelado para telagem.");
+        return p;
+    }
+
+    private CommandSender staff(CommandSender sender) {
+        if (!sender.hasPermission("simplesmp.staff")) throw new UserError("Sem permissão de equipe.");
+        if (sender instanceof Player p && !plugin.staffVerified(p)) throw new UserError("Conclua /login e /2fa antes.");
+        return sender;
+    }
+
+    private CommandSender verifiedStaff(CommandSender sender) {
+        staff(sender);
+        return sender;
+    }
+
+    private Player online(String name) {
+        Player p = Bukkit.getPlayerExact(name);
+        if (p == null) throw new UserError("Jogador offline ou não encontrado.");
+        return p;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        List<String> candidates = switch (command.getName().toLowerCase(Locale.ROOT)) {
+            case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
+            case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
+            case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
+            case "theme", "themes" -> List.of("obsidian", "eclipse", "gold", "amethyst", "ash");
+            case "gm" -> List.of("survival", "creative", "adventure", "spectator");
+            default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+        };
+        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
+        return candidates.stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(prefix)).collect(Collectors.toList());
+    }
+
+    private static final class UserError extends RuntimeException {
+        UserError(String message) { super(message); }
+    }
+}

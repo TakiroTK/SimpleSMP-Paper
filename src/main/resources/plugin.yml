@@ -1,0 +1,94 @@
+name: SimpleSMP
+version: 1.0.0
+main: br.com.simplesmp.SimpleSmp
+api-version: '1.21'
+description: Suite SimpleSMP portada para Paper
+author: SimpleSMP
+commands:
+  simplesmp: {aliases: [ss], description: Informações do SimpleSMP}
+  ajuda: {aliases: [help, cmds], description: Ajuda do servidor}
+  staffajuda: {aliases: [ahelp], description: Ajuda da equipe, permission: simplesmp.staff}
+  menu: {aliases: [hub], description: Central SimpleSMP}
+  admin: {aliases: [painel], description: Painel da equipe, permission: simplesmp.staff}
+  register: {aliases: [reg], description: Registrar uma conta}
+  login: {aliases: [l], description: Entrar na conta}
+  '2fa': {aliases: [pin], description: Autenticação da equipe}
+  changepass: {description: Trocar senha}
+  autologin: {description: Alternar login automático}
+  logout: {description: Bloquear sua sessão}
+  opguard: {description: Gerenciar a lista de operadores confiáveis, permission: simplesmp.staff}
+  seclog: {aliases: [securitylog], description: Ver auditoria, permission: simplesmp.staff}
+  passe: {aliases: [convite], description: Gerar passe de evento, permission: simplesmp.staff}
+  evento: {aliases: [event], description: Gerenciar eventos}
+  clan: {aliases: [cla], description: Sistema de clãs}
+  c: {aliases: [cchat], description: Chat do clã}
+  gm: {aliases: [gamemode], description: Alterar modo de jogo, permission: simplesmp.staff}
+  vanish: {aliases: [v], description: Alternar invisibilidade, permission: simplesmp.staff}
+  invsee: {description: Inspecionar inventário, permission: simplesmp.staff}
+  endersee: {description: Inspecionar baú do fim, permission: simplesmp.staff}
+  ec: {aliases: [enderchest], description: Abrir baú do fim}
+  tp: {description: Teleportar para jogador, permission: simplesmp.staff}
+  tphere: {description: Trazer jogador, permission: simplesmp.staff}
+  tpall: {description: Trazer todos, permission: simplesmp.staff}
+  heal: {description: Curar jogador, permission: simplesmp.staff}
+  feed: {description: Alimentar jogador, permission: simplesmp.staff}
+  freeze: {description: Congelar jogador, permission: simplesmp.staff}
+  unfreeze: {description: Descongelar jogador, permission: simplesmp.staff}
+  kick: {description: Expulsar jogador, permission: simplesmp.staff}
+  ban: {description: Banir jogador, permission: simplesmp.staff}
+  unban: {aliases: [pardon], description: Remover banimento, permission: simplesmp.staff}
+  mute: {description: Silenciar jogador, permission: simplesmp.staff}
+  unmute: {description: Remover silêncio, permission: simplesmp.staff}
+  sc: {aliases: [staffchat], description: Chat da equipe, permission: simplesmp.staff}
+  spy: {aliases: [socialspy], description: Monitorar mensagens privadas, permission: simplesmp.staff}
+  bc: {aliases: [broadcast, aviso], description: Enviar aviso global, permission: simplesmp.staff}
+  clearlag: {description: Remover itens do chão, permission: simplesmp.staff}
+  lockchat: {description: Alternar bloqueio do chat, permission: simplesmp.staff}
+  clearchat: {aliases: [cc], description: Limpar o chat, permission: simplesmp.staff}
+  slowchat: {description: Configurar intervalo do chat, permission: simplesmp.staff}
+  maintenance: {aliases: [manutencao], description: Alternar manutenção, permission: simplesmp.staff}
+  salvar: {aliases: [savedb], description: Salvar dados, permission: simplesmp.staff}
+  som: {aliases: [sounds], description: Alternar sons de evento, permission: simplesmp.staff}
+  setspawn: {description: Definir spawn, permission: simplesmp.staff}
+  spawn: {description: Ir ao spawn}
+  sethome: {description: Definir uma home}
+  home: {description: Ir para uma home}
+  delhome: {description: Remover uma home}
+  homes: {description: Listar homes}
+  setwarp: {description: Definir warp, permission: simplesmp.staff}
+  warp: {description: Ir para warp}
+  delwarp: {description: Remover warp, permission: simplesmp.staff}
+  warps: {description: Listar warps}
+  tpa: {description: Pedir teleporte}
+  tpahere: {description: Convidar jogador até você}
+  tpaccept: {aliases: [tpyes], description: Aceitar teleporte}
+  tpdeny: {aliases: [tpno], description: Recusar teleporte}
+  back: {description: Voltar ao local anterior}
+  msg: {aliases: [tell, w], description: Enviar mensagem privada}
+  reply: {aliases: [r], description: Responder mensagem privada}
+  afk: {description: Alternar status AFK}
+  ping: {description: Ver latência}
+  coords: {aliases: [compass], description: Ver coordenadas}
+  stats: {aliases: [perfil], description: Ver estatísticas}
+  report: {aliases: [denunciar], description: Denunciar jogador}
+  bal: {aliases: [money, saldo], description: Ver saldo}
+  pay: {aliases: [pagar], description: Transferir rubis}
+  baltop: {description: Ranking de saldo}
+  eco: {description: Administrar saldo, permission: simplesmp.staff}
+  shop: {aliases: [loja], description: Abrir loja}
+  sell: {aliases: [vender], description: Vender item na mão}
+  sellall: {aliases: [vendertudo], description: Vender itens catalogados}
+  rank: {aliases: [ranks], description: Ver rank}
+  rankup: {description: Evoluir rank}
+  setrank: {description: Definir rank, permission: simplesmp.staff}
+  kit: {aliases: [kits], description: Usar kit}
+  theme: {aliases: [tema], description: Definir tema, permission: simplesmp.staff}
+  themes: {aliases: [temas], description: Selecionar tema, permission: simplesmp.staff}
+  font: {aliases: [fonte], description: Definir fonte, permission: simplesmp.staff}
+  logo: {aliases: [tablogo], description: Definir logo da lista, permission: simplesmp.staff}
+  hud: {description: Alternar HUD}
+  tps: {description: Ver desempenho do servidor}
+permissions:
+  simplesmp.staff:
+    description: Acesso aos comandos de equipe do SimpleSMP
+    default: op

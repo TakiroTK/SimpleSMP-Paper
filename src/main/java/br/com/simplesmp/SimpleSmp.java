@@ -1,0 +1,1049 @@
+package br.com.simplesmp;
+
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.BanList;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.SecretKeySpec;
+
+public final class SimpleSmp extends JavaPlugin implements Listener {
+    static final String PREFIX = "§8┃ §c§lSimpleSMP §6› §f";
+    static final long AUTH_TIMEOUT_MS = 90_000L;
+    static final long AUTH_TTL_MS = 43_200_000L;
+    static final int PASSWORD_ITERATIONS = 30_000;
+    static final int MAX_PASSWORD_ITERATIONS = 500_000;
+    static final String[] RANKS = {"Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real"};
+    static final long[] RANK_XP = {0, 180, 550, 1_300, 2_800, 5_500, 11_000};
+    static final long[] RANK_COST = {0, 1_200, 3_500, 8_000, 15_000, 28_000, 50_000};
+    static final long[] RANK_BONUS = {0, 250, 600, 1_200, 2_200, 4_000, 7_500};
+    static final double[] RANK_MULTIPLIER = {1, 1.15, 1.35, 1.6, 2, 2.5, 3};
+    static final int[] RANK_HOMES = {2, 3, 5, 7, 10, 14, 20};
+    static final String[][] OFFERS = {
+            {"COOKED_BEEF", "32", "150", "75", "Bife Assado"},
+            {"GOLDEN_APPLE", "4", "600", "280", "Maçã Dourada"},
+            {"ENCHANTED_GOLDEN_APPLE", "1", "3500", "1600", "Maçã Encantada"},
+            {"WHEAT", "32", "120", "75", "Trigo"},
+            {"CARROT", "32", "120", "75", "Cenoura"},
+            {"NETHER_WART", "32", "320", "180", "Fungo do Nether"},
+            {"OAK_LOG", "64", "200", "100", "Carvalho"},
+            {"IRON_INGOT", "16", "400", "220", "Ferro"},
+            {"GOLD_INGOT", "16", "550", "300", "Ouro"},
+            {"DIAMOND_BLOCK", "2", "3200", "1700", "Bloco de Diamante"},
+            {"NETHERITE_INGOT", "2", "5500", "2800", "Netherite"},
+            {"EMERALD", "16", "1200", "650", "Esmeralda"},
+            {"ENDER_PEARL", "16", "750", "320", "Pérola do Fim"},
+            {"OBSIDIAN", "32", "600", "280", "Obsidiana"},
+            {"NETHERITE_SWORD", "1", "6500", "3000", "Espada de Netherite"},
+            {"NETHERITE_PICKAXE", "1", "6800", "3200", "Picareta de Netherite"},
+            {"TRIDENT", "1", "7500", "3400", "Tridente"},
+            {"ELYTRA", "1", "12000", "5500", "Élitros"},
+            {"FIREWORK_ROCKET", "32", "450", "180", "Foguetes"},
+            {"SHULKER_BOX", "1", "4000", "1800", "Shulker Box"},
+            {"TOTEM_OF_UNDYING", "1", "3800", "1600", "Totem"},
+            {"BEACON", "1", "15000", "7000", "Beacon"},
+            {"EXPERIENCE_BOTTLE", "32", "900", "350", "Frascos de XP"}
+    };
+
+    final Map<UUID, PlayerProfile> profiles = new HashMap<>();
+    final Set<UUID> authenticated = new HashSet<>();
+    final Set<UUID> passwordVerified = new HashSet<>();
+    final Set<UUID> verifiedStaff = new HashSet<>();
+    final Set<UUID> trustedOperators = new HashSet<>();
+    final Map<UUID, Long> loginStarted = new HashMap<>();
+    final Map<UUID, Location> lockedLocations = new HashMap<>();
+    final Map<UUID, GameMode> savedGameModes = new HashMap<>();
+    final Map<UUID, Location> lastLocations = new HashMap<>();
+    final Map<String, Location> warps = new HashMap<>();
+    final Map<UUID, TpaRequest> tpaRequests = new HashMap<>();
+    final Map<UUID, GuildInvite> guildInvites = new HashMap<>();
+    final Map<String, Guild> guilds = new HashMap<>();
+    final Map<UUID, String> memberGuild = new HashMap<>();
+    final java.util.ArrayDeque<String> audit = new java.util.ArrayDeque<>();
+    final Map<UUID, Long> lastChat = new HashMap<>();
+    final Map<UUID, String> lastMessage = new HashMap<>();
+    final Map<UUID, UUID> lastReply = new HashMap<>();
+    final Map<UUID, String> guiTypes = new HashMap<>();
+    final Map<UUID, String> guiTargets = new HashMap<>();
+    final Map<UUID, Boolean> savedVanish = new HashMap<>();
+    final Map<String, Integer> pendingEvent = new HashMap<>();
+    YamlConfiguration data;
+    File dataFile;
+    byte[] ipSalt;
+    Location spawn;
+    Location eventSpawn;
+    String theme = "obsidian";
+    String font = "smallcaps";
+    String logo = "simple";
+    boolean maintenance;
+    boolean chatLocked;
+    boolean sounds = true;
+    int slowChat;
+    int clearLagSeconds = 600;
+    int clearLagCountdown = 600;
+    int commandCount;
+    int eventSeconds;
+    int eventGrace;
+    int eventActive;
+    String eventName;
+    String eventKind;
+    String eventPhase;
+    long eventMultiplier;
+    BukkitTask ticker;
+
+    @Override
+    public void onEnable() {
+        getDataFolder().mkdirs();
+        dataFile = new File(getDataFolder(), "data.yml");
+        data = YamlConfiguration.loadConfiguration(dataFile);
+        loadData();
+        getServer().getPluginManager().registerEvents(this, this);
+        CommandRouter router = new CommandRouter(this);
+        for (String name : getDescription().getCommands().keySet()) {
+            if (getCommand(name) != null) {
+                getCommand(name).setExecutor(router);
+                getCommand(name).setTabCompleter(router);
+            }
+        }
+        ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
+        getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
+    }
+
+    @Override
+    public void onDisable() {
+        if (ticker != null) ticker.cancel();
+        saveData();
+    }
+
+    private void loadData() {
+        String encodedSalt = data.getString("security.ip-salt", "");
+        try {
+            ipSalt = encodedSalt.isEmpty() ? randomBytes(24) : Base64.getDecoder().decode(encodedSalt);
+        } catch (IllegalArgumentException ex) {
+            getLogger().warning("Salt de segurança inválido; gerando um novo.");
+            ipSalt = randomBytes(24);
+        }
+        ConfigurationSection ps = data.getConfigurationSection("profiles");
+        if (ps != null) {
+            for (String key : ps.getKeys(false)) {
+                try {
+                    UUID id = UUID.fromString(key);
+                    ConfigurationSection s = ps.getConfigurationSection(key);
+                    if (s == null) continue;
+                    PlayerProfile p = new PlayerProfile();
+                    p.balance = s.getLong("balance", 500);
+                    p.rank = s.getString("rank", "Viajante");
+                    p.xp = s.getLong("xp");
+                    p.kills = s.getInt("kills");
+                    p.deaths = s.getInt("deaths");
+                    p.blocksMined = s.getLong("blocks-mined");
+                    p.cropsPlanted = s.getLong("crops-planted");
+                    p.clan = s.getString("clan");
+                    p.vanished = s.getBoolean("vanished");
+                    p.frozen = s.getBoolean("frozen");
+                    p.muted = s.getBoolean("muted");
+                    p.afk = s.getBoolean("afk");
+                    p.spy = s.getBoolean("spy");
+                    p.hud = s.getBoolean("hud", true);
+                    p.autoLogin = s.getBoolean("auto-login", true);
+                    p.passwordHash = s.getString("password-hash");
+                    p.pinHash = s.getString("pin-hash");
+                    p.recoveryHash = s.getString("recovery-hash");
+                    p.lastIpHash = s.getString("last-ip-hash");
+                    p.lastAuth = s.getLong("last-auth");
+                    p.lastLocation = readLocation(s.getConfigurationSection("last-location"));
+                    List<?> savedVault = s.getList("vault", List.of());
+                    for (int i = 0; i < Math.min(savedVault.size(), p.vault.length); i++) {
+                        Object item = savedVault.get(i);
+                        if (item instanceof ItemStack stack) p.vault[i] = stack;
+                    }
+                    ConfigurationSection homes = s.getConfigurationSection("homes");
+                    if (homes != null) for (String home : homes.getKeys(false)) {
+                        Location loc = readLocation(homes.getConfigurationSection(home));
+                        if (loc != null) p.homes.put(home, loc);
+                    }
+                    ConfigurationSection kits = s.getConfigurationSection("kit-cooldowns");
+                    if (kits != null) for (String kit : kits.getKeys(false)) p.kitCooldowns.put(kit, kits.getLong(kit));
+                    profiles.put(id, p);
+                } catch (IllegalArgumentException ex) {
+                    getLogger().warning("Ignorando perfil com UUID inválido: " + key);
+                }
+            }
+        }
+        spawn = readLocation(data.getConfigurationSection("spawn"));
+        eventSpawn = readLocation(data.getConfigurationSection("event-spawn"));
+        ConfigurationSection ws = data.getConfigurationSection("warps");
+        if (ws != null) for (String key : ws.getKeys(false)) {
+            Location loc = readLocation(ws.getConfigurationSection(key));
+            if (loc != null) warps.put(key.toLowerCase(Locale.ROOT), loc);
+        }
+        ConfigurationSection gs = data.getConfigurationSection("guilds");
+        if (gs != null) for (String key : gs.getKeys(false)) {
+            ConfigurationSection sec = gs.getConfigurationSection(key);
+            if (sec == null) continue;
+            Guild g = new Guild(key, sec.getString("name", key), sec.getString("leader", ""));
+            g.bank = sec.getLong("bank");
+            g.points = sec.getLong("points", 10);
+            g.base = readLocation(sec.getConfigurationSection("base"));
+            for (String member : sec.getStringList("members")) {
+                try { UUID id = UUID.fromString(member); g.members.add(id); memberGuild.put(id, key); }
+                catch (IllegalArgumentException ignored) { }
+            }
+            for (String officer : sec.getStringList("officers")) {
+                try { g.officers.add(UUID.fromString(officer)); }
+                catch (IllegalArgumentException ignored) { }
+            }
+            g.allies.addAll(sec.getStringList("allies"));
+            g.rivals.addAll(sec.getStringList("rivals"));
+            guilds.put(key, g);
+        }
+        theme = data.getString("settings.theme", "obsidian");
+        font = data.getString("settings.font", "smallcaps");
+        logo = data.getString("settings.logo", "simple");
+        maintenance = data.getBoolean("settings.maintenance");
+        chatLocked = data.getBoolean("settings.chat-locked");
+        sounds = data.getBoolean("settings.sounds", true);
+        slowChat = data.getInt("settings.slow-chat");
+        trustedOperators.addAll(data.getStringList("security.trusted-ops").stream().map(UUID::fromString).toList());
+        if (encodedSalt.isEmpty()) saveData();
+    }
+
+    void saveData() {
+        YamlConfiguration out = new YamlConfiguration();
+        out.set("security.ip-salt", Base64.getEncoder().encodeToString(ipSalt));
+        out.set("security.trusted-ops", trustedOperators.stream().map(UUID::toString).toList());
+        for (Map.Entry<UUID, PlayerProfile> entry : profiles.entrySet()) {
+            String root = "profiles." + entry.getKey();
+            PlayerProfile p = entry.getValue();
+            out.set(root + ".balance", p.balance);
+            out.set(root + ".rank", p.rank);
+            out.set(root + ".xp", p.xp);
+            out.set(root + ".kills", p.kills);
+            out.set(root + ".deaths", p.deaths);
+            out.set(root + ".blocks-mined", p.blocksMined);
+            out.set(root + ".crops-planted", p.cropsPlanted);
+            out.set(root + ".clan", p.clan);
+            out.set(root + ".vanished", p.vanished);
+            out.set(root + ".frozen", p.frozen);
+            out.set(root + ".muted", p.muted);
+            out.set(root + ".afk", p.afk);
+            out.set(root + ".spy", p.spy);
+            out.set(root + ".hud", p.hud);
+            out.set(root + ".auto-login", p.autoLogin);
+            out.set(root + ".password-hash", p.passwordHash);
+            out.set(root + ".pin-hash", p.pinHash);
+            out.set(root + ".recovery-hash", p.recoveryHash);
+            out.set(root + ".last-ip-hash", p.lastIpHash);
+            out.set(root + ".last-auth", p.lastAuth);
+            writeLocation(out, root + ".last-location", p.lastLocation);
+            out.set(root + ".vault", java.util.Arrays.asList(p.vault));
+            p.homes.forEach((name, loc) -> writeLocation(out, root + ".homes." + name, loc));
+            p.kitCooldowns.forEach((kit, time) -> out.set(root + ".kit-cooldowns." + kit, time));
+        }
+        writeLocation(out, "spawn", spawn);
+        writeLocation(out, "event-spawn", eventSpawn);
+        warps.forEach((name, loc) -> writeLocation(out, "warps." + name, loc));
+        guilds.forEach((key, g) -> {
+            String root = "guilds." + key;
+            out.set(root + ".name", g.name);
+            out.set(root + ".leader", g.leader);
+            out.set(root + ".bank", g.bank);
+            out.set(root + ".points", g.points);
+            out.set(root + ".members", g.members.stream().map(UUID::toString).toList());
+            out.set(root + ".officers", g.officers.stream().map(UUID::toString).toList());
+            out.set(root + ".allies", new ArrayList<>(g.allies));
+            out.set(root + ".rivals", new ArrayList<>(g.rivals));
+            writeLocation(out, root + ".base", g.base);
+        });
+        out.set("settings.theme", theme);
+        out.set("settings.font", font);
+        out.set("settings.logo", logo);
+        out.set("settings.maintenance", maintenance);
+        out.set("settings.chat-locked", chatLocked);
+        out.set("settings.sounds", sounds);
+        out.set("settings.slow-chat", slowChat);
+        try { out.save(dataFile); }
+        catch (IOException ex) { getLogger().severe("Não foi possível salvar data.yml: " + ex.getMessage()); }
+        data = out;
+    }
+
+    PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
+    PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
+    boolean isAuthed(Player p) { return authenticated.contains(p.getUniqueId()); }
+    boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
+
+    void lock(Player p) {
+        savedGameModes.putIfAbsent(p.getUniqueId(), p.getGameMode());
+        p.setGameMode(GameMode.ADVENTURE);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 1_000_000, 1, false, false, false));
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 1_000_000, 127, false, false, false));
+        p.sendTitle("§c§lSIMPLESMP", "§6" + authPrompt(p), 5, 70, 10);
+        p.sendActionBar("§c" + authPrompt(p));
+    }
+
+    String authPrompt(Player p) {
+        PlayerProfile pr = profile(p);
+        if (p.hasPermission("simplesmp.staff") && pr.passwordHash != null && passwordVerified.contains(p.getUniqueId())
+                && !verifiedStaff.contains(p.getUniqueId())) {
+            return pr.pinHash == null ? "Defina seu PIN: /2fa <novo_pin>" : "Confirme sua equipe: /2fa <pin>";
+        }
+        return pr.passwordHash == null ? "Use /register <senha> <confirmar>" : "Use /login <senha>";
+    }
+
+    void unlock(Player p) {
+        authenticated.add(p.getUniqueId());
+        loginStarted.remove(p.getUniqueId());
+        lockedLocations.remove(p.getUniqueId());
+        p.removePotionEffect(PotionEffectType.BLINDNESS);
+        p.removePotionEffect(PotionEffectType.SLOWNESS);
+        GameMode previous = savedGameModes.remove(p.getUniqueId());
+        if (previous != null) p.setGameMode(previous);
+        p.sendTitle("§6§lBEM-VINDO", "§aSessão autenticada!", 5, 45, 15);
+        p.sendMessage(PREFIX + "Autenticação concluída. Use /menu ou /ajuda.");
+        if (p.isOp() && passwordVerified.contains(p.getUniqueId())) verifiedStaff.add(p.getUniqueId());
+    }
+
+    boolean isBlocked(Player p) {
+        return !isAuthed(p) || profile(p).frozen;
+    }
+
+    void record(String text) {
+        audit.add(text);
+        while (audit.size() > 200) audit.removeFirst();
+    }
+
+    private void tick() {
+        long now = System.currentTimeMillis();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            UUID id = p.getUniqueId();
+            if (!isAuthed(p)) {
+                if (now - loginStarted.getOrDefault(id, now) > AUTH_TIMEOUT_MS) {
+                    p.kickPlayer("Tempo de autenticação esgotado (90s).");
+                } else {
+                    p.sendActionBar("§c" + authPrompt(p) + " §7(" + Math.max(0, (AUTH_TIMEOUT_MS - now + loginStarted.getOrDefault(id, now)) / 1000) + "s)");
+                }
+            } else {
+                renderHud(p);
+            }
+        }
+        if (!eventNameIsEmpty()) {
+            if (--eventSeconds <= 0) advanceEvent();
+            else if (eventSeconds <= 5 || eventSeconds == 10 || eventSeconds == 15 || eventSeconds == 30 || eventSeconds == 60) {
+                Bukkit.broadcastMessage(PREFIX + "§e" + eventName + ": restam " + eventSeconds + "s!");
+                if (sounds && eventSeconds <= 5) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, .5f, 1.3f));
+            }
+        }
+        if (clearLagSeconds > 0 && !Bukkit.getOnlinePlayers().isEmpty() && --clearLagCountdown <= 0) {
+            clearLagCountdown = clearLagSeconds;
+            clearDroppedItems();
+            Bukkit.broadcastMessage(PREFIX + "§eClearLag: itens do chão limpos!");
+        } else if (clearLagSeconds > 0 && clearLagCountdown == 30) {
+            Bukkit.broadcastMessage(PREFIX + "§eClearLag em 30 segundos.");
+        } else if (clearLagSeconds > 0 && clearLagCountdown == 10) {
+            Bukkit.broadcastMessage(PREFIX + "§eClearLag em 10 segundos.");
+        }
+    }
+
+    private void renderHud(Player p) {
+        PlayerProfile pr = profile(p);
+        if (pr.hud || pr.frozen) {
+            String text = "§6" + pr.rank + " §5[" + rankProgress(pr) + "] §8• §e✦ $" + pr.balance;
+            if (pr.clan != null) text += " §8• §6[" + pr.clan + "]";
+            if (pr.vanished) text += " §8• §5VANISH";
+            if (pr.frozen) text = "§b❄ CONGELADO PARA TELAGEM — AGUARDE A STAFF ❄";
+            p.sendActionBar(text);
+        }
+        String title = theme.equals("eclipse") ? "§c§l🩸 ECLIPSE ESCARLATE 🩸" : "§6§l♛ SIMPLE SMP ♛";
+        p.setPlayerListHeader("§8§m────────────────────────\n" + title + "\n§7SMP • Clãs • Economia • Eventos");
+        p.setPlayerListFooter("§6Online §f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
+                + " §8• §6Ping §f" + p.getPing() + "ms\n§8Use /menu para abrir a central.");
+        String clan = pr.clan == null ? "" : " §6[" + pr.clan + "]";
+        p.setPlayerListName((p.hasPermission("simplesmp.staff") ? "§6" : "§f") + pr.rank + clan + " §8│ "
+                + (pr.afk ? "§7[AFK] " : "") + p.getName());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onJoin(PlayerJoinEvent event) {
+        Player p = event.getPlayer();
+        UUID id = p.getUniqueId();
+        PlayerProfile pr = profile(p);
+        loginStarted.put(id, System.currentTimeMillis());
+        Location atJoin = p.getLocation().clone();
+        lockedLocations.put(id, atJoin);
+        event.joinMessage(PREFIX + p.getName() + " entrou no servidor.");
+        if (maintenance && !p.hasPermission("simplesmp.staff")) {
+            p.kickPlayer("Servidor em manutenção.");
+            return;
+        }
+        String currentHash = currentIpHash(p);
+        boolean remembered = pr.autoLogin && pr.lastIpHash != null && currentHash != null
+                && constantEquals(pr.lastIpHash, currentHash) && System.currentTimeMillis() - pr.lastAuth <= AUTH_TTL_MS;
+        if (pr.passwordHash == null) {
+            lock(p);
+        } else if (p.hasPermission("simplesmp.staff")) {
+            if (remembered && trustedOperators.contains(id)) {
+                authenticated.add(id);
+                lock(p);
+            } else {
+                lock(p);
+            }
+        } else if (remembered) {
+            authenticated.add(id);
+            unlock(p);
+        } else {
+            lock(p);
+        }
+        for (Player other : Bukkit.getOnlinePlayers()) if (other != p && profile(other).vanished) p.hidePlayer(this, other);
+        for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p && profile(p).vanished) viewer.hidePlayer(this, p);
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        authenticated.remove(id);
+        passwordVerified.remove(id);
+        verifiedStaff.remove(id);
+        loginStarted.remove(id);
+        lockedLocations.remove(id);
+        savedGameModes.remove(id);
+        lastChat.remove(id);
+        lastMessage.remove(id);
+        tpaRequests.remove(id);
+        saveData();
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        Player p = event.getPlayer();
+        if (!isBlocked(p)) return;
+        if (event.getTo() != null && (event.getFrom().getX() != event.getTo().getX()
+                || event.getFrom().getY() != event.getTo().getY() || event.getFrom().getZ() != event.getTo().getZ())) {
+            event.setCancelled(true);
+            Location lock = lockedLocations.get(p.getUniqueId());
+            if (lock != null && !p.getWorld().equals(lock.getWorld())) p.teleport(lock);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onInteract(PlayerInteractEvent event) {
+        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        Player p = event.getPlayer();
+        if (isBlocked(p)) { event.setCancelled(true); return; }
+        PlayerProfile pr = profile(p);
+        pr.blocksMined++;
+        Material type = event.getBlock().getType();
+        String category = type.name().toLowerCase(Locale.ROOT);
+        long coins = 1, xp = 1;
+        if (category.contains("ancient_debris")) { coins = 50; xp = 28; category = "netherite"; }
+        else if (category.contains("diamond_ore")) { coins = 28; xp = 16; category = "minerio"; }
+        else if (category.contains("emerald_ore")) { coins = 24; xp = 14; category = "minerio"; }
+        else if (category.contains("gold_ore") || category.contains("lapis_ore") || category.contains("redstone_ore")) { coins = 12; xp = 7; category = "minerio"; }
+        else if (category.contains("iron_ore") || category.contains("copper_ore") || category.contains("coal_ore") || category.contains("quartz_ore")) { coins = 7; xp = 4; category = "minerio"; }
+        else if (category.contains("wheat") || category.contains("carrot") || category.contains("potato") || category.contains("beetroot") || category.contains("nether_wart")) { coins = 6; xp = 5; category = "colheita"; }
+        else if (category.endsWith("_log") || category.contains("_stem")) { coins = 3; xp = 2; }
+        long mult = eventMultiplier(category);
+        grant(p, coins, xp, mult);
+        if (category.equals("minerio") || category.equals("netherite")) {
+            Guild g = guildOf(p.getUniqueId());
+            if (g != null) g.points++;
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        Player p = event.getPlayer();
+        if (isBlocked(p)) { event.setCancelled(true); return; }
+        Material m = event.getBlockPlaced().getType();
+        String n = m.name().toLowerCase(Locale.ROOT);
+        if (n.contains("wheat") || n.contains("carrot") || n.contains("potato") || n.contains("beetroot")
+                || n.contains("nether_wart") || n.contains("sapling") || n.contains("sugar_cane")) {
+            profile(p).cropsPlanted++;
+            grant(p, 4, 3, eventMultiplier("colheita"));
+        }
+    }
+
+    @EventHandler
+    public void onDeath(PlayerDeathEvent event) {
+        Player p = event.getEntity();
+        PlayerProfile victim = profile(p);
+        victim.deaths++;
+        victim.lastLocation = p.getLocation().clone();
+        if (p.getKiller() != null) profile(p.getKiller()).kills++;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onChat(AsyncChatEvent event) {
+        Player p = event.getPlayer();
+        String message = PlainTextComponentSerializer.plainText().serialize(event.message());
+        event.setCancelled(true);
+        Bukkit.getScheduler().runTask(this, () -> handleChat(p, message));
+    }
+
+    private void handleChat(Player p, String message) {
+        if (isBlocked(p)) { p.sendMessage("§cFaça login antes de falar."); return; }
+        PlayerProfile pr = profile(p);
+        if (pr.muted) { p.sendMessage("§cVocê está silenciado."); return; }
+        if (chatLocked && !p.hasPermission("simplesmp.staff")) { p.sendMessage("§cChat travado pela equipe."); return; }
+        if (message.isBlank() || message.length() > 220) { p.sendMessage("§cMensagem vazia ou maior que 220 caracteres."); return; }
+        long now = System.currentTimeMillis();
+        long gap = Math.max(1, slowChat) * 900L;
+        if (now - lastChat.getOrDefault(p.getUniqueId(), 0L) < gap) { p.sendMessage("§cAguarde antes de falar novamente."); return; }
+        if (message.trim().equalsIgnoreCase(lastMessage.get(p.getUniqueId())) && message.trim().length() >= 6) {
+            p.sendMessage("§cNão repita a mesma mensagem."); return;
+        }
+        long letters = message.chars().filter(Character::isLetter).count();
+        long upper = message.chars().filter(Character::isUpperCase).count();
+        if (letters >= 10 && upper * 100 / letters >= 85) { p.sendMessage("§cEvite escrever tudo em maiúsculas."); return; }
+        lastChat.put(p.getUniqueId(), now);
+        lastMessage.put(p.getUniqueId(), message.trim());
+        String prefix = (pr.rank == null ? "Viajante" : pr.rank);
+        String clan = pr.clan == null ? "" : "§6[" + pr.clan + "] ";
+        Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage("§8[" + prefix + "] " + clan
+                + (p.hasPermission("simplesmp.staff") ? "§6" : "§f") + p.getName() + " §6› §f" + message));
+        getLogger().info("[CHAT] [" + prefix + "] " + p.getName() + ": " + message);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onCommand(PlayerCommandPreprocessEvent event) {
+        Player p = event.getPlayer();
+        if (isAuthed(p)) return;
+        String cmd = event.getMessage().split(" ", 2)[0].toLowerCase(Locale.ROOT);
+        if (!Set.of("/register", "/reg", "/login", "/l", "/2fa", "/pin", "/help", "/ajuda").contains(cmd)) {
+            event.setCancelled(true);
+            p.sendMessage("§cAutentique-se antes de usar comandos.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player p)) return;
+        String menu = guiTypes.get(p.getUniqueId());
+        if (menu == null) return;
+        if (event.getView().getTopInventory() != event.getClickedInventory() || event.getClickedInventory() == null) {
+            if (menu.equals("vault")) return;
+            if (menu.equals("invsee")) { event.setCancelled(true); return; }
+            event.setCancelled(true);
+            return;
+        }
+        if (!menu.equals("vault")) event.setCancelled(true);
+        int slot = event.getRawSlot();
+        if (menu.equals("hub")) {
+            switch (slot) {
+                case 10 -> openShop(p, false);
+                case 11 -> openShop(p, true);
+                case 12 -> openKits(p);
+                case 13 -> p.openInventory(p.getEnderChest());
+                case 14 -> teleport(p, eventSpawn != null ? eventSpawn : spawn);
+                case 15 -> p.performCommand("rankup");
+                case 16 -> p.performCommand("clan");
+                default -> { }
+            }
+        } else if (menu.equals("shop")) {
+            if (slot == 49) { openShop(p, !Boolean.parseBoolean(guiTargets.getOrDefault(p.getUniqueId(), "false"))); return; }
+            String itemKey = event.getCurrentItem() == null ? null : event.getCurrentItem().getItemMeta().getPersistentDataContainer().get(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER) != null
+                    ? String.valueOf(event.getCurrentItem().getItemMeta().getPersistentDataContainer().get(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER)) : null;
+            if (itemKey != null) {
+                try { transactOffer(p, Integer.parseInt(itemKey), Boolean.parseBoolean(guiTargets.getOrDefault(p.getUniqueId(), "false"))); }
+                catch (NumberFormatException ignored) { }
+            }
+        } else if (menu.equals("kits")) {
+            String kit = switch (slot) { case 10 -> "inicial"; case 12 -> "combate"; case 14 -> "minerador"; case 16 -> "fazendeiro"; default -> null; };
+            if (kit != null) giveKit(p, kit);
+        } else if (menu.equals("admin")) {
+            if (!staffVerified(p)) { p.closeInventory(); p.sendMessage("§cConclua /2fa antes."); return; }
+            switch (slot) {
+                case 10 -> maintenance = !maintenance;
+                case 11 -> chatLocked = !chatLocked;
+                case 12 -> { if (!eventNameIsEmpty()) stopEvent(); else startEvent("eclipse", 600); }
+                case 13 -> clearDroppedItems();
+                case 14 -> Bukkit.getOnlinePlayers().stream().filter(target -> target != p && isAuthed(target)).forEach(target -> target.teleport(p));
+                case 15 -> openThemes(p);
+                case 16 -> saveData();
+                default -> { }
+            }
+            saveData();
+            if (slot != 15) openAdmin(p);
+        } else if (menu.equals("themes")) {
+            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "eclipse"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
+            if (picked != null) { theme = picked; saveData(); p.sendMessage(PREFIX + "Tema alterado: " + picked); openThemes(p); }
+        } else if (menu.equals("vault")) {
+            if (event.getClickedInventory() != event.getView().getTopInventory()) return;
+        } else if (menu.equals("invsee")) {
+            handleInvseeClick(p, event, slot);
+        }
+    }
+
+    @EventHandler
+    public void onInventoryClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
+        if (event.getPlayer() instanceof Player p) {
+            if ("vault".equals(guiTypes.get(p.getUniqueId()))) {
+                String rawOwner = guiTargets.get(p.getUniqueId());
+                if (rawOwner != null) {
+                    try {
+                        UUID owner = UUID.fromString(rawOwner);
+                        PlayerProfile pr = profile(owner);
+                        Inventory inv = event.getInventory();
+                        for (int i = 0; i < pr.vault.length; i++) pr.vault[i] = inv.getItem(i);
+                        saveData();
+                    } catch (IllegalArgumentException ex) {
+                        getLogger().warning("Baú virtual descartado: UUID inválido.");
+                    }
+                }
+            }
+            guiTypes.remove(p.getUniqueId());
+            guiTargets.remove(p.getUniqueId());
+        }
+    }
+
+    private void grant(Player p, long coins, long xp, long multiplier) {
+        PlayerProfile pr = profile(p);
+        int rank = rankIndex(pr.rank);
+        long addedCoins = Math.round(coins * RANK_MULTIPLIER[rank] * Math.max(1, multiplier));
+        pr.balance = saturatingAdd(pr.balance, addedCoins);
+        pr.xp = saturatingAdd(pr.xp, xp * Math.max(1, multiplier));
+        String promoted = null;
+        long bonus = 0;
+        while (rank < RANKS.length - 1 && pr.xp >= RANK_XP[rank + 1]) {
+            rank++;
+            pr.rank = RANKS[rank];
+            pr.balance = saturatingAdd(pr.balance, RANK_BONUS[rank]);
+            bonus += RANK_BONUS[rank];
+            promoted = pr.rank;
+        }
+        if (promoted != null) {
+            final String nextRank = promoted;
+            final long totalBonus = bonus;
+            Bukkit.getScheduler().runTask(this, () -> {
+                p.sendTitle("§6§l♛ " + nextRank, "§eBônus de evolução: +$" + totalBonus + " Rubis!", 5, 50, 15);
+                Bukkit.broadcastMessage(PREFIX + p.getName() + " evoluiu para " + nextRank + "!");
+            });
+        }
+    }
+
+    private long eventMultiplier(String category) {
+        if (eventNameIsEmpty() || !"ATIVO".equals(eventPhase)) return 1;
+        if ("mineracao".equals(eventKind) && !category.equals("minerio") && !category.equals("netherite")) return 1;
+        if ("colheita".equals(eventKind) && !category.equals("colheita")) return 1;
+        return Math.max(1, eventMultiplier);
+    }
+
+    private boolean eventNameIsEmpty() { return eventName == null || eventName.isBlank(); }
+
+    void startEvent(String raw, int seconds) {
+        String preset = raw.toLowerCase(Locale.ROOT);
+        eventKind = preset;
+        eventPhase = "PREPARAÇÃO";
+        eventGrace = 0;
+        eventMultiplier = 2;
+        switch (preset) {
+            case "eclipse" -> { eventName = "ECLIPSE ESCARLATE"; eventPhase = "ATIVO"; eventSeconds = Math.max(30, seconds); }
+            case "lua", "bloodmoon" -> { eventName = "LUA DE SANGUE"; eventPhase = "ATIVO"; eventSeconds = Math.max(30, seconds); eventKind = "lua"; }
+            case "guerra", "war" -> { eventName = "GUERRA DE CLÃS"; eventSeconds = 30; eventGrace = 60; eventActive = Math.max(60, seconds); eventKind = "guerra"; }
+            case "mineracao", "mine" -> { eventName = "FEBRE DA MINERAÇÃO"; eventPhase = "ATIVO"; eventSeconds = Math.max(30, seconds); eventKind = "mineracao"; }
+            case "colheita", "farm" -> { eventName = "COLHEITA REAL"; eventPhase = "ATIVO"; eventSeconds = Math.max(30, seconds); eventKind = "colheita"; }
+            case "torneio", "arena" -> { eventName = "TORNEIO DA COROA"; eventSeconds = 30; eventGrace = 10; eventActive = Math.max(60, seconds); eventMultiplier = 1; eventKind = "torneio"; }
+            default -> { eventName = preset.toUpperCase(Locale.ROOT); eventSeconds = 20; eventActive = Math.max(30, seconds); }
+        }
+        Bukkit.broadcastMessage(PREFIX + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
+        if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
+    }
+
+    void advanceEvent() {
+        if ("PREPARAÇÃO".equals(eventPhase)) {
+            if (eventGrace > 0) { eventPhase = "PAZ"; eventSeconds = eventGrace; }
+            else { eventPhase = "ATIVO"; eventSeconds = eventActive; }
+        } else if ("PAZ".equals(eventPhase)) {
+            eventPhase = "ATIVO"; eventSeconds = eventActive;
+        } else {
+            stopEvent();
+            return;
+        }
+        Bukkit.broadcastMessage(PREFIX + "§6" + eventName + " • Fase: " + eventPhase);
+        Bukkit.getOnlinePlayers().forEach(p -> p.sendTitle("§c" + eventName, "§6Fase: " + eventPhase, 8, 55, 15));
+    }
+
+    void stopEvent() {
+        String name = eventName;
+        eventName = null;
+        eventPhase = null;
+        eventKind = null;
+        eventSeconds = 0;
+        Bukkit.broadcastMessage(PREFIX + "§6Evento encerrado: " + name);
+    }
+
+    private void clearDroppedItems() {
+        int removed = 0;
+        for (World world : Bukkit.getWorlds()) for (Entity entity : world.getEntities()) {
+            if (entity instanceof Item) { entity.remove(); removed++; }
+        }
+        getLogger().info("ClearLag removeu " + removed + " itens.");
+    }
+
+    void teleport(Player p, Location location) {
+        if (location == null || location.getWorld() == null) { p.sendMessage("§cDestino ainda não foi definido."); return; }
+        lastLocations.put(p.getUniqueId(), p.getLocation().clone());
+        p.teleportAsync(location).thenAccept(ok -> {
+            if (ok) p.sendMessage(PREFIX + "Teleportado.");
+            else p.sendMessage("§cFalha no teleporte.");
+        });
+    }
+
+    void openHub(Player p) {
+        Inventory inv = createMenu(p, "hub", 27, "§5♛ Central SimpleSMP ♛", null);
+        decorate(inv);
+        put(inv, 4, Material.NETHER_STAR, "§6♛ " + p.getName() + " • " + profile(p).rank + " • $" + profile(p).balance);
+        put(inv, 10, Material.EMERALD, "§aLoja: Comprar");
+        put(inv, 11, Material.GOLD_INGOT, "§6Loja: Vender");
+        put(inv, 12, Material.IRON_SWORD, "§cKits do Servidor");
+        put(inv, 13, Material.ENDER_CHEST, "§5Baú do Fim Virtual");
+        put(inv, 14, Material.BEACON, "§dEvento / Spawn");
+        put(inv, 15, Material.EXPERIENCE_BOTTLE, "§6Subir Rank");
+        put(inv, 16, Material.SHIELD, "§5Clãs • /clan");
+        p.openInventory(inv);
+    }
+
+    void openShop(Player p, boolean sell) {
+        Inventory inv = createMenu(p, "shop", 54, sell ? "§6Loja SimpleSMP • VENDER" : "§aLoja SimpleSMP • COMPRAR", Boolean.toString(sell));
+        decorate(inv);
+        put(inv, 4, Material.SUNFLOWER, "§6Saldo: $" + profile(p).balance + " Rubis");
+        put(inv, 48, Material.PAPER, "§5/sell • /sellall • /menu");
+        put(inv, 49, sell ? Material.GOLD_INGOT : Material.EMERALD, sell ? "§6Alternar: Comprar" : "§aAlternar: Vender");
+        put(inv, 50, Material.NETHER_STAR, "§6Entrega imediata");
+        for (int i = 0; i < OFFERS.length; i++) {
+            Material material = Material.matchMaterial(OFFERS[i][0]);
+            if (material == null) continue;
+            int amount = Integer.parseInt(OFFERS[i][1]);
+            ItemStack item = new ItemStack(material, Math.min(amount, material.getMaxStackSize()));
+            ItemMeta meta = item.getItemMeta();
+            meta.setDisplayName((sell ? "§aVender " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
+                    : "§6Comprar " + OFFERS[i][4] + " — $" + OFFERS[i][2]));
+            meta.getPersistentDataContainer().set(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER, i);
+            item.setItemMeta(meta);
+            inv.setItem(10 + i, item);
+        }
+        p.openInventory(inv);
+    }
+
+    void openKits(Player p) {
+        Inventory inv = createMenu(p, "kits", 27, "§c⚔ Kits SimpleSMP ⚔", null);
+        decorate(inv);
+        put(inv, 10, Material.IRON_SWORD, "§fKit Inicial (30m)");
+        put(inv, 12, Material.DIAMOND_SWORD, "§cKit Combate PvP (30m)");
+        put(inv, 14, Material.IRON_PICKAXE, "§5Kit Minerador (30m)");
+        put(inv, 16, Material.GOLDEN_CARROT, "§6Kit Fazendeiro (30m)");
+        p.openInventory(inv);
+    }
+
+    void openAdmin(Player p) {
+        Inventory inv = createMenu(p, "admin", 27, "§5🛡 Painel Staff SimpleSMP", null);
+        decorate(inv);
+        put(inv, 10, Material.LEVER, "§6Manutenção: " + (maintenance ? "ON" : "OFF"));
+        put(inv, 11, Material.BARRIER, "§6Chat Global: " + (chatLocked ? "TRAVADO" : "ABERTO"));
+        put(inv, 12, Material.ENDER_EYE, eventNameIsEmpty() ? "§5Iniciar Eclipse 10m" : "§cParar evento");
+        put(inv, 13, Material.FEATHER, "§6Executar ClearLag");
+        put(inv, 14, Material.ENDER_PEARL, "§cPuxar Todos");
+        put(inv, 15, Material.PAINTING, "§5Seletor de Temas");
+        put(inv, 16, Material.CHEST, "§aSalvar DB");
+        p.openInventory(inv);
+    }
+
+    void openThemes(Player p) {
+        Inventory inv = createMenu(p, "themes", 27, "§5🎨 Temas SimpleSMP 🎨", null);
+        decorate(inv);
+        put(inv, 10, Material.NETHER_STAR, "§6Obsidiana Real");
+        put(inv, 11, Material.RED_NETHER_BRICKS, "§cEclipse Escarlate");
+        put(inv, 13, Material.GOLD_BLOCK, "§6Sombra Dourada");
+        put(inv, 15, Material.AMETHYST_SHARD, "§5Ametista & Sangue");
+        put(inv, 16, Material.REDSTONE_BLOCK, "§cCinza & Carmesim");
+        p.openInventory(inv);
+    }
+
+    void openVault(Player viewer, UUID owner) {
+        Inventory inv = createMenu(viewer, "vault", 27, "§5Baú do Fim: " + Bukkit.getOfflinePlayer(owner).getName(), owner.toString());
+        ItemStack[] contents = profile(owner).vault;
+        for (int i = 0; i < contents.length; i++) inv.setItem(i, contents[i]);
+        viewer.openInventory(inv);
+    }
+
+    private Inventory createMenu(Player p, String type, int size, String title, String target) {
+        guiTypes.put(p.getUniqueId(), type);
+        if (target != null) guiTargets.put(p.getUniqueId(), target);
+        else guiTargets.remove(p.getUniqueId());
+        return Bukkit.createInventory(p, size, title);
+    }
+
+    private void decorate(Inventory inv) {
+        for (int slot = 0; slot < inv.getSize(); slot++) {
+            int row = slot / 9, col = slot % 9;
+            if (row == 0 || row == inv.getSize() / 9 - 1 || col == 0 || col == 8) put(inv, slot, Material.PURPLE_STAINED_GLASS_PANE, "§5✧");
+        }
+    }
+
+    private void put(Inventory inv, int slot, Material material, String name) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(name);
+        item.setItemMeta(meta);
+        inv.setItem(slot, item);
+    }
+
+    private void transactOffer(Player p, int index, boolean sell) {
+        if (index < 0 || index >= OFFERS.length) return;
+        String[] offer = OFFERS[index];
+        Material material = Material.matchMaterial(offer[0]);
+        int quantity = Integer.parseInt(offer[1]);
+        long price = Long.parseLong(sell ? offer[3] : offer[2]);
+        PlayerProfile pr = profile(p);
+        if (sell) {
+            if (!removeItems(p, material, quantity)) { p.sendMessage("§cVocê não tem " + offer[4] + " suficiente."); return; }
+            pr.balance = saturatingAdd(pr.balance, price);
+        } else {
+            if (pr.balance < price) { p.sendMessage("§cSaldo insuficiente. Custa $" + price + "."); return; }
+            ItemStack stack = new ItemStack(material, quantity);
+            if (!p.getInventory().addItem(stack).isEmpty()) { p.sendMessage("§cInventário cheio."); return; }
+            pr.balance -= price;
+        }
+        saveData();
+        p.sendMessage(PREFIX + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
+        openShop(p, sell);
+    }
+
+    private boolean removeItems(Player p, Material material, int count) {
+        if (p.getInventory().contains(material, count) == false) return false;
+        int left = count;
+        for (int slot = 0; slot < p.getInventory().getSize() && left > 0; slot++) {
+            ItemStack item = p.getInventory().getItem(slot);
+            if (item == null || item.getType() != material) continue;
+            int take = Math.min(left, item.getAmount());
+            item.setAmount(item.getAmount() - take);
+            left -= take;
+            if (item.getAmount() <= 0) p.getInventory().setItem(slot, null);
+        }
+        return left == 0;
+    }
+
+    private void handleInvseeClick(Player staff, InventoryClickEvent event, int slot) {
+        String target = guiTargets.get(staff.getUniqueId());
+        Player victim = target == null ? null : Bukkit.getPlayerExact(target);
+        if (victim == null) { staff.sendMessage("§cJogador desconectou."); staff.closeInventory(); return; }
+        if (slot == 44) {
+            victim.getInventory().clear();
+            victim.getInventory().setArmorContents(new ItemStack[4]);
+            victim.getInventory().setItemInOffHand(null);
+            openInvsee(staff, victim);
+        } else if (slot >= 0 && slot < 36) {
+            ItemStack item = victim.getInventory().getItem(slot);
+            if (item != null) {
+                victim.getInventory().setItem(slot, null);
+                Map<Integer, ItemStack> overflow = staff.getInventory().addItem(item);
+                overflow.values().forEach(staff.getWorld()::dropItemNaturally);
+                staff.updateInventory();
+                openInvsee(staff, victim);
+            }
+        }
+    }
+
+    void openInvsee(Player staff, Player target) {
+        guiTypes.put(staff.getUniqueId(), "invsee");
+        guiTargets.put(staff.getUniqueId(), target.getName());
+        Inventory inv = Bukkit.createInventory(staff, 45, "§5InvSee: " + target.getName());
+        for (int i = 0; i < 36; i++) inv.setItem(i, target.getInventory().getItem(i));
+        for (int i = 0; i < 4; i++) inv.setItem(36 + i, target.getInventory().getArmorContents()[i]);
+        inv.setItem(40, target.getInventory().getItemInOffHand());
+        put(inv, 44, Material.BARRIER, "§cLimpar inventário do alvo");
+        staff.openInventory(inv);
+    }
+
+    private static int rankIndex(String rank) {
+        for (int i = 0; i < RANKS.length; i++) if (RANKS[i].equalsIgnoreCase(rank)) return i;
+        return 0;
+    }
+
+    static long saturatingAdd(long a, long b) {
+        if (b > 0 && a > Long.MAX_VALUE - b) return Long.MAX_VALUE;
+        return a + b;
+    }
+
+    static String rankProgress(PlayerProfile p) {
+        int i = rankIndex(p.rank);
+        if (i >= RANKS.length - 1) return "MAX";
+        long span = Math.max(1, RANK_XP[i + 1] - RANK_XP[i]);
+        long done = Math.max(0, Math.min(span, p.xp - RANK_XP[i]));
+        return "★".repeat((int) Math.min(5, done * 5 / span)) + "☆".repeat((int) Math.max(0, 5 - done * 5 / span));
+    }
+
+    Guild guildOf(UUID player) {
+        String key = memberGuild.get(player);
+        return key == null ? null : guilds.get(key);
+    }
+
+    private static byte[] randomBytes(int size) {
+        byte[] bytes = new byte[size];
+        new SecureRandom().nextBytes(bytes);
+        return bytes;
+    }
+
+    String hashSecret(String secret) throws GeneralSecurityException {
+        byte[] salt = randomBytes(16);
+        byte[] hash = pbkdf2(secret, salt, PASSWORD_ITERATIONS);
+        return "pbkdf2$" + PASSWORD_ITERATIONS + "$" + hex(salt) + "$" + hex(hash);
+    }
+
+    String eventPass(String label) throws GeneralSecurityException {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(ipSalt, "HmacSHA256"));
+        byte[] digest = mac.doFinal(label.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
+        return "SMP-" + hex(digest).substring(0, 8).toUpperCase(Locale.ROOT);
+    }
+
+    boolean verifySecret(String secret, String stored) {
+        try {
+            String[] parts = stored.split("\\$", -1);
+            if (parts.length != 4 || !parts[0].equals("pbkdf2")) return false;
+            int iterations = Integer.parseInt(parts[1]);
+            if (iterations < 1 || iterations > MAX_PASSWORD_ITERATIONS) return false;
+            byte[] salt = unhex(parts[2]), expected = unhex(parts[3]);
+            return expected.length == 32 && MessageDigest.isEqual(pbkdf2(secret, salt, iterations), expected);
+        } catch (RuntimeException | GeneralSecurityException ex) {
+            return false;
+        }
+    }
+
+    private static byte[] pbkdf2(String secret, byte[] salt, int iterations) throws GeneralSecurityException {
+        PBEKeySpec spec = new PBEKeySpec(secret.toCharArray(), salt, iterations, 256);
+        try { return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).getEncoded(); }
+        finally { spec.clearPassword(); }
+    }
+
+    private String currentIpHash(Player p) {
+        if (p.getAddress() == null || p.getAddress().getAddress() == null) return null;
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(ipSalt, "HmacSHA256"));
+            return hex(mac.doFinal(p.getAddress().getAddress().getAddress()));
+        } catch (GeneralSecurityException ex) {
+            getLogger().warning("HMAC de IP indisponível: " + ex.getMessage());
+            return null;
+        }
+    }
+
+    private static boolean constantEquals(String a, String b) {
+        return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) out.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+        return out.toString();
+    }
+
+    private static byte[] unhex(String input) {
+        if (input.length() % 2 != 0) throw new IllegalArgumentException("hex inválido");
+        byte[] out = new byte[input.length() / 2];
+        for (int i = 0; i < out.length; i++) out[i] = (byte) Integer.parseInt(input.substring(i * 2, i * 2 + 2), 16);
+        return out;
+    }
+
+    static Location readLocation(ConfigurationSection section) {
+        if (section == null) return null;
+        World world = Bukkit.getWorld(section.getString("world", ""));
+        if (world == null) return null;
+        return new Location(world, section.getDouble("x"), section.getDouble("y"), section.getDouble("z"),
+                (float) section.getDouble("yaw"), (float) section.getDouble("pitch"));
+    }
+
+    static void writeLocation(YamlConfiguration config, String root, Location loc) {
+        if (loc == null || loc.getWorld() == null) return;
+        config.set(root + ".world", loc.getWorld().getName());
+        config.set(root + ".x", loc.getX());
+        config.set(root + ".y", loc.getY());
+        config.set(root + ".z", loc.getZ());
+        config.set(root + ".yaw", loc.getYaw());
+        config.set(root + ".pitch", loc.getPitch());
+    }
+
+    static final class TpaRequest {
+        final UUID from;
+        final boolean here;
+        final long expiresAt;
+        TpaRequest(UUID from, boolean here, long expiresAt) { this.from = from; this.here = here; this.expiresAt = expiresAt; }
+    }
+
+    static final class GuildInvite {
+        final String guildKey;
+        final long expiresAt;
+        GuildInvite(String guildKey, long expiresAt) { this.guildKey = guildKey; this.expiresAt = expiresAt; }
+    }
+
+    static final class Guild {
+        final String tag;
+        String name;
+        String leader;
+        final Set<UUID> members = new HashSet<>();
+        final Set<UUID> officers = new HashSet<>();
+        final Set<String> allies = new HashSet<>();
+        final Set<String> rivals = new HashSet<>();
+        long bank;
+        long points = 10;
+        Location base;
+        Guild(String tag, String name, String leader) { this.tag = tag; this.name = name; this.leader = leader; }
+        boolean canManage(UUID player) { return leader.equalsIgnoreCase(player.toString()) || officers.contains(player); }
+    }
+}
