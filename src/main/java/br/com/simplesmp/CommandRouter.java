@@ -92,6 +92,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "rank" -> rank(sender);
                 case "rankup" -> rankUp(player(authed(sender)));
                 case "setrank" -> setRank(sender, args);
+                case "nick" -> nick(sender, args);
+                case "tag" -> tag(sender, args);
                 case "theme" -> theme(sender, args);
                 case "themes" -> { verifiedStaff(sender); plugin.openThemes(player(sender)); }
                 case "font" -> setFont(sender, args);
@@ -866,7 +868,43 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         PlayerProfile pr = plugin.profile(target.getUniqueId());
         pr.rank = SimpleSmp.RANKS[index];
         plugin.saveData();
+        Player onlineTarget = Bukkit.getPlayer(target.getUniqueId());
+        if (onlineTarget != null) plugin.refreshPlayerListName(onlineTarget);
         sendStyled(sender, "§a" + args[0] + " → " + pr.rank);
+    }
+
+    private void nick(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 1, "/nick <nome|off>");
+        String value = args[0];
+        PlayerProfile profile = plugin.profile(p);
+        if (value.equalsIgnoreCase("off") || value.equalsIgnoreCase("reset")) {
+            profile.customNick = null;
+        } else {
+            if (!value.matches("[A-Za-z0-9_]{3,16}"))
+                throw new UserError("Nick deve ter de 3 a 16 caracteres: letras, números ou _.");
+            profile.customNick = value;
+        }
+        plugin.saveData();
+        plugin.refreshPlayerListName(p);
+        sendStyled(p, profile.customNick == null ? "§aNick original restaurado." : "§aNick do TAB: §f" + profile.customNick);
+    }
+
+    private void tag(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 1, "/tag <texto|off>");
+        String value = args[0];
+        PlayerProfile profile = plugin.profile(p);
+        if (value.equalsIgnoreCase("off") || value.equalsIgnoreCase("reset")) {
+            profile.customTag = null;
+        } else {
+            if (!value.matches("[A-Za-z0-9_]{1,12}"))
+                throw new UserError("Tag deve ter de 1 a 12 caracteres: letras, números ou _.");
+            profile.customTag = value;
+        }
+        plugin.saveData();
+        plugin.refreshPlayerListName(p);
+        sendStyled(p, profile.customTag == null ? "§aTag personalizada removida." : "§aTag aplicada no chat e TAB: §d[" + profile.customTag + "]");
     }
 
     private void theme(CommandSender sender, String[] args) {
