@@ -19,6 +19,9 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.SpawnCategory;
+import java.lang.management.ManagementFactory;
+import java.util.EnumMap;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -177,6 +180,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     volatile long fastPingLastCheck;
     long hudRefreshIntervalMs = 2_000L;
     String performanceProfile = "balanced";
+    double performanceCpuLoad = -1.0;
+    double performanceMemoryRatio;
+    final Map<UUID, WorldPerformanceBaseline> performanceWorldDefaults = new HashMap<>();
+    final Map<UUID, PlayerDistanceBaseline> performancePlayerDefaults = new HashMap<>();
+    final Set<UUID> highLatencyPlayers = new HashSet<>();
     String logo = "simple";
     boolean maintenance;
     boolean chatLocked;
@@ -210,6 +218,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         saveDefaultConfig();
         configCache = new ConfigCache(this);
+        captureAdaptiveDefaults();
         startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
@@ -219,6 +228,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (ticker != null) ticker.cancel();
+        restoreAdaptiveDefaults();
         saveData();
     }
 
@@ -618,30 +628,121 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }, 20L, period * 20L);
     }
 
+    private void captureWorldBaseline(World world) {
+        EnumMap<SpawnCategory, Integer> limits = new EnumMap<>(SpawnCategory.class);
+        EnumMap<SpawnCategory, Long> intervals = new EnumMap<>(SpawnCategory.class);
+        for (SpawnCategory category : SpawnCategory.values()) {
+            if (category.name().equals("MISC")) continue;
+            limits.put(category, world.getSpawnLimit(category));
+            intervals.put(category, world.getTicksPerSpawns(category));
+        }
+        performanceWorldDefaults.put(world.getUID(), new WorldPerformanceBaseline(
+                world.getViewDistance(), world.getSimulationDistance(), world.getSendViewDistance(), limits, intervals));
+    }
+
+    private void captureAdaptiveDefaults() {
+        performanceWorldDefaults.clear();
+        for (World world : Bukkit.getWorlds()) captureWorldBaseline(world);
+    }
+
+    private void restoreAdaptiveDefaults() {
+        for (World world : Bukkit.getWorlds()) {
+            WorldPerformanceBaseline base = performanceWorldDefaults.get(world.getUID());
+            if (base == null) continue;
+            world.setViewDistance(base.viewDistance);
+            world.setSimulationDistance(base.simulationDistance);
+            if (base.sendViewDistance >= 2) world.setSendViewDistance(base.sendViewDistance);
+            base.spawnLimits.forEach(world::setSpawnLimit);
+            base.spawnIntervals.forEach((category, ticks) -> world.setTicksPerSpawns(category, (int) Math.min(Integer.MAX_VALUE, ticks)));
+        }
+        for (Map.Entry<UUID, PlayerDistanceBaseline> entry : performancePlayerDefaults.entrySet()) {
+            Player player = Bukkit.getPlayer(entry.getKey());
+            if (player == null) continue;
+            PlayerDistanceBaseline base = entry.getValue();
+            if (base.viewDistance >= 2) player.setViewDistance(base.viewDistance);
+            if (base.simulationDistance >= 2) player.setSimulationDistance(base.simulationDistance);
+            if (base.sendViewDistance >= 2) player.setSendViewDistance(base.sendViewDistance);
+        }
+        highLatencyPlayers.clear();
+    }
+
+    private void applyWorldPerformance(boolean pressured, boolean critical) {
+        for (World world : Bukkit.getWorlds()) {
+            WorldPerformanceBaseline base = performanceWorldDefaults.get(world.getUID());
+            if (base == null) {
+                captureWorldBaseline(world);
+                base = performanceWorldDefaults.get(world.getUID());
+                if (base == null) continue;
+            }
+            int minView = Math.max(2, Math.min(base.viewDistance, configCache.minimumViewDistance));
+            int minSimulation = Math.max(2, Math.min(base.simulationDistance, configCache.minimumSimulationDistance));
+            world.setViewDistance(pressured ? minView : base.viewDistance);
+            world.setSimulationDistance(pressured ? minSimulation : base.simulationDistance);
+            if (base.sendViewDistance >= 2) world.setSendViewDistance(pressured ? Math.max(2, Math.min(base.sendViewDistance, minView)) : base.sendViewDistance);
+            for (SpawnCategory category : base.spawnLimits.keySet()) {
+                int originalLimit = base.spawnLimits.get(category);
+                long originalTicks = base.spawnIntervals.getOrDefault(category, 1L);
+                double capScale = critical ? configCache.criticalMobCapScale : pressured ? configCache.pressuredMobCapScale : 1.0;
+                double tickScale = critical ? configCache.criticalMobIntervalScale : pressured ? configCache.pressuredMobIntervalScale : 1.0;
+                int limit = originalLimit < 0 ? originalLimit : Math.max(1, (int) Math.floor(originalLimit * capScale));
+                int ticks = (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(originalTicks * tickScale)));
+                world.setSpawnLimit(category, pressured ? limit : originalLimit);
+                world.setTicksPerSpawns(category, pressured ? ticks : (int) Math.min(Integer.MAX_VALUE, originalTicks));
+            }
+        }
+    }
+
+    private void adaptHighLatencyPlayers() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            performancePlayerDefaults.computeIfAbsent(id, ignored -> new PlayerDistanceBaseline(
+                    player.getViewDistance(), player.getSimulationDistance(), player.getSendViewDistance()));
+            int ping = Math.max(0, player.getPing());
+            boolean wasHigh = highLatencyPlayers.contains(id);
+            boolean high = wasHigh ? ping >= configCache.highPingRecoveryThreshold : ping >= configCache.highPingThreshold;
+            PlayerDistanceBaseline base = performancePlayerDefaults.get(id);
+            if (high) {
+                highLatencyPlayers.add(id);
+                if (base.viewDistance >= 2) player.setViewDistance(Math.max(2, Math.min(base.viewDistance, configCache.highPingViewDistance)));
+                if (base.simulationDistance >= 2) player.setSimulationDistance(Math.max(2, Math.min(base.simulationDistance, configCache.highPingSimulationDistance)));
+                if (base.sendViewDistance >= 2) player.setSendViewDistance(Math.max(2, Math.min(base.sendViewDistance, configCache.highPingViewDistance)));
+            } else if (wasHigh) {
+                highLatencyPlayers.remove(id);
+                if (base.viewDistance >= 2) player.setViewDistance(base.viewDistance);
+                if (base.simulationDistance >= 2) player.setSimulationDistance(base.simulationDistance);
+                if (base.sendViewDistance >= 2) player.setSendViewDistance(base.sendViewDistance);
+            }
+        }
+    }
+
     private void updateAdaptivePerformance(long now) {
         if (configCache == null || !configCache.adaptivePerformance) {
             performanceProfile = "manual";
-            // ActionBar packets expire client-side; keep the refresh below their
-            // normal visibility timeout so the HUD never blinks out.
             long configured = configCache == null ? 1_000L : configCache.manualHudRefreshMs;
             hudRefreshIntervalMs = Math.max(1_000L, Math.min(1_500L, configured));
             return;
         }
         double tps = Bukkit.getTPS()[0];
-        int online = Bukkit.getOnlinePlayers().size();
         long maxMemory = Runtime.getRuntime().maxMemory();
         long usedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
-        double memoryRatio = maxMemory <= 0 ? 0 : (double) usedMemory / maxMemory;
-        if (tps >= 19.5 && memoryRatio < 0.78 && online < 80) {
-            performanceProfile = "high-performance";
-            hudRefreshIntervalMs = 1_000L;
-        } else if (tps >= 18.0 && memoryRatio < 0.88) {
-            performanceProfile = "balanced";
-            hudRefreshIntervalMs = 1_000L;
-        } else {
-            performanceProfile = "conservative";
-            hudRefreshIntervalMs = 1_500L;
+        performanceMemoryRatio = maxMemory <= 0 ? 0 : (double) usedMemory / maxMemory;
+        performanceCpuLoad = -1.0;
+        var osBean = ManagementFactory.getOperatingSystemMXBean();
+        if (osBean instanceof com.sun.management.OperatingSystemMXBean extended) {
+            double load = extended.getCpuLoad();
+            if (Double.isFinite(load) && load >= 0.0) performanceCpuLoad = Math.min(1.0, load);
         }
+        if (performanceCpuLoad < 0.0 && osBean.getSystemLoadAverage() >= 0.0) {
+            performanceCpuLoad = Math.min(1.0, osBean.getSystemLoadAverage() / Math.max(1, osBean.getAvailableProcessors()));
+        }
+        boolean critical = tps < 16.5 || performanceMemoryRatio >= 0.92 || performanceCpuLoad >= 0.92;
+        boolean pressured = critical || tps < 18.5 || performanceMemoryRatio >= 0.84 || performanceCpuLoad >= 0.80;
+        performanceProfile = critical ? "emergency" : pressured ? "protected" :
+                tps >= 19.5 && performanceMemoryRatio < 0.75 && (performanceCpuLoad < 0 || performanceCpuLoad < 0.70)
+                        ? "boost" : "balanced";
+        hudRefreshIntervalMs = pressured ? 1_500L : 1_000L;
+        applyWorldPerformance(pressured, critical);
+        adaptHighLatencyPlayers();
     }
 
     String resourceStatus() {
@@ -651,9 +752,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         double tps = Bukkit.getTPS()[0];
         double usedMb = used / 1024.0 / 1024.0;
         double maxMb = max / 1024.0 / 1024.0;
+        String cpu = performanceCpuLoad < 0 ? "N/D" : String.format(Locale.ROOT, "%.0f%%", performanceCpuLoad * 100.0);
+        String view = Bukkit.getWorlds().isEmpty() ? "N/D" : Integer.toString(Bukkit.getWorlds().get(0).getViewDistance());
         return String.format(Locale.ROOT,
-                "Perfil: %s | TPS: %.2f | RAM: %.0f/%.0f MiB | Online: %d | HUD: %dms",
-                performanceProfile, tps, usedMb, maxMb, Bukkit.getOnlinePlayers().size(), hudRefreshIntervalMs);
+                "Perfil: %s | TPS: %.2f | RAM: %.0f/%.0f MiB (%.0f%%) | CPU: %s | Chunks: %s | Online: %d | HUD: %dms",
+                performanceProfile, tps, usedMb, maxMb, performanceMemoryRatio * 100.0, cpu, view,
+                Bukkit.getOnlinePlayers().size(), hudRefreshIntervalMs);
     }
 
     void applyVanish(Player p, boolean enabled) {
@@ -684,6 +788,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         UUID id = p.getUniqueId();
         PlayerProfile pr = profile(p);
         authFlow.begin(p);
+        performancePlayerDefaults.put(id, new PlayerDistanceBaseline(p.getViewDistance(), p.getSimulationDistance(), p.getSendViewDistance()));
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
@@ -733,6 +838,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         guiTargets.remove(id);
         savedVanish.remove(id);
         antiCheatStates.remove(id);
+        performancePlayerDefaults.remove(id);
+        highLatencyPlayers.remove(id);
         saveData();
     }
 
@@ -778,8 +885,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
 
+        int ping = Math.max(0, p.getPing());
+        long sampleWindow = ping >= 250 ? 1_300L : ping >= 150 ? 1_050L : 900L;
         long elapsed = now - state.sampleAt;
-        if (elapsed >= 900L) {
+        if (elapsed >= sampleWindow) {
             double distance = state.sample.distance(to);
             state.reset(to, now);
             // Large discontinuities are teleports or knockback, not speed hacks.
@@ -789,7 +898,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
             double speed = distance * 1000.0 / Math.max(1L, elapsed);
             PotionEffect speedEffect = p.getPotionEffect(PotionEffectType.SPEED);
-            double allowed = 9.0 + (speedEffect == null ? 0.0 : (speedEffect.getAmplifier() + 1) * 1.5);
+            double latencyAllowance = ping >= 250 ? 4.0 : ping >= 150 ? 2.0 : ping >= 100 ? 1.0 : 0.0;
+            double allowed = 9.0 + latencyAllowance + (speedEffect == null ? 0.0 : (speedEffect.getAmplifier() + 1) * 1.5);
             // Knockback can create a legitimate short burst; leave it to vanilla movement handling.
             if (speed > allowed && p.getVelocity().length() < 1.2)
                 flagMovement(p, state, "SPEED", String.format(Locale.ROOT, "%.1f blocks/s", speed));
@@ -1630,6 +1740,22 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         config.set(root + ".yaw", loc.getYaw());
         config.set(root + ".pitch", loc.getPitch());
     }
+
+    private static final class WorldPerformanceBaseline {
+        final int viewDistance, simulationDistance, sendViewDistance;
+        final EnumMap<SpawnCategory, Integer> spawnLimits;
+        final EnumMap<SpawnCategory, Long> spawnIntervals;
+        WorldPerformanceBaseline(int viewDistance, int simulationDistance, int sendViewDistance,
+                EnumMap<SpawnCategory, Integer> spawnLimits, EnumMap<SpawnCategory, Long> spawnIntervals) {
+            this.viewDistance = viewDistance;
+            this.simulationDistance = simulationDistance;
+            this.sendViewDistance = sendViewDistance;
+            this.spawnLimits = spawnLimits;
+            this.spawnIntervals = spawnIntervals;
+        }
+    }
+
+    private record PlayerDistanceBaseline(int viewDistance, int simulationDistance, int sendViewDistance) {}
 
     private static final class AntiCheatState {
         Location sample;
