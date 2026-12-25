@@ -52,8 +52,11 @@ final class ConfigCache {
         ConfigurationSection expectedSection = config.getConfigurationSection("visual.fonts.server.expected-sha256");
         if (expectedSection != null) for (String version : expectedSection.getKeys(false)) {
             String digest = expectedSection.getString(version, "").trim();
-            if (!digest.isEmpty() && !digest.matches("(?i)[a-f0-9]{64}"))
-                throw new IllegalArgumentException("SHA-256 inválido para resource pack " + version);
+            if (!digest.isEmpty() && !digest.matches("(?i)[a-f0-9]{64}")) {
+                plugin.getLogger().warning("SHA-256 inválido para resource pack " + version
+                    + "; valor ignorado. Informe exatamente 64 caracteres hexadecimais ou deixe vazio.");
+                continue;
+            }
             if (!digest.isEmpty()) expected.put(version, digest.toLowerCase(Locale.ROOT));
         }
         resourcePackExpectedSha256 = Map.copyOf(expected);
