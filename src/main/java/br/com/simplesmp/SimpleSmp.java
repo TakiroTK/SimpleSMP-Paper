@@ -494,23 +494,23 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (pr.frozen) text = "§b❄ CONGELADO PARA TELAGEM — AGUARDE A STAFF ❄";
             p.sendActionBar(text);
         }
-        String title;
-        if ((theme.equals("eclipse") || theme.equals("crimson")) && !eventNameIsEmpty()) title = "§4§l🩸 ECLIPSE CARMESIM 🩸";
-        else if ("eclipse".equals(logo)) title = "§4§l⚔ CARMESIM ROYAL ⚔";
-        else if ("arcane".equals(logo)) title = "§5§l❖ ARCANO & OURO ❖";
-        else title = "§6§l♛ SIMPLESMP ♛";
         String frame = themeFrameColor();
-        String header = "\n" + "§4✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
-                + "§7" + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
+        String title;
+        if (!eventNameIsEmpty()) title = frame + "§l✦ " + gradientLegacy(stylize(eventName, font), theme) + " ✦";
+        else if ("eclipse".equals(logo)) title = frame + "§l⚔ " + gradientLegacy(stylize("CARMESIM ROYAL", font), theme) + " ⚔";
+        else if ("arcane".equals(logo)) title = frame + "§l❖ " + gradientLegacy(stylize("ARCANO & OURO", font), theme) + " ❖";
+        else title = frame + "§l♛ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ♛";
+        String header = "\n" + frame + "✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
+                + frame + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
         String banner = eventBanner();
         if (banner != null) header += frame + banner + "\n";
         header += frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯";
         String pingColor = p.getPing() <= 70 ? "§a" : p.getPing() <= 150 ? "§6" : "§c";
         String footer = "\n" + frame + "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n"
-                + "§6♛ Online " + "§f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
-                + "  §8•  §6⚡ Ping " + pingColor + p.getPing() + "ms\n"
-                + "§6⚙ TPS §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + "\n"
-                + "§6✦ ◈  " + frame + "⎯⎯⎯⎯⎯⎯⎯⎯  §6❖ ◈ ✦";
+                + frame + "♛ " + stylize("Online", font) + " §f" + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers()
+                + "  §8•  " + frame + "⚡ " + stylize("Ping", font) + " " + pingColor + p.getPing() + "ms\n"
+                + frame + "⚙ " + stylize("TPS", font) + " §f" + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]) + "\n"
+                + "§6✦ ◈  " + frame + "⎯⎯⎯⎯⎯⎯⎯⎯  " + frame + "❖ ◈ ✦";
         p.setPlayerListHeader(header);
         p.setPlayerListFooter(footer);
         if (pr.vanished) {
