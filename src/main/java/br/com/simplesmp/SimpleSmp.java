@@ -392,7 +392,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.sendTitle(gradientLegacy("BEM-VINDO", theme), "§aSessão autenticada com sucesso!", 5, 45, 15);
         p.sendMessage(PREFIX + "Bem-vindo de volta!");
         p.sendMessage(PREFIX + "Abra a Central com /menu ou veja /ajuda.");
-        if (p.isOp() && passwordVerified.contains(p.getUniqueId())) verifiedStaff.add(p.getUniqueId());
     }
 
     boolean isBlocked(Player p) {
@@ -491,8 +490,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (pr.passwordHash == null) {
             lock(p);
         } else if (p.hasPermission("simplesmp.staff")) {
-            if (remembered && trustedOperators.contains(id)) {
-                authenticated.add(id);
+            if (remembered && trustedOperators.contains(id) && pr.pinHash != null) {
+                passwordVerified.add(id);
                 lock(p);
             } else {
                 lock(p);
