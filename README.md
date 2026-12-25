@@ -1,16 +1,16 @@
 # SimpleSMP Paper
 
-Port Java do plugin SimpleSMP para Paper 1.21.4+, substituindo a integração PumpkinMC/WASM por Bukkit/Paper APIs.
+Port Java do plugin SimpleSMP para Paper 26.1+, substituindo a integração PumpkinMC/WASM por Bukkit/Paper APIs.
 
 ## Compilar
 
-Requer Java 26.3 ou superior no servidor e Maven para compilar. O workflow usa o JDK 27 mais recente disponível e gera bytecode Java 26 (`--release 26`):
+Requer Java 25 ou superior e Maven. O plugin gera bytecode Java 25 e declara `api-version: 26.1`. O workflow compila a matriz Paper 26.1.2, 26.2, 26.3 e Paper 26.4.1-rc-4:
 
 ```sh
-mvn test
+mvn verify
 ```
 
-O JAR fica em `target/simplesmp-paper-1.0.0.jar`. Use-o em `plugins/` de um servidor Paper executado com Java 26.3 ou superior.
+O JAR fica em `target/simplesmp-paper-1.0.1.jar`. Use-o em `plugins/` de um servidor Paper. A versão 26.4 ainda é uma build candidata de desenvolvimento (RC), não uma versão estável.
 
 ## Recursos portados
 

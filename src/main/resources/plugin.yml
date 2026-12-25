@@ -1,7 +1,7 @@
 name: SimpleSMP
-version: 1.0.0
+version: 1.0.1
 main: br.com.simplesmp.SimpleSmp
-api-version: '1.21'
+api-version: '26.1'
 description: Suite SimpleSMP portada para Paper
 author: SimpleSMP
 commands:
