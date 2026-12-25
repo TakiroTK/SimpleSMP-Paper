@@ -1281,13 +1281,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void playThemeEffect(Player p) {
         if (!sounds) return;
         Sound sound = switch (theme) {
-            case "crimson", "rose" -> Sound.BLOCK_BEACON_POWER_SELECT;
-            case "obsidian", "midnight" -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
+            case "scarlet", "crimson", "eclipse" -> Sound.BLOCK_BEACON_POWER_SELECT;
+            case "obsidian", "royal" -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
             case "gold" -> Sound.BLOCK_NOTE_BLOCK_BELL;
             case "amethyst" -> Sound.BLOCK_AMETHYST_BLOCK_CHIME;
-            case "ocean" -> Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE;
-            case "forest" -> Sound.BLOCK_AZALEA_LEAVES_HIT;
-            case "ice" -> Sound.BLOCK_GLASS_BREAK;
+            case "ash" -> Sound.BLOCK_NOTE_BLOCK_BIT;
             default -> Sound.BLOCK_NOTE_BLOCK_BIT;
         };
         p.playSound(p.getLocation(), sound, 0.55f, 1.15f);
@@ -1298,44 +1296,29 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Material even;
         Material odd;
         switch (theme) {
-            case "crimson" -> {
-                corner = Material.REDSTONE_BLOCK;
+            case "scarlet", "crimson", "eclipse" -> {
+                corner = Material.MAGENTA_STAINED_GLASS_PANE;
                 even = Material.RED_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "eclipse", "amethyst" -> {
-                corner = Material.MAGENTA_STAINED_GLASS_PANE;
-                even = Material.PURPLE_STAINED_GLASS_PANE;
-                odd = Material.BLACK_STAINED_GLASS_PANE;
-            }
-            case "gold" -> {
+            case "gold", "gilded" -> {
                 corner = Material.YELLOW_STAINED_GLASS_PANE;
                 even = Material.ORANGE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "ash", "midnight", "obsidian" -> {
-                corner = Material.GRAY_STAINED_GLASS_PANE;
-                even = Material.RED_STAINED_GLASS_PANE;
+            case "amethyst", "purple" -> {
+                corner = Material.YELLOW_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "ocean", "ice" -> {
-                corner = Material.PRISMARINE_CRYSTALS;
-                even = Material.CYAN_STAINED_GLASS_PANE;
-                odd = Material.BLUE_STAINED_GLASS_PANE;
-            }
-            case "forest" -> {
-                corner = Material.MOSS_BLOCK;
-                even = Material.LIME_STAINED_GLASS_PANE;
-                odd = Material.GREEN_STAINED_GLASS_PANE;
-            }
-            case "rose" -> {
-                corner = Material.PINK_DYE;
-                even = Material.PINK_STAINED_GLASS_PANE;
-                odd = Material.RED_STAINED_GLASS_PANE;
+            case "ash", "crimsonash", "midnight" -> {
+                corner = Material.RED_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
+                odd = Material.GRAY_STAINED_GLASS_PANE;
             }
             default -> {
-                corner = Material.REDSTONE_BLOCK;
-                even = Material.RED_STAINED_GLASS_PANE;
+                corner = Material.YELLOW_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
         }
