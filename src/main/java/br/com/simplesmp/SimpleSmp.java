@@ -1298,6 +1298,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return "SMP-" + hex(digest).substring(0, 8).toUpperCase(Locale.ROOT);
     }
 
+    boolean needsRehash(String stored) {
+        if (stored == null) return false;
+        String[] parts = stored.split("\\$", -1);
+        try { return parts.length != 4 || !parts[0].equals("pbkdf2") || Integer.parseInt(parts[1]) < PASSWORD_ITERATIONS; }
+        catch (NumberFormatException ex) { return true; }
+    }
+
     boolean verifySecret(String secret, String stored) {
         try {
             String[] parts = stored.split("\\$", -1);
