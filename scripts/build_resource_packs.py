@@ -62,10 +62,23 @@ def main():
             "Font key: simplesmp:ui. Includes Latin, Portuguese accents, digits and UI symbols.\n"
         )
         target = ROOT / f"pack-{version}.zip"
-        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, 9) as z:
-            for file in staging.rglob("*"):
+        # Stable ZIP metadata makes embedded and public mirror bytes identical.
+        with zipfile.ZipFile(target, "w") as z:
+            for file in sorted(staging.rglob("*")):
                 if file.is_file():
-                    z.write(file, file.relative_to(staging).as_posix())
+                    info = zipfile.ZipInfo(
+                        file.relative_to(staging).as_posix(),
+                        date_time=(2020, 1, 1, 0, 0, 0)
+                    )
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    info.create_system = 3
+                    info.external_attr = (0o100644 & 0xFFFF) << 16
+                    z.writestr(
+                        info,
+                        file.read_bytes(),
+                        compress_type=zipfile.ZIP_DEFLATED,
+                        compresslevel=9
+                    )
         for file in sorted(staging.rglob("*"), reverse=True):
             if file.is_file(): file.unlink()
             elif file.is_dir(): file.rmdir()
