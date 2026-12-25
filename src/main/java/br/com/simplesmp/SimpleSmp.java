@@ -133,7 +133,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     final VisualEngine visuals = new VisualEngine(this);
     final AuthFlow authFlow = new AuthFlow(this);
-    ConfigCache configCache;\n    ResourcePackServer resourcePackServer;
+    ConfigCache configCache;
+    ResourcePackServer resourcePackServer;
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
     final Set<UUID> passwordVerified = new HashSet<>();
@@ -210,6 +211,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         saveDefaultConfig();
         configCache = new ConfigCache(this);
+        resourcePackServer = new ResourcePackServer(this);
+        resourcePackServer.start();
+        visuals.prepareResourcePack();
         startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
@@ -219,6 +223,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (ticker != null) ticker.cancel();
+        if (resourcePackServer != null) resourcePackServer.close();
         saveData();
     }
 
