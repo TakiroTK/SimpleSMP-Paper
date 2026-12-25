@@ -99,7 +99,7 @@ final class VisualEngine {
                 + p.accent + "♛ " + font("ONLINE") + " " + p.text + Bukkit.getOnlinePlayers().size()
                 + "/" + Bukkit.getMaxPlayers() + p.muted + "  •  " + p.accent + "⚡ " + font("PING")
                 + " " + pingColor + player.getPing() + "ms\n" + p.accent + "◉ " + font("TPS")
-                + " " + p.text + String.format(Locale.ROOT, "%.1f", plugin.currentTps());
+                + " " + p.text + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]);
         player.sendPlayerListHeaderAndFooter(header, footer);
     }
 
