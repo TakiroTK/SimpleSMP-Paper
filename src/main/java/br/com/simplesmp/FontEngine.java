@@ -1,53 +1,47 @@
 package br.com.simplesmp;
 
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-
 import java.util.Locale;
 
-/**
- * Selects a real client-side bitmap family from the required SimpleSMP pack.
- * All families share the same glyph map and natural-width metrics.
- */
+/** Unicode typography ported from PumpkinMC; no client resource pack is required. */
 final class FontEngine {
-    private static final Key UI_FONT = Key.key("simplesmp", "ui");
-    private static final Key ELEGANT_FONT = Key.key("simplesmp", "elegant");
-    private static final Key MONO_FONT = Key.key("simplesmp", "mono");
-    private static final Key TECHNO_FONT = Key.key("simplesmp", "techno");
-    private static final Key CLEAN_FONT = Key.key("simplesmp", "clean");
-    private static final Key ITALIC_FONT = Key.key("simplesmp", "italic");
-    private static final Key SERIF_FONT = Key.key("simplesmp", "serif");
     private final SimpleSmp plugin;
-
     FontEngine(SimpleSmp plugin) { this.plugin = plugin; }
 
     String transform(String input) {
-        return input == null ? "" : input;
+        if (input == null || input.isEmpty()) return "";
+        String id = plugin.font == null ? "smallcaps" : plugin.font.toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder(input.length());
+        input.codePoints().forEach(cp -> out.appendCodePoint(map(cp,id)));
+        return out.toString();
     }
 
-    private Key selectedFont() {
-        String id = plugin.font == null ? "pixel" : plugin.font.toLowerCase(Locale.ROOT);
-        return switch (id) {
-            case "elegant" -> ELEGANT_FONT;
-            case "mono", "monospace" -> MONO_FONT;
-            case "techno", "bold", "smallcaps" -> TECHNO_FONT;
-            case "clean", "normal", "custom" -> CLEAN_FONT;
-            case "italic" -> ITALIC_FONT;
-            case "serif", "runic" -> SERIF_FONT;
-            default -> UI_FONT; // pixel and legacy bitmap settings
+    private static int map(int cp,String id) {
+        if (id.equals("clean") || id.equals("normal") || id.equals("custom") || id.equals("pixel") || id.equals("bitmap")) return cp;
+        if (id.equals("runic") || id.equals("gothic") || id.equals("serif") || id.equals("elegant")) {
+            if(cp>='A'&&cp<='Z') return 0x1D56C+(cp-'A');
+            if(cp>='a'&&cp<='z') return 0x1D586+(cp-'a');
+            return cp;
+        }
+        if (id.equals("bold") || id.equals("serifbold") || id.equals("techno") || id.equals("smallcaps")) {
+            if(cp>='A'&&cp<='Z') return 0x1D400+(cp-'A');
+            if(cp>='a'&&cp<='z') return 0x1D41A+(cp-'a');
+            if(cp>='0'&&cp<='9') return 0x1D7CE+(cp-'0');
+            return cp;
+        }
+        if (id.equals("mono") || id.equals("monospace") || id.equals("italic")) return cp;
+        return switch(Character.toLowerCase(cp)) {
+            case 'a'->'ᴀ';case 'b'->'ʙ';case 'c'->'ᴄ';case 'd'->'ᴅ';case 'e'->'ᴇ';
+            case 'f'->'ғ';case 'g'->'ɢ';case 'h'->'ʜ';case 'i'->'ɪ';case 'j'->'ᴊ';
+            case 'k'->'ᴋ';case 'l'->'ʟ';case 'm'->'ᴍ';case 'n'->'ɴ';case 'o'->'ᴏ';
+            case 'p'->'ᴘ';case 'q'->'ǫ';case 'r'->'ʀ';case 's'->'s';case 't'->'ᴛ';
+            case 'u'->'ᴜ';case 'v'->'ᴠ';case 'w'->'ᴡ';case 'x'->'x';case 'y'->'ʏ';
+            case 'z'->'ᴢ';default->cp;
         };
     }
 
     Component component(String input) {
-        return LegacyComponentSerializer.legacySection()
-            .deserialize(input == null ? "" : input)
-            .font(selectedFont());
-    }
-
-    void generatePack() { }
-    void forget(org.bukkit.entity.Player player) { }
-    void offerPack(org.bukkit.entity.Player player) {
-        if (plugin.resourcePackServer != null) plugin.resourcePackServer.offerPack(player);
+        return LegacyComponentSerializer.legacySection().deserialize(input == null ? "" : input);
     }
 }
