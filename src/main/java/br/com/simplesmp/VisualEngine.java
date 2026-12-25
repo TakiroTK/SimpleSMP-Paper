@@ -35,13 +35,13 @@ final class VisualEngine {
         String id = plugin.theme == null ? "crimson" : plugin.theme.toLowerCase(Locale.ROOT);
         Palette base = THEMES.getOrDefault(id, THEMES.get("crimson"));
         if (!id.equals("custom")) return base;
-        org.bukkit.configuration.ConfigurationSection section = plugin.getConfig().getConfigurationSection("visual.custom");
-        if (section == null) return base;
-        return new Palette(color(section.getString("primary"), base.primary),
-                color(section.getString("accent"), base.accent),
-                color(section.getString("highlight"), base.highlight),
-                color(section.getString("text"), base.text),
-                color(section.getString("muted"), base.muted));
+        ConfigCache cache = plugin.configCache;
+        if (cache == null) return base;
+        return new Palette(color(cache.customPrimary, base.primary),
+                color(cache.customAccent, base.accent),
+                color(cache.customHighlight, base.highlight),
+                color(cache.customText, base.text),
+                color(cache.customMuted, base.muted));
     }
 
     String font(String input) {
