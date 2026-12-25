@@ -140,7 +140,7 @@ final class FontEngine {
         if (config == null) return;
         String url = config.resourcePackUrl == null ? "" : config.resourcePackUrl.trim();
         if (url.isBlank() && plugin.resourcePackServer != null) url = plugin.resourcePackServer.publicUrl();
-        if (url.isBlank()) return;
+        if (url.isBlank() || !packSent.add(player.getUniqueId())) return;
         try {
             if (!url.startsWith("https://")) throw new IllegalArgumentException("A URL de distribuição do resource pack deve usar HTTPS.");
             if (generatedPackHash == null) {
