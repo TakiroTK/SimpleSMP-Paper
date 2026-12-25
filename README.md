@@ -187,3 +187,8 @@ visual:
 Depois de reiniciar o plugin, aplique com `/theme pumpkin`. Os temas padrão continuam disponíveis; paletas novas são carregadas em um snapshot de configuração e não são consultadas repetidamente em loops de renderização.
 
 O mecanismo de fontes converte alfabetos Unicode por code point, preservando pares substitutos, códigos de cor legacy e caracteres sem equivalente. A disponibilidade dos glifos depende da fonte instalada no cliente. Este modo não envia resource packs.
+
+
+## Recursos visuais externos
+
+Artes oficiais, logotipo, ícone, banner e previews de temas ficam no repositório privado [SimpleSMP-Resources](https://github.com/TakiroTK/SimpleSMP-Resources). Eles são recursos de branding/documentação em SVG. O plugin Paper não carrega SVG como textura de HUD/TAB diretamente; para exibição dentro do cliente, os recursos precisam ser convertidos para PNG e empacotados em um resource pack com metadados compatíveis com a versão exata do Minecraft. O modo Unicode sem pacote permanece como fallback.
