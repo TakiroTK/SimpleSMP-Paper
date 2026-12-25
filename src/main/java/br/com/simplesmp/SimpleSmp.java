@@ -26,6 +26,8 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
@@ -43,6 +45,9 @@ import org.bukkit.scheduler.BukkitTask;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -139,6 +144,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     final Map<UUID, String> lastMessage = new HashMap<>();
     final Map<UUID, UUID> lastReply = new HashMap<>();
     final Map<UUID, String> guiTypes = new HashMap<>();
+    final Map<UUID, Inventory> guiInventories = new HashMap<>();
     final Map<UUID, String> guiTargets = new HashMap<>();
     final Map<UUID, Boolean> savedVanish = new HashMap<>();
     final Map<String, Integer> pendingEvent = new HashMap<>();
@@ -148,7 +154,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String passSecret;
     Location spawn;
     Location eventSpawn;
-    String theme = "obsidian";
+    String theme = "crimson";
     String font = "smallcaps";
     String logo = "simple";
     boolean maintenance;
@@ -277,14 +283,18 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             g.rivals.addAll(sec.getStringList("rivals"));
             guilds.put(key, g);
         }
-        theme = data.getString("settings.theme", "obsidian");
+        theme = data.getString("settings.theme", "crimson");
+        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash").contains(theme)) theme = "crimson";
         font = data.getString("settings.font", "smallcaps");
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
         chatLocked = data.getBoolean("settings.chat-locked");
         sounds = data.getBoolean("settings.sounds", true);
         slowChat = data.getInt("settings.slow-chat");
-        trustedOperators.addAll(data.getStringList("security.trusted-ops").stream().map(UUID::fromString).toList());
+        for (String trusted : data.getStringList("security.trusted-ops")) {
+            try { trustedOperators.add(UUID.fromString(trusted)); }
+            catch (IllegalArgumentException ex) { getLogger().warning("Ignorando UUID inválido em security.trusted-ops: " + trusted); }
+        }
         if (encodedSalt.isEmpty() || savedPassSecret.isEmpty()) saveData();
     }
 
@@ -345,9 +355,19 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         out.set("settings.chat-locked", chatLocked);
         out.set("settings.sounds", sounds);
         out.set("settings.slow-chat", slowChat);
-        try { out.save(dataFile); }
-        catch (IOException ex) { getLogger().severe("Não foi possível salvar data.yml: " + ex.getMessage()); }
-        data = out;
+        try {
+            File temporaryFile = new File(getDataFolder(), "data.yml.tmp");
+            Files.writeString(temporaryFile.toPath(), out.saveToString(), StandardCharsets.UTF_8);
+            try {
+                Files.move(temporaryFile.toPath(), dataFile.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temporaryFile.toPath(), dataFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            data = out;
+        } catch (IOException ex) {
+            getLogger().severe("Não foi possível salvar data.yml com segurança: " + ex.getMessage());
+        }
     }
 
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
@@ -385,7 +405,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.sendTitle(gradientLegacy("BEM-VINDO", theme), "§aSessão autenticada com sucesso!", 5, 45, 15);
         p.sendMessage(PREFIX + "Bem-vindo de volta!");
         p.sendMessage(PREFIX + "Abra a Central com /menu ou veja /ajuda.");
-        if (p.isOp() && passwordVerified.contains(p.getUniqueId())) verifiedStaff.add(p.getUniqueId());
     }
 
     boolean isBlocked(Player p) {
@@ -441,12 +460,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             p.sendActionBar(text);
         }
         String title;
-        if (theme.equals("eclipse") && !eventNameIsEmpty()) title = "§c§l🩸 ECLIPSE ESCARLATE 🩸";
-        else if ("eclipse".equals(logo)) title = "§c§l⚔ ECLIPSE ROYAL ⚔";
+        if ((theme.equals("eclipse") || theme.equals("crimson")) && !eventNameIsEmpty()) title = "§4§l🩸 ECLIPSE CARMESIM 🩸";
+        else if ("eclipse".equals(logo)) title = "§4§l⚔ CARMESIM ROYAL ⚔";
         else if ("arcane".equals(logo)) title = "§5§l❖ ARCANO & OURO ❖";
         else title = "§6§l♛ SIMPLESMP ♛";
         String frame = themeFrameColor();
-        String header = "\n" + "§6✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
+        String header = "\n" + "§4✦ ◈ ❖  " + title + "  ❖ ◈ ✦\n"
                 + "§7" + stylize("SMP • Clãs • Economia • Eventos", font) + "\n";
         String banner = eventBanner();
         if (banner != null) header += frame + banner + "\n";
@@ -484,8 +503,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (pr.passwordHash == null) {
             lock(p);
         } else if (p.hasPermission("simplesmp.staff")) {
-            if (remembered && trustedOperators.contains(id)) {
-                authenticated.add(id);
+            if (remembered && trustedOperators.contains(id) && pr.pinHash != null) {
+                passwordVerified.add(id);
                 lock(p);
             } else {
                 lock(p);
@@ -511,7 +530,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         savedGameModes.remove(id);
         lastChat.remove(id);
         lastMessage.remove(id);
+        lastReply.remove(id);
+        lastLocations.remove(id);
         tpaRequests.remove(id);
+        guildInvites.remove(id);
+        guiTypes.remove(id);
+        guiInventories.remove(id);
+        guiTargets.remove(id);
+        savedVanish.remove(id);
         saveData();
     }
 
@@ -593,8 +619,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (chatLocked && !p.hasPermission("simplesmp.staff")) { p.sendMessage("§cChat travado pela equipe."); return; }
         if (message.isBlank() || message.length() > 220) { p.sendMessage("§cMensagem vazia ou maior que 220 caracteres."); return; }
         long now = System.currentTimeMillis();
-        long gap = Math.max(1, slowChat) * 900L;
-        if (now - lastChat.getOrDefault(p.getUniqueId(), 0L) < gap) { p.sendMessage("§cAguarde antes de falar novamente."); return; }
+        long gap = Math.max(0, slowChat) * 1_000L;
+        if (gap > 0 && now - lastChat.getOrDefault(p.getUniqueId(), 0L) < gap) {
+            p.sendMessage("§cAguarde antes de falar novamente.");
+            return;
+        }
         if (message.trim().equalsIgnoreCase(lastMessage.get(p.getUniqueId())) && message.trim().length() >= 6) {
             p.sendMessage("§cNão repita a mesma mensagem."); return;
         }
@@ -625,7 +654,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         String menu = guiTypes.get(p.getUniqueId());
-        if (menu == null) return;
+        if (menu == null || guiInventories.get(p.getUniqueId()) != event.getView().getTopInventory()) return;
         if (menu.equals("vault")) {
             event.setCancelled(true);
             handleVaultClick(p, event);
@@ -675,10 +704,28 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             saveData();
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
-            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "eclipse"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
+            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
             if (picked != null) { theme = picked; saveData(); p.sendMessage(PREFIX + "Tema alterado: " + picked); openThemes(p); }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
+        }
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player p)) return;
+        Inventory tracked = guiInventories.get(p.getUniqueId());
+        if (tracked != null && tracked == event.getView().getTopInventory()) event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        if (!(event.getPlayer() instanceof Player p)) return;
+        UUID id = p.getUniqueId();
+        if (guiInventories.get(id) == event.getInventory()) {
+            guiInventories.remove(id);
+            guiTypes.remove(id);
+            guiTargets.remove(id);
         }
     }
 
@@ -734,14 +781,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         viewer.getInventory().setItem(playerSlot, null);
         top.setItem(freeSlot, ownerProfile.vault[freeSlot].clone());
         saveData();
-    }
-
-    @EventHandler
-    public void onInventoryClose(org.bukkit.event.inventory.InventoryCloseEvent event) {
-        if (event.getPlayer() instanceof Player p) {
-            guiTypes.remove(p.getUniqueId());
-            guiTargets.remove(p.getUniqueId());
-        }
     }
 
     private void grant(Player p, long coins, long xp, long multiplier) {
@@ -907,8 +946,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     void openThemes(Player p) {
         Inventory inv = createMenu(p, "themes", 27, "§5🎨 Temas SimpleSMP 🎨", null);
         decorate(inv);
-        put(inv, 10, Material.NETHER_STAR, "§6Obsidiana Real (Padrão)" + ("obsidian".equals(theme) ? " §a✔" : ""));
-        put(inv, 11, Material.RED_NETHER_BRICKS, "§cEclipse Escarlate" + ("eclipse".equals(theme) ? " §a✔" : ""));
+        put(inv, 10, Material.NETHER_STAR, "§8Obsidiana Real" + ("obsidian".equals(theme) ? " §a✔" : ""));
+        put(inv, 11, Material.RED_NETHER_BRICKS, "§4§lCarmesim Imperial" + ("crimson".equals(theme) ? " §a✔" : ""));
         put(inv, 13, Material.GOLD_BLOCK, "§6Sombra Dourada" + ("gold".equals(theme) ? " §a✔" : ""));
         put(inv, 15, Material.AMETHYST_SHARD, "§5Ametista & Sangue" + ("amethyst".equals(theme) ? " §a✔" : ""));
         put(inv, 16, Material.REDSTONE_BLOCK, "§cCinza & Carmesim" + ("ash".equals(theme) ? " §a✔" : ""));
@@ -926,10 +965,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private Inventory createMenu(Player p, String type, int size, String title, String target) {
-        guiTypes.put(p.getUniqueId(), type);
-        if (target != null) guiTargets.put(p.getUniqueId(), target);
-        else guiTargets.remove(p.getUniqueId());
-        return Bukkit.createInventory(p, size, title);
+        Inventory inventory = Bukkit.createInventory(p, size, title);
+        UUID id = p.getUniqueId();
+        guiTypes.put(id, type);
+        guiInventories.put(id, inventory);
+        if (target != null) guiTargets.put(id, target);
+        else guiTargets.remove(id);
+        return inventory;
     }
 
     private void decorate(Inventory inv) {
@@ -937,6 +979,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Material even;
         Material odd;
         switch (theme) {
+            case "crimson" -> {
+                corner = Material.REDSTONE_BLOCK;
+                even = Material.RED_STAINED_GLASS_PANE;
+                odd = Material.BLACK_STAINED_GLASS_PANE;
+            }
             case "eclipse" -> {
                 corner = Material.MAGENTA_STAINED_GLASS_PANE;
                 even = Material.RED_STAINED_GLASS_PANE;
@@ -948,13 +995,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
             case "ash" -> {
-                corner = Material.RED_STAINED_GLASS_PANE;
-                even = Material.PURPLE_STAINED_GLASS_PANE;
-                odd = Material.GRAY_STAINED_GLASS_PANE;
+                corner = Material.GRAY_STAINED_GLASS_PANE;
+                even = Material.RED_STAINED_GLASS_PANE;
+                odd = Material.BLACK_STAINED_GLASS_PANE;
             }
             default -> {
-                corner = Material.YELLOW_STAINED_GLASS_PANE;
-                even = Material.PURPLE_STAINED_GLASS_PANE;
+                corner = Material.REDSTONE_BLOCK;
+                even = Material.RED_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
         }
@@ -988,13 +1035,24 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             pr.balance = saturatingAdd(pr.balance, price);
         } else {
             if (pr.balance < price) { p.sendMessage("§cSaldo insuficiente. Custa $" + price + "."); return; }
-            ItemStack stack = new ItemStack(material, quantity);
-            if (!p.getInventory().addItem(stack).isEmpty()) { p.sendMessage("§cInventário cheio."); return; }
+            if (!canFit(p, material, quantity)) { p.sendMessage("§cInventário sem espaço suficiente."); return; }
+            p.getInventory().addItem(new ItemStack(material, quantity));
             pr.balance -= price;
         }
         saveData();
         p.sendMessage(PREFIX + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
         openShop(p, sell);
+    }
+
+    private boolean canFit(Player p, Material material, int count) {
+        int remaining = count;
+        int max = material.getMaxStackSize();
+        for (ItemStack stack : p.getInventory().getStorageContents()) {
+            if (stack == null || stack.getType().isAir()) remaining -= max;
+            else if (stack.getType() == material) remaining -= Math.max(0, max - stack.getAmount());
+            if (remaining <= 0) return true;
+        }
+        return false;
     }
 
     private boolean removeItems(Player p, Material material, int count) {
@@ -1033,9 +1091,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void openInvsee(Player staff, Player target) {
-        guiTypes.put(staff.getUniqueId(), "invsee");
-        guiTargets.put(staff.getUniqueId(), target.getName());
         Inventory inv = Bukkit.createInventory(staff, 45, "§5InvSee: " + target.getName());
+        guiTypes.put(staff.getUniqueId(), "invsee");
+        guiInventories.put(staff.getUniqueId(), inv);
+        guiTargets.put(staff.getUniqueId(), target.getName());
         for (int i = 0; i < 36; i++) inv.setItem(i, target.getInventory().getItem(i));
         for (int i = 0; i < 4; i++) inv.setItem(36 + i, target.getInventory().getArmorContents()[i]);
         inv.setItem(40, target.getInventory().getItemInOffHand());
@@ -1102,10 +1161,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String gradientLegacy(String text, String themeName) {
         String[] colors = switch (themeName) {
-            case "eclipse" -> new String[]{"§c", "§d", "§c", "§5"};
+            case "eclipse", "crimson" -> new String[]{"§4", "§c", "§c", "§6"};
             case "gold" -> new String[]{"§6", "§e", "§c", "§6"};
             case "amethyst", "purple" -> new String[]{"§5", "§d", "§c", "§6"};
-            case "ash", "crimson" -> new String[]{"§c", "§5", "§6", "§7"};
+            case "ash" -> new String[]{"§8", "§7", "§c", "§4"};
             default -> new String[]{"§c", "§d", "§5", "§6"};
         };
         StringBuilder out = new StringBuilder();
@@ -1119,7 +1178,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String themeFrameColor() {
         return switch (theme) {
-            case "eclipse" -> "§8";
+            case "eclipse", "crimson" -> "§4";
             case "gold" -> "§8";
             case "amethyst" -> "§8";
             case "ash" -> "§8";

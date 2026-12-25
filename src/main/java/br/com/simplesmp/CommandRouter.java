@@ -62,9 +62,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "home" -> home(sender, args);
                 case "delhome" -> delHome(sender, args);
                 case "homes" -> { Player p = authed(sender); sender.sendMessage("§6Homes: " + String.join(", ", plugin.profile(p).homes.keySet())); }
-                case "setwarp" -> { verifiedStaff(sender); need(args, 1, "/setwarp <nome>"); plugin.warps.put(args[0].toLowerCase(Locale.ROOT), player(sender).getLocation().clone()); plugin.saveData(); sender.sendMessage("§aWarp salva."); }
-                case "warp" -> { authed(sender); need(args, 1, "/warp <nome>"); plugin.teleport(player(sender), plugin.warps.get(args[0].toLowerCase(Locale.ROOT))); }
-                case "delwarp" -> { verifiedStaff(sender); need(args, 1, "/delwarp <nome>"); plugin.warps.remove(args[0].toLowerCase(Locale.ROOT)); plugin.saveData(); sender.sendMessage("§aWarp removida."); }
+                case "setwarp" -> { verifiedStaff(sender); need(args, 1, "/setwarp <nome>"); plugin.warps.put(safeKey(args[0], "warp"), player(sender).getLocation().clone()); plugin.saveData(); sender.sendMessage("§aWarp salva."); }
+                case "warp" -> { authed(sender); need(args, 1, "/warp <nome>"); Location destination = plugin.warps.get(safeKey(args[0], "warp")); if (destination == null) throw new UserError("Warp não encontrada."); plugin.teleport(player(sender), destination); }
+                case "delwarp" -> { verifiedStaff(sender); need(args, 1, "/delwarp <nome>"); if (plugin.warps.remove(safeKey(args[0], "warp")) == null) throw new UserError("Warp não encontrada."); plugin.saveData(); sender.sendMessage("§aWarp removida."); }
                 case "warps" -> { authed(sender); sender.sendMessage("§6Warps: " + String.join(", ", plugin.warps.keySet())); }
                 case "tpa" -> tpa(sender, args, false);
                 case "tpahere" -> tpa(sender, args, true);
@@ -220,9 +220,14 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.authenticated.add(p.getUniqueId());
             plugin.unlock(p);
             sender.sendMessage("§6Código de recuperação (anote): §e" + java.util.HexFormat.of().formatHex(raw));
-        } else if (plugin.verifySecret(args[0], pr.pinHash) || (pr.recoveryHash != null && plugin.verifySecret(args[0], pr.recoveryHash))) {
+        } else if (plugin.verifySecret(args[0], pr.pinHash)) {
             plugin.verifiedStaff.add(p.getUniqueId());
             plugin.unlock(p);
+        } else if (pr.recoveryHash != null && plugin.verifySecret(args[0], pr.recoveryHash)) {
+            pr.recoveryHash = null;
+            plugin.verifiedStaff.add(p.getUniqueId());
+            plugin.unlock(p);
+            sender.sendMessage("§eCódigo de recuperação utilizado e invalidado. Gere um novo em caso de necessidade.");
         } else {
             plugin.record(p.getName() + " | Falha 2FA");
             throw new UserError("PIN ou código de recuperação inválido.");
@@ -358,10 +363,14 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void acceptGuild(Player p, String[] args) {
         need(args, 2, "/clan aceitar <TAG>");
         if (plugin.guildOf(p.getUniqueId()) != null) throw new UserError("Você já está em um clã.");
-        SimpleSmp.GuildInvite invite = plugin.guildInvites.remove(p.getUniqueId());
-        if (invite == null || invite.expiresAt < System.currentTimeMillis()) throw new UserError("Sem convite válido.");
+        SimpleSmp.GuildInvite invite = plugin.guildInvites.get(p.getUniqueId());
+        if (invite == null || invite.expiresAt < System.currentTimeMillis()) {
+            plugin.guildInvites.remove(p.getUniqueId());
+            throw new UserError("Sem convite válido.");
+        }
         String key = invite.guildKey;
         if (!key.equalsIgnoreCase(args[1])) throw new UserError("Seu convite é de outro clã.");
+        plugin.guildInvites.remove(p.getUniqueId());
         SimpleSmp.Guild g = plugin.guilds.get(key);
         if (g == null || g.members.size() >= 15) throw new UserError("Clã não existe ou está cheio.");
         g.members.add(p.getUniqueId());
@@ -459,10 +468,18 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         SimpleSmp.Guild g = requireGuild(p);
         if (!g.canManage(p.getUniqueId())) throw new UserError("Só Líder/Oficial pode alterar relações.");
         String tag = args[1].toUpperCase(Locale.ROOT);
-        if (ally) { g.rivals.remove(tag); g.allies.add(tag); }
-        else { g.allies.remove(tag); g.rivals.add(tag); }
+        SimpleSmp.Guild target = plugin.guilds.get(tag.toLowerCase(Locale.ROOT));
+        if (target == null) throw new UserError("Clã não encontrado.");
+        if (target == g) throw new UserError("Um clã não pode definir relação consigo mesmo.");
+        if (ally) {
+            g.rivals.remove(target.tag); target.rivals.remove(g.tag);
+            g.allies.add(target.tag); target.allies.add(g.tag);
+        } else {
+            g.allies.remove(target.tag); target.allies.remove(g.tag);
+            g.rivals.add(target.tag); target.rivals.add(g.tag);
+        }
         plugin.saveData();
-        p.sendMessage("§6" + (ally ? "Aliado" : "Rival") + ": [" + tag + "]");
+        p.sendMessage("§6" + (ally ? "Aliado" : "Rival") + ": [" + target.tag + "]");
     }
 
     private void clanChat(CommandSender sender, String[] args) {
@@ -478,7 +495,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setHome(CommandSender sender, String[] args) {
         Player p = authed(sender);
-        String name = args.length == 0 ? "principal" : args[0].toLowerCase(Locale.ROOT);
+        String name = args.length == 0 ? "principal" : safeKey(args[0], "home");
         PlayerProfile pr = plugin.profile(p);
         int max = SimpleSmp.RANK_HOMES[rankIndex(pr.rank)];
         if (!pr.homes.containsKey(name) && pr.homes.size() >= max) throw new UserError("Limite de " + max + " homes para seu rank.");
@@ -489,7 +506,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void home(CommandSender sender, String[] args) {
         Player p = authed(sender);
-        String name = args.length == 0 ? "principal" : args[0].toLowerCase(Locale.ROOT);
+        String name = args.length == 0 ? "principal" : safeKey(args[0], "home");
         Location loc = plugin.profile(p).homes.get(name);
         if (loc == null) throw new UserError("Home inexistente.");
         plugin.teleport(p, loc);
@@ -498,7 +515,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void delHome(CommandSender sender, String[] args) {
         Player p = authed(sender);
         need(args, 1, "/delhome <nome>");
-        if (plugin.profile(p).homes.remove(args[0].toLowerCase(Locale.ROOT)) == null) throw new UserError("Home não encontrada.");
+        if (plugin.profile(p).homes.remove(safeKey(args[0], "home")) == null) throw new UserError("Home não encontrada.");
         plugin.saveData();
         sender.sendMessage("§aHome removida.");
     }
@@ -530,6 +547,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[0]);
         if (plugin.profile(p).muted) throw new UserError("Você está silenciado.");
         String msg = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+        if (msg.isBlank() || msg.length() > 220) throw new UserError("Mensagem vazia ou maior que 220 caracteres.");
         target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
         p.sendMessage("§5[PM p/ " + target.getName() + "] §d› §f" + msg);
         plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
@@ -540,10 +558,12 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void reply(CommandSender sender, String[] args) {
         Player p = authed(sender);
         need(args, 1, "/reply <mensagem>");
+        if (plugin.profile(p).muted) throw new UserError("Você está silenciado.");
         UUID id = plugin.lastReply.get(p.getUniqueId());
         Player target = id == null ? null : Bukkit.getPlayer(id);
         if (target == null) throw new UserError("Sem mensagem privada recente.");
         String msg = String.join(" ", args);
+        if (msg.isBlank() || msg.length() > 220) throw new UserError("Mensagem vazia ou maior que 220 caracteres.");
         target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
         p.sendMessage("§5[PM p/ " + target.getName() + "] §d› §f" + msg);
         plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
@@ -619,9 +639,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         PlayerProfile pr = plugin.profile(target.getUniqueId());
         long amount = Long.parseLong(args[2]);
         switch (args[0].toLowerCase(Locale.ROOT)) {
-            case "give", "add" -> pr.balance = SimpleSmp.saturatingAdd(pr.balance, amount);
-            case "take" -> pr.balance = Math.max(0, pr.balance - amount);
-            case "set" -> pr.balance = amount;
+            case "give", "add" -> { if (amount <= 0) throw new UserError("Valor deve ser positivo."); pr.balance = SimpleSmp.saturatingAdd(pr.balance, amount); }
+            case "take" -> { if (amount <= 0) throw new UserError("Valor deve ser positivo."); pr.balance = Math.max(0, pr.balance - amount); }
+            case "set" -> { if (amount < 0) throw new UserError("Saldo não pode ser negativo."); pr.balance = amount; }
             default -> throw new UserError("Use give, take ou set.");
         }
         plugin.saveData();
@@ -633,8 +653,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         ItemStack item = p.getInventory().getItemInMainHand();
         if (item.getType().isAir()) throw new UserError("Segure um item para vender.");
         String[] offer = Arrays.stream(SimpleSmp.OFFERS).filter(row -> row[0].equals(item.getType().name())).findFirst().orElse(null);
-        long base = offer == null ? item.getAmount() * 4L
-                : Math.max(Long.parseLong(offer[3]) * item.getAmount() / Long.parseLong(offer[1]), item.getAmount() * 3L);
+        if (offer == null) throw new UserError("Este item não faz parte do catálogo de venda.");
+        long base = Math.max(Long.parseLong(offer[3]) * item.getAmount() / Long.parseLong(offer[1]), item.getAmount() * 3L);
         item.setAmount(0);
         PlayerProfile pr = plugin.profile(p);
         long amount = Math.round(base * SimpleSmp.RANK_MULTIPLIER[rankIndex(pr.rank)]);
@@ -674,7 +694,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         verifiedStaff(sender);
         need(args, 2, "/setrank <jogador> <rank>");
         OfflinePlayer target = Bukkit.getOfflinePlayer(args[0]);
-        int index = rankIndex(args[1]);
+        int index = -1;
+        for (int i = 0; i < SimpleSmp.RANKS.length; i++) if (SimpleSmp.RANKS[i].equalsIgnoreCase(args[1])) { index = i; break; }
+        if (index < 0) throw new UserError("Rank inválido. Use: " + String.join(", ", SimpleSmp.RANKS));
         PlayerProfile pr = plugin.profile(target.getUniqueId());
         pr.rank = SimpleSmp.RANKS[index];
         plugin.saveData();
@@ -683,11 +705,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void theme(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/theme <obsidian|eclipse|gold|amethyst|ash>");
+        need(args, 1, "/theme <crimson|obsidian|eclipse|gold|amethyst|ash>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (!Set.of("obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson").contains(value))
             throw new UserError("Temas: obsidian, eclipse, gold, amethyst, ash.");
-        plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet" -> "eclipse"; case "gilded" -> "gold"; case "purple" -> "amethyst"; case "crimson" -> "ash"; default -> value; };
+        plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
         plugin.saveData();
         sender.sendMessage("§aTema: " + plugin.theme);
     }
@@ -913,6 +935,13 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.clan = null;
     }
 
+    private String safeKey(String input, String kind) {
+        String key = input.toLowerCase(Locale.ROOT);
+        if (key.length() > 24 || !key.matches("[a-z0-9_-]{1,24}"))
+            throw new UserError("Nome de " + kind + " inválido. Use letras, números, _ ou - (até 24 caracteres).");
+        return key;
+    }
+
     private int rankIndex(String rank) {
         for (int i = 0; i < SimpleSmp.RANKS.length; i++) if (SimpleSmp.RANKS[i].equalsIgnoreCase(rank)) return i;
         return 0;
@@ -936,7 +965,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private CommandSender staff(CommandSender sender) {
         if (!sender.hasPermission("simplesmp.staff")) throw new UserError("Sem permissão de equipe.");
-        if (sender instanceof Player p && !plugin.staffVerified(p)) throw new UserError("Conclua /login e /2fa antes.");
+        if (sender instanceof Player p && !plugin.staffVerified(p)) throw new UserError("Conclua /login e /2fa antes de acessar ferramentas da equipe.");
         return sender;
     }
 
@@ -957,7 +986,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("obsidian", "eclipse", "gold", "amethyst", "ash");
+            case "theme", "themes" -> List.of("crimson", "obsidian", "gold", "amethyst", "ash");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         };

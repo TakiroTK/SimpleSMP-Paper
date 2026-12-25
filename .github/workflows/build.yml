@@ -1,5 +1,8 @@
 name: Build SimpleSMP Paper
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main, master]
@@ -35,12 +38,61 @@ jobs:
         if: matrix.minecraft == '26.3'
         run: |
           mkdir -p dist
-          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.0.2.jar
+          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.0.3.jar
           cp README.md LICENSE dist/
-          (cd dist && sha256sum SimpleSMP-Paper-1.0.2.jar > SHA256SUMS)
-          (cd dist && zip -q SimpleSMP-Paper-1.0.2.zip SimpleSMP-Paper-1.0.2.jar README.md LICENSE SHA256SUMS)
+          (cd dist && sha256sum SimpleSMP-Paper-1.0.3.jar > SHA256SUMS)
+          (cd dist && zip -q SimpleSMP-Paper-1.0.3.zip SimpleSMP-Paper-1.0.3.jar README.md LICENSE SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: matrix.minecraft == '26.3'
         with:
-          name: SimpleSMP-Paper-1.0.2
-          path: dist/SimpleSMP-Paper-1.0.2.zip
+          name: SimpleSMP-Paper-1.0.3
+          path: dist/SimpleSMP-Paper-1.0.3.zip
+
+  release:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download validated release package
+        uses: actions/download-artifact@v4
+        with:
+          name: SimpleSMP-Paper-1.0.3
+          path: dist
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.3
+          name: SimpleSMP Paper 1.0.3 — Carmesim Imperial
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## Carmesim Imperial — visual overhaul e correções
+
+            O SimpleSMP Paper 1.0.3 consolida a identidade visual carmesim/escarlate e corrige problemas encontrados na revisão de menus, economia, autenticação e clãs.
+
+            ### Destaques
+            - Tema Carmesim Imperial como padrão, com painéis de inventário em vermelho escarlate e preto.
+            - Menus personalizados com rastreamento correto do inventário ativo, limpeza de estado ao fechar e bloqueio de arrastes indevidos.
+            - Loja verifica o espaço disponível antes de entregar itens, evitando compras parcialmente gratuitas.
+            - UUIDs inválidos em operadores confiáveis não interrompem a inicialização.
+            - Ferramentas staff exigem autenticação reforçada; códigos de recuperação 2FA são de uso único.
+            - Ajustes administrativos de economia validados e /sell restrito ao catálogo.
+            - Convites de clã preservados quando a TAG digitada está incorreta e relações entre clãs sincronizadas.
+            - Limpeza de estado temporário quando jogadores desconectam.
+
+            ### Requisitos
+            - Java 25+
+            - Paper 26.3 (build estável usado para empacotar)
+            - Compilações adicionais verificadas pelo CI para Paper 26.1.2, 26.2 e 26.4.1 Beta.
+
+            ### Instalação
+            1. Baixe o ZIP abaixo.
+            2. Extraia SimpleSMP-Paper-1.0.3.jar.
+            3. Coloque o JAR na pasta plugins/ do servidor Paper.
+            4. Inicie o servidor. Faça backup de plugins/SimpleSMP/data.yml antes de atualizar.
+
+            O pacote inclui JAR, README, licença e checksum SHA-256.
+          files: dist/SimpleSMP-Paper-1.0.3.zip
+          overwrite_files: true
