@@ -62,9 +62,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "home" -> home(sender, args);
                 case "delhome" -> delHome(sender, args);
                 case "homes" -> { Player p = authed(sender); sender.sendMessage("§6Homes: " + String.join(", ", plugin.profile(p).homes.keySet())); }
-                case "setwarp" -> { verifiedStaff(sender); need(args, 1, "/setwarp <nome>"); plugin.warps.put(args[0].toLowerCase(Locale.ROOT), player(sender).getLocation().clone()); plugin.saveData(); sender.sendMessage("§aWarp salva."); }
-                case "warp" -> { authed(sender); need(args, 1, "/warp <nome>"); plugin.teleport(player(sender), plugin.warps.get(args[0].toLowerCase(Locale.ROOT))); }
-                case "delwarp" -> { verifiedStaff(sender); need(args, 1, "/delwarp <nome>"); plugin.warps.remove(args[0].toLowerCase(Locale.ROOT)); plugin.saveData(); sender.sendMessage("§aWarp removida."); }
+                case "setwarp" -> { verifiedStaff(sender); need(args, 1, "/setwarp <nome>"); plugin.warps.put(safeKey(args[0], "warp"), player(sender).getLocation().clone()); plugin.saveData(); sender.sendMessage("§aWarp salva."); }
+                case "warp" -> { authed(sender); need(args, 1, "/warp <nome>"); plugin.teleport(player(sender), plugin.warps.get(safeKey(args[0], "warp"))); }
+                case "delwarp" -> { verifiedStaff(sender); need(args, 1, "/delwarp <nome>"); if (plugin.warps.remove(safeKey(args[0], "warp")) == null) throw new UserError("Warp não encontrada."); plugin.saveData(); sender.sendMessage("§aWarp removida."); }
                 case "warps" -> { authed(sender); sender.sendMessage("§6Warps: " + String.join(", ", plugin.warps.keySet())); }
                 case "tpa" -> tpa(sender, args, false);
                 case "tpahere" -> tpa(sender, args, true);
@@ -495,7 +495,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setHome(CommandSender sender, String[] args) {
         Player p = authed(sender);
-        String name = args.length == 0 ? "principal" : args[0].toLowerCase(Locale.ROOT);
+        String name = args.length == 0 ? "principal" : safeKey(args[0], "home");
         PlayerProfile pr = plugin.profile(p);
         int max = SimpleSmp.RANK_HOMES[rankIndex(pr.rank)];
         if (!pr.homes.containsKey(name) && pr.homes.size() >= max) throw new UserError("Limite de " + max + " homes para seu rank.");
@@ -515,7 +515,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void delHome(CommandSender sender, String[] args) {
         Player p = authed(sender);
         need(args, 1, "/delhome <nome>");
-        if (plugin.profile(p).homes.remove(args[0].toLowerCase(Locale.ROOT)) == null) throw new UserError("Home não encontrada.");
+        if (plugin.profile(p).homes.remove(safeKey(args[0], "home")) == null) throw new UserError("Home não encontrada.");
         plugin.saveData();
         sender.sendMessage("§aHome removida.");
     }
@@ -694,7 +694,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         verifiedStaff(sender);
         need(args, 2, "/setrank <jogador> <rank>");
         OfflinePlayer target = Bukkit.getOfflinePlayer(args[0]);
-        int index = rankIndex(args[1]);
+        int index = -1;
+        for (int i = 0; i < SimpleSmp.RANKS.length; i++) if (SimpleSmp.RANKS[i].equalsIgnoreCase(args[1])) { index = i; break; }
+        if (index < 0) throw new UserError("Rank inválido. Use: " + String.join(", ", SimpleSmp.RANKS));
         PlayerProfile pr = plugin.profile(target.getUniqueId());
         pr.rank = SimpleSmp.RANKS[index];
         plugin.saveData();
@@ -931,6 +933,13 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         plugin.memberGuild.remove(id);
         PlayerProfile pr = plugin.profile(id);
         pr.clan = null;
+    }
+
+    private String safeKey(String input, String kind) {
+        String key = input.toLowerCase(Locale.ROOT);
+        if (key.length() > 24 || !key.matches("[a-z0-9_-]{1,24}"))
+            throw new UserError("Nome de " + kind + " inválido. Use letras, números, _ ou - (até 24 caracteres).");
+        return key;
     }
 
     private int rankIndex(String rank) {
