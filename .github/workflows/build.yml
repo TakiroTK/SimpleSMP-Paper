@@ -33,7 +33,7 @@ jobs:
           java-version: '25'
           cache: maven
       - name: Compile against Paper ${{ matrix.minecraft }}
-        run: mvn --batch-mode --no-transfer-progress verify -Dpaper.version=${{ matrix.paper-api }}
+        run: mvn --batch-mode --no-transfer-progress clean verify -Dpaper.version=${{ matrix.paper-api }}
       - name: Package release ZIP
         if: matrix.minecraft == '26.3'
         run: |
