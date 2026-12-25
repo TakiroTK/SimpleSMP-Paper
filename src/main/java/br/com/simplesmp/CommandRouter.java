@@ -78,6 +78,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "ping" -> ping(sender, args);
                 case "fastping" -> fastPing(sender);
                 case "resources" -> { verifiedStaff(sender); sender.sendMessage("§6[SimpleSMP Recursos] §f" + plugin.resourceStatus()); }
+                case "fastpingstatus" -> { verifiedStaff(sender); sender.sendMessage("§6FastPing 24h: §f" + (plugin.fastPingBestTarget.isEmpty() ? "sem destino disponível" : plugin.fastPingBestTarget + " • " + plugin.fastPingBestMs + "ms") + " §7(última verificação: " + (plugin.fastPingLastCheck == 0 ? "aguardando" : new java.util.Date(plugin.fastPingLastCheck)) + ")"); }
                 case "coords" -> coords(sender);
                 case "stats" -> stats(sender, args);
                 case "report" -> report(sender, args);
@@ -304,7 +305,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 pr.lastIpHash = ip;
                 pr.lastAuth = System.currentTimeMillis();
                 plugin.saveData();
-                sender.sendMessage("§aAutoLogin ativado neste endereço de rede por até 12 horas. Use /autologin off para revogar.");
+                sender.sendMessage("§aAutoLogin ativado para o mesmo endereço IP por até 12 horas. Use /autologin off para revogar.");
             }
             case "off", "desativar", "desligar" -> {
                 pr.autoLogin = false;
@@ -313,7 +314,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 plugin.saveData();
                 sender.sendMessage("§eAutoLogin desativado e sessão lembrada revogada.");
             }
-            case "status" -> sender.sendMessage("§6AutoLogin: " + (pr.autoLogin ? "§aATIVO" : "§cDESATIVADO") + " §7(12h, mesmo IP; staff sempre exige 2FA).");
+            case "status" -> sender.sendMessage("§6AutoLogin: " + (pr.autoLogin ? "§aATIVO" : "§cDESATIVADO") + " §7(12h, comparação exata do IP; staff sempre exige 2FA).");
             default -> throw new UserError("Use /autologin on <senha>, /autologin off ou /autologin status.");
         }
     }
