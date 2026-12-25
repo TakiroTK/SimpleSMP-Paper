@@ -457,7 +457,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             else theme = "forest";
         }
         if ("auto".equals(fontMode)) {
-            font = configCache == null ? "pixel" : configCache.defaultFont;\n            if (!Set.of("pixel", "elegant", "techno", "mono").contains(font)) font = "pixel";
+            font = configCache == null ? "pixel" : configCache.defaultFont;
+            if (!Set.of("pixel", "elegant", "techno", "mono").contains(font)) font = "pixel";
         }
         return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
