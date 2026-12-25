@@ -17,7 +17,7 @@ final class VisualEngine {
         this.plugin = plugin;
         this.themes = new ThemeEngine(plugin);
         this.fonts = new FontEngine(plugin);
-        this.symbols = new SymbolRegistry();
+        this.symbols = new SymbolRegistry(plugin);
         this.tab = new TabRenderer(plugin, themes, fonts, symbols);
         this.login = new LoginRenderer(plugin, themes, fonts, symbols);
         this.scorebar = new ScorebarRenderer(plugin, themes, fonts, symbols);
