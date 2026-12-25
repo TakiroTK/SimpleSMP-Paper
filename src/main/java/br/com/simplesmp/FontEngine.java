@@ -30,7 +30,6 @@ final class FontEngine {
             if(cp>='0'&&cp<='9') return 0x1D7CE+(cp-'0');
             return cp;
         }
-        if (id.equals("pixel") || id.equals("bitmap") || id.equals("techno") || id.equals("smallcaps")) { /* SmallCaps below */ }
         return switch(Character.toLowerCase(cp)) {
             case 'a'->'ᴀ';case 'b'->'ʙ';case 'c'->'ᴄ';case 'd'->'ᴅ';case 'e'->'ᴇ';
             case 'f'->'ғ';case 'g'->'ɢ';case 'h'->'ʜ';case 'i'->'ɪ';case 'j'->'ᴊ';
