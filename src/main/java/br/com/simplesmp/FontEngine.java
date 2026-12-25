@@ -15,13 +15,23 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/** Bitmap font pack generator and Unicode fallback catalog. */
+/**
+ * Owns the actual client-side bitmap font families. The resource pack is generated
+ * locally; a public HTTPS URL is required only for automatic server distribution.
+ */
 final class FontEngine {
+    private static final Map<String, Font> FAMILIES = Map.of(
+        "pixel", new Font(Font.MONOSPACED, Font.BOLD, 8),
+        "elegant", new Font(Font.SERIF, Font.PLAIN, 8),
+        "techno", new Font(Font.SANS_SERIF, Font.BOLD, 8),
+        "mono", new Font(Font.MONOSPACED, Font.PLAIN, 8)
+    );
     private final SimpleSmp plugin;
     private final Set<UUID> packSent = new HashSet<>();
     private boolean generated;
@@ -31,7 +41,7 @@ final class FontEngine {
     String transform(String input) {
         if (input == null || input.isEmpty()) return "";
         String mode = plugin.font == null ? "pixel" : plugin.font.toLowerCase(Locale.ROOT);
-        if (mode.equals("pixel") || mode.equals("custom") || mode.equals("clean") || mode.equals("default")) return input;
+        if (FAMILIES.containsKey(mode) || mode.equals("custom") || mode.equals("clean") || mode.equals("default")) return input;
         StringBuilder out = new StringBuilder(input.length());
         for (int i = 0; i < input.length();) {
             char c = input.charAt(i);
@@ -44,8 +54,9 @@ final class FontEngine {
                 switch (mode) {
                     case "bold" -> out.appendCodePoint(0x1D41A + n);
                     case "italic" -> out.appendCodePoint(0x1D44E + n);
-                    case "monospace", "mono" -> out.appendCodePoint(0x1D68A + n);
-                    case "smallcaps", "small-caps" -> out.append("ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ".charAt(n));
+                    case "monospace" -> out.appendCodePoint(0x1D68A + n);
+                    case "smallcaps" -> out.append("ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ".charAt(n));
+                    case "runic" -> out.append("ᚨᛒᚲᛞᛖᚠᚷᚺᛁᛃᚲᛚᛗᚾᛟᛈᚱᛊᛏᚢᚡᚹᛪᛃᛉ".charAt(n));
                     default -> out.appendCodePoint(cp);
                 }
             } else out.appendCodePoint(cp);
@@ -56,66 +67,69 @@ final class FontEngine {
     Component component(String input) {
         Component component = LegacyComponentSerializer.legacySection().deserialize(input == null ? "" : input);
         String mode = plugin.font == null ? "pixel" : plugin.font.toLowerCase(Locale.ROOT);
-        if (mode.equals("pixel") || mode.equals("custom")) component = component.font(Key.key("simplesmp", "default"));
+        String family = mode.equals("custom") ? "elegant" : mode;
+        if (FAMILIES.containsKey(family)) component = component.font(Key.key("simplesmp", family));
         return component;
     }
 
     void generatePack() {
         if (generated) return;
         try {
-            Path dir = plugin.getDataFolder().toPath().resolve("generated-pack");
-            Path texture = dir.resolve("assets/simplesmp/textures/font/pixel.png");
-            Path fontJson = dir.resolve("assets/simplesmp/font/default.json");
-            Files.createDirectories(texture.getParent());
-            Files.createDirectories(fontJson.getParent());
-
-            BufferedImage atlas = new BufferedImage(128, 48, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D graphics = atlas.createGraphics();
-            graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-            graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 8));
-            graphics.setColor(java.awt.Color.WHITE);
-
-            StringBuilder rows = new StringBuilder("[");
-            for (int row = 0; row < 6; row++) {
-                if (row > 0) rows.append(',');
-                rows.append('"');
-                for (int col = 0; col < 16; col++) {
-                    int code = 32 + row * 16 + col;
-                    char original = (char) code;
-                    char mapped = (original == '"' || original == '\\' || code == 127) ? ' ' : original;
-                    rows.append(mapped);
-                    if (!Character.isWhitespace(original) && mapped == original) {
-                        graphics.drawString(String.valueOf(original), col * 8, row * 8 + 7);
-                    }
-                }
-                rows.append('"');
-            }
-            rows.append(']');
-            graphics.dispose();
-            ImageIO.write(atlas, "png", texture.toFile());
-
-            String json = "{\"providers\":[{\"type\":\"bitmap\",\"file\":\"simplesmp:font/pixel.png\",\"ascent\":7,\"height\":8,\"chars\":" + rows + "}]}";
-            Files.writeString(fontJson, json, StandardCharsets.UTF_8);
-
+            Path root = plugin.getDataFolder().toPath().resolve("generated-pack");
+            for (var entry : FAMILIES.entrySet()) generateFamily(root, entry.getKey(), entry.getValue());
             int format = plugin.configCache == null ? 64 : plugin.configCache.resourcePackFormat;
-            Path meta = dir.resolve("pack.mcmeta");
-            Files.writeString(meta, "{\"pack\":{\"pack_format\":" + format + ",\"description\":\"SimpleSMP Pixel Font\"}}", StandardCharsets.UTF_8);
-
+            Files.writeString(root.resolve("pack.mcmeta"),
+                "{\"pack\":{\"pack_format\":" + format + ",\"description\":\"SimpleSMP Custom Typeface Collection\"}}",
+                StandardCharsets.UTF_8);
             Path zip = plugin.getDataFolder().toPath().resolve("SimpleSMP-ResourcePack.zip");
             try (ZipOutputStream output = new ZipOutputStream(Files.newOutputStream(zip));
-                 var stream = Files.walk(dir)) {
+                 var stream = Files.walk(root)) {
                 for (Path file : stream.filter(Files::isRegularFile).toList()) {
-                    String name = dir.relativize(file).toString().replace('\\', '/');
+                    String name = root.relativize(file).toString().replace('\\', '/');
                     output.putNextEntry(new ZipEntry(name));
                     Files.copy(file, output);
                     output.closeEntry();
                 }
             }
             generated = true;
-            plugin.getLogger().info("Resource pack bitmap gerado: " + zip);
+            plugin.getLogger().info("Resource pack com 4 famílias bitmap gerado: " + zip);
         } catch (Exception ex) {
             plugin.getLogger().warning("Falha ao gerar resource pack de fontes: " + ex.getMessage());
         }
+    }
+
+    private void generateFamily(Path root, String family, Font font) throws Exception {
+        Path texture = root.resolve("assets/simplesmp/textures/font/" + family + ".png");
+        Path jsonPath = root.resolve("assets/simplesmp/font/" + family + ".json");
+        Files.createDirectories(texture.getParent());
+        Files.createDirectories(jsonPath.getParent());
+        BufferedImage atlas = new BufferedImage(128, 48, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = atlas.createGraphics();
+        graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+        graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+        graphics.setFont(font);
+        graphics.setColor(java.awt.Color.WHITE);
+        StringBuilder rows = new StringBuilder("[");
+        for (int row = 0; row < 6; row++) {
+            if (row > 0) rows.append(',');
+            rows.append('"');
+            for (int col = 0; col < 16; col++) {
+                int code = 32 + row * 16 + col;
+                char glyph = (char) code;
+                char safeGlyph = (glyph == '"' || glyph == '\\' || code == 127) ? ' ' : glyph;
+                rows.append(safeGlyph);
+                if (!Character.isWhitespace(glyph) && safeGlyph == glyph) {
+                    graphics.drawString(String.valueOf(glyph), col * 8, row * 8 + 7);
+                }
+            }
+            rows.append('"');
+        }
+        rows.append(']');
+        graphics.dispose();
+        ImageIO.write(atlas, "png", texture.toFile());
+        String json = "{\"providers\":[{\"type\":\"bitmap\",\"file\":\"simplesmp:font/" + family
+            + ".png\",\"ascent\":7,\"height\":8,\"chars\":" + rows + "}]}";
+        Files.writeString(jsonPath, json, StandardCharsets.UTF_8);
     }
 
     void offerPack(Player player) {
