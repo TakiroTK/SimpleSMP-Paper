@@ -15,7 +15,7 @@ import java.util.concurrent.Executors;
 final class ResourcePackServer implements AutoCloseable {
     private static final String ROUTE = "/simplesmp/resourcepack.zip";
     private final SimpleSmp plugin;
-    private HttpServer server;
+    private HttpServer server;\n    private java.util.concurrent.ExecutorService executor;\n    private final SecurityCore security = new SecurityCore();
     private String publicUrl = "";
 
     ResourcePackServer(SimpleSmp plugin) { this.plugin = plugin; }
@@ -34,7 +34,7 @@ final class ResourcePackServer implements AutoCloseable {
             }
             server = HttpServer.create(new InetSocketAddress(config.resourcePackBindAddress, config.resourcePackPort), 16);
             server.createContext(ROUTE, this::serve);
-            server.setExecutor(Executors.newFixedThreadPool(2, task -> {
+            executor = Executors.newFixedThreadPool(2, task -> {
                 Thread thread = new Thread(task, "SimpleSMP-ResourcePack");
                 thread.setDaemon(true);
                 return thread;
