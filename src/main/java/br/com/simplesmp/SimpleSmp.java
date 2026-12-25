@@ -465,7 +465,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
 
-    String prefix() { return "§8┃ " + gradientLegacy(stylize("SimpleSMP", font), theme) + " §6› §f"; }
+    String prefix() { return visuals.palette().muted() + visuals.symbol(0) + " " + gradientLegacy(stylize("SimpleSMP", font), theme) + " " + visuals.symbol(1) + " §f"; }
 
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
