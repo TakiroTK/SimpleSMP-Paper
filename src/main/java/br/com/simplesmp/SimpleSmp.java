@@ -691,7 +691,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     @EventHandler
+    public void onResourcePackStatus(PlayerResourcePackStatusEvent event) {
+        if (resourcePackServer == null) return;
+        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+            resourcePackServer.markAccepted(event.getPlayer());
+            renderHud(event.getPlayer());
+        } else if (configCache != null && configCache.resourcePackRequired
+                && (event.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED
+                || event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD)) {
+            event.getPlayer().kickPlayer("O pacote visual SimpleSMP é obrigatório para entrar.");
+        }
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        if (resourcePackServer != null) resourcePackServer.forget(event.getPlayer());
         visuals.forget(event.getPlayer());
         UUID id = event.getPlayer().getUniqueId();
         authenticated.remove(id);
