@@ -30,6 +30,7 @@ final class SymbolRegistry {
     String get(String key) { return enabled() ? ICONS.getOrDefault(key, "•") : ""; }
 
     String at(int index) {
+        if (!enabled()) return "";
         return switch (Math.floorMod(index, 12)) {
             case 0 -> "✦"; case 1 -> "◆"; case 2 -> "◇"; case 3 -> "❖";
             case 4 -> "⚝"; case 5 -> "⌁"; case 6 -> "⟡"; case 7 -> "▰";
