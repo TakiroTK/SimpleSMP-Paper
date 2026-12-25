@@ -160,6 +160,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void login(CommandSender sender, String[] args) throws GeneralSecurityException {
         Player p = player(sender);
         if (plugin.isAuthed(p)) throw new UserError("Você já está autenticado. Use /logout para bloquear sua sessão.");
+        if (p.hasPermission("simplesmp.staff") && plugin.passwordVerified.contains(p.getUniqueId()) && !plugin.staffVerified(p))
+            throw new UserError("Sua senha já foi validada. Conclua o /2fa antes de tentar outro login.");
         need(args, 1, "/login <senha>");
         PlayerProfile pr = plugin.profile(p);
         if (pr.passwordHash == null) throw new UserError("Conta não registrada. Use /register.");
