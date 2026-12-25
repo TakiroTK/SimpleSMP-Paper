@@ -1217,12 +1217,18 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String stylize(String text, String fontName) {
         if (text == null) return "";
         if ("clean".equals(fontName) || "normal".equals(fontName)) return text;
-        if ("bold".equals(fontName) || "serif".equals(fontName)) return text.toUpperCase(Locale.ROOT);
-        if ("runic".equals(fontName)) return text.toUpperCase(Locale.ROOT);
+        if ("serif".equals(fontName)) return text.toUpperCase(Locale.ROOT);
         StringBuilder out = new StringBuilder();
+        String runes = "ᚨᛒᚲᛞᛖᚠᚷᚺᛁᛃᚲᛚᛗᚾᛟᛈᛩᚱᛊᛏᚢᚡᚹᛪᛦᛉ";
         for (char c : text.toCharArray()) {
             char lower = Character.toLowerCase(c);
-            if ("monospace".equals(fontName) && lower >= 'a' && lower <= 'z') {
+            if ("runic".equals(fontName) && lower >= 'a' && lower <= 'z') {
+                out.append(runes.charAt(lower - 'a'));
+            } else if ("bold".equals(fontName) && lower >= 'a' && lower <= 'z') {
+                out.appendCodePoint(0x1D41A + lower - 'a');
+            } else if ("bold".equals(fontName) && lower >= '0' && lower <= '9') {
+                out.appendCodePoint(0x1D7CE + lower - '0');
+            } else if ("monospace".equals(fontName) && lower >= 'a' && lower <= 'z') {
                 out.appendCodePoint(0x1D68A + lower - 'a');
             } else if ("monospace".equals(fontName) && lower >= '0' && lower <= '9') {
                 out.appendCodePoint(0x1D7F6 + lower - '0');
@@ -1248,6 +1254,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String gradientLegacy(String text, String themeName) {
         String[] colors = switch (themeName) {
             case "eclipse", "crimson", "rose" -> new String[]{"§4", "§c", "§c", "§6"};
+            case "obsidian" -> new String[]{"§8", "§7", "§c", "§8"};
             case "gold" -> new String[]{"§6", "§e", "§c", "§6"};
             case "amethyst", "purple" -> new String[]{"§5", "§d", "§c", "§6"};
             case "ash", "midnight" -> new String[]{"§8", "§7", "§c", "§4"};
