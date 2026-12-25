@@ -159,7 +159,7 @@ final class ResourcePackServer implements AutoCloseable {
             return;
         }
         List<String> bases = new ArrayList<>();
-        if (!publicBaseUrl.isBlank()) bases.add(publicBaseUrl);
+        // Prefer the public HTTPS mirror: managed hosts often block inbound custom ports.
         for (String mirror : config.resourcePackMirrors) {
             try {
                 var uri = java.net.URI.create(mirror);
@@ -170,6 +170,8 @@ final class ResourcePackServer implements AutoCloseable {
                 plugin.getLogger().warning("Mirror HTTPS inválido ignorado: " + mirror);
             }
         }
+        // Keep the server's own endpoint as a fallback when its port is reachable.
+        if (!publicBaseUrl.isBlank()) bases.add(publicBaseUrl);
         if (bases.isEmpty()) {
             clearDelivery(id);
             player.kickPlayer("Pacote visual indisponível: configure uma URL HTTPS pública.");
