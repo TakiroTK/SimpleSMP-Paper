@@ -1104,7 +1104,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void sendStyled(CommandSender recipient, String message) {
-        recipient.sendMessage(plugin.stylize(message, plugin.font));
+        recipient.sendMessage(plugin.visuals.component(message));
     }
 
     private Player player(CommandSender sender) {
