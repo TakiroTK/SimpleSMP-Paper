@@ -243,6 +243,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     PlayerProfile p = new PlayerProfile();
                     p.balance = s.getLong("balance", 500);
                     p.rank = s.getString("rank", "Viajante");
+                    p.customNick = s.getString("custom-nick");
+                    p.customTag = s.getString("custom-tag");
                     p.xp = s.getLong("xp");
                     p.kills = s.getInt("kills");
                     p.deaths = s.getInt("deaths");
@@ -347,6 +349,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             PlayerProfile p = entry.getValue();
             out.set(root + ".balance", p.balance);
             out.set(root + ".rank", p.rank);
+            out.set(root + ".custom-nick", p.customNick);
+            out.set(root + ".custom-tag", p.customTag);
             out.set(root + ".xp", p.xp);
             out.set(root + ".kills", p.kills);
             out.set(root + ".deaths", p.deaths);
@@ -465,6 +469,25 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String prefix() { return visuals.palette().muted() + visuals.symbol(0) + " " + gradientLegacy(stylize("SimpleSMP", font), theme) + " " + visuals.symbol(1) + " §f"; }
 
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
+    String displayNick(Player player) {
+        String nick = profile(player).customNick;
+        return nick == null || nick.isBlank() ? player.getName() : nick;
+    }
+    String displayTag(Player player) {
+        String tag = profile(player).customTag;
+        return tag == null || tag.isBlank() ? "" : "§8[§d" + stylize(tag, font) + "§8] ";
+    }
+    String tabName(Player player) {
+        if (!isAuthed(player) || profile(player).vanished) return "";
+        String role = player.hasPermission("simplesmp.staff") ? "§c✦ " : "";
+        return rankTagLegacy(profile(player).rank) + " §8│ " + displayTag(player) + role
+                + (player.hasPermission("simplesmp.staff") ? "§6" : "§f") + stylize(displayNick(player), font);
+    }
+    void refreshPlayerListName(Player player) {
+        if (profile(player).vanished) { player.setPlayerListName(""); return; }
+        if (!isAuthed(player)) { player.setPlayerListName(" "); return; }
+        player.setPlayerListName(tabName(player));
+    }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
     boolean isAuthed(Player p) { return authFlow.authenticated(p); }
     boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
@@ -487,7 +510,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     void unlock(Player p) {
         authenticated.add(p.getUniqueId());
-        p.setPlayerListName(null);
+        refreshPlayerListName(p);
         loginStarted.remove(p.getUniqueId());
         lockedLocations.remove(p.getUniqueId());
         p.removePotionEffect(PotionEffectType.BLINDNESS);
@@ -638,7 +661,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         } else {
             p.removePotionEffect(PotionEffectType.INVISIBILITY);
-            p.setPlayerListName(null);
+            refreshPlayerListName(p);
             for (Player viewer : Bukkit.getOnlinePlayers()) {
                 if (viewer != p) {
                     viewer.showPlayer(this, p);
@@ -901,9 +924,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         lastMessage.put(p.getUniqueId(), message.trim());
         String prefix = (pr.rank == null ? "Viajante" : pr.rank);
         String clan = pr.clan == null ? "" : "§6[" + pr.clan + "] ";
-        Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage(rankTagLegacy(prefix) + " §8│ " + clan
-                + (p.hasPermission("simplesmp.staff") ? "§6" : "§f") + p.getName() + " §6› §f" + message));
-        getLogger().info("[CHAT] [" + prefix + "] " + p.getName() + ": " + message);
+        String rankTag = rankTagLegacy(prefix);
+        String customTag = displayTag(p);
+        String nick = stylize(displayNick(p), font);
+        String line = rankTag + " §8│ " + customTag + clan
+                + (p.hasPermission("simplesmp.staff") ? "§6" : "§f") + nick + " §6› §f" + message;
+        Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage(line));
+        getLogger().info("[CHAT] [" + prefix + "] " + displayNick(p) + ": " + message);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
