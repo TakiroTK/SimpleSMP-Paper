@@ -86,7 +86,7 @@ final class ResourcePackServer implements AutoCloseable {
                 "SimpleSMP exige o pacote visual, mas o servidor não configurou uma URL HTTPS pública. Avise a administração."));
             return;
         }
-        int protocol = player instanceof NetworkClient client ? client.getProtocolVersion() : -1;
+        int protocol = ((NetworkClient) player).getProtocolVersion();
         String version = CLIENT_PORTS.get(protocol);
         if (version == null) {
             player.kick(net.kyori.adventure.text.Component.text(
@@ -101,7 +101,7 @@ final class ResourcePackServer implements AutoCloseable {
                 true);
         } catch (IllegalArgumentException ex) {
             plugin.getLogger().warning("Não foi possível solicitar o resource pack para " + player.getName() + ": " + ex.getMessage());
-            player.kick(net.kyori.adventure.text.Component.text("Não foi possível carregar o pacote visual obrigatório."));
+            player.kickPlayer("Não foi possível carregar o pacote visual obrigatório.");
         }
     }
 
