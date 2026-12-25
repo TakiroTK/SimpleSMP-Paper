@@ -847,7 +847,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void theme(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/theme <auto|custom|crimson|obsidian|gold|amethyst|ash|ocean|forest|rose|midnight|ice>");
+        need(args, 1, "/theme <auto|custom|tema-configurado>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (value.equals("auto")) {
             plugin.themeMode = "auto";
@@ -858,8 +858,10 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             sendStyled(sender, "§aTema automático ativado; clima, dimensão e horário controlam a aparência.");
             return;
         }
-        if (!Set.of("custom", "obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value))
-            throw new UserError("Temas: auto, obsidian, crimson, gold, amethyst, ash, ocean, forest, rose, midnight, ice.");
+        boolean builtIn = Set.of("custom", "obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value);
+        boolean configured = plugin.configCache != null && plugin.configCache.customThemes.containsKey(value);
+        if (!builtIn && !configured)
+            throw new UserError("Tema desconhecido. Use um tema padrão ou adicione uma paleta em visual.themes no config.yml.");
         plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
         plugin.themeMode = "manual";
         plugin.updateAutomaticAppearance();
