@@ -1023,12 +1023,28 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     private Inventory createMenu(Player p, String type, int size, String title, String target) {
         Inventory inventory = Bukkit.createInventory(p, size, stylizeLegacy(title));
+        playThemeEffect(p);
         UUID id = p.getUniqueId();
         guiTypes.put(id, type);
         guiInventories.put(id, inventory);
         if (target != null) guiTargets.put(id, target);
         else guiTargets.remove(id);
         return inventory;
+    }
+
+    private void playThemeEffect(Player p) {
+        if (!sounds) return;
+        Sound sound = switch (theme) {
+            case "crimson", "rose" -> Sound.BLOCK_BEACON_POWER_SELECT;
+            case "obsidian", "midnight" -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
+            case "gold" -> Sound.BLOCK_NOTE_BLOCK_BELL;
+            case "amethyst" -> Sound.BLOCK_AMETHYST_BLOCK_CHIME;
+            case "ocean" -> Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE;
+            case "forest" -> Sound.BLOCK_AZALEA_LEAVES_HIT;
+            case "ice" -> Sound.BLOCK_GLASS_BREAK;
+            default -> Sound.BLOCK_NOTE_BLOCK_BIT;
+        };
+        p.playSound(p.getLocation(), sound, 0.55f, 1.15f);
     }
 
     private void decorate(Inventory inv) {
