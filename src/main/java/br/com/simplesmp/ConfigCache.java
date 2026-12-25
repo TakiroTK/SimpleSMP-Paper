@@ -47,7 +47,10 @@ final class ConfigCache {
         resourcePackBindAddress = config.getString("visual.fonts.server.bind-address", "127.0.0.1");
         resourcePackPort = Math.max(1024, Math.min(65535, config.getInt("visual.fonts.server.port", 8765)));
         resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
-        resourcePackMirrors = List.copyOf(config.getStringList("visual.fonts.server.https-mirrors"));
+        resourcePackMirrors = java.util.stream.Stream.concat(
+            java.util.stream.Stream.of("https://raw.githubusercontent.com/TakiroTK/SimpleSMP-Paper/6870271972b6aec49c1c6bde618fca4e91845a3e/public-resourcepacks"),
+            config.getStringList("visual.fonts.server.https-mirrors").stream()
+        ).distinct().toList();
         Map<String, String> expected = new LinkedHashMap<>();
         ConfigurationSection expectedSection = config.getConfigurationSection("visual.fonts.server.expected-sha256");
         // Bukkit treats dots in YAML keys as path separators. Thus "26.1" can
