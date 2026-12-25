@@ -36,7 +36,6 @@ final class VisualEngine {
     void prepareResourcePack() { fonts.generatePack(); }
 
     void render(Player player) {
-        fonts.offerPack(player);
         if (!plugin.isAuthed(player)) {
             core.run("login", () -> login.render(player),
                 () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
