@@ -22,7 +22,7 @@ final class ResourcePackServer implements AutoCloseable {
     private final SimpleSmp plugin;
     private final SecurityCore security = new SecurityCore();
     private final Map<String, Path> packs = new ConcurrentHashMap<>();
-    private final Map<String, String> hashes = new ConcurrentHashMap<>();
+    private final Map<String, String> hashes = new ConcurrentHashMap<>();\n    private final java.util.Set<UUID> accepted = ConcurrentHashMap.newKeySet();\n    private final java.util.Set<UUID> requested = ConcurrentHashMap.newKeySet();
     private HttpServer server;
     private java.util.concurrent.ExecutorService executor;
     private String publicBaseUrl = "";
