@@ -160,6 +160,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String themeMode = "auto";
     String fontMode = "auto";
     long nextThemeCheck;
+    long nextHudRefresh;
+    long nextAdaptiveCheck;
+    long nextTransientCleanup;
+    long hudRefreshIntervalMs = 2_000L;
+    String performanceProfile = "balanced";
     String logo = "simple";
     boolean maintenance;
     boolean chatLocked;
@@ -191,6 +196,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 getCommand(name).setTabCompleter(router);
             }
         }
+        saveDefaultConfig();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
@@ -497,6 +503,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     private void tick() {
         long now = System.currentTimeMillis();
+        if (now >= nextAdaptiveCheck) {
+            nextAdaptiveCheck = now + 5_000L;
+            updateAdaptivePerformance(now);
+        }
+        boolean refreshHud = now >= nextHudRefresh;
+        if (refreshHud) nextHudRefresh = now + hudRefreshIntervalMs;
+        if (now >= nextTransientCleanup) {
+            nextTransientCleanup = now + 30_000L;
+            tpaRequests.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
+            guildInvites.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
+            antiCheatStates.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+            lastChat.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+            lastMessage.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+            lastReply.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+        }
         if (now >= nextThemeCheck) {
             nextThemeCheck = now + 15_000L;
             if (updateAutomaticAppearance()) {
@@ -512,7 +533,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 } else {
                     p.sendActionBar("§c" + authPrompt(p) + " §7(" + Math.max(0, (AUTH_TIMEOUT_MS - now + loginStarted.getOrDefault(id, now)) / 1000) + "s)");
                 }
-            } else {
+            } else if (refreshHud) {
                 renderHud(p);
             }
             if (profile(p).vanished) {
@@ -537,6 +558,42 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         } else if (clearLagSeconds > 0 && clearLagCountdown == 10) {
             Bukkit.broadcastMessage(prefix() + "§eClearLag em 10 segundos.");
         }
+    }
+
+
+    private void updateAdaptivePerformance(long now) {
+        if (!getConfig().getBoolean("performance.adaptive.enabled", true)) {
+            performanceProfile = "manual";
+            hudRefreshIntervalMs = Math.max(1_000L, getConfig().getLong("performance.hud-refresh-ms", 2_000L));
+            return;
+        }
+        double tps = Bukkit.getTPS()[0];
+        int online = Bukkit.getOnlinePlayers().size();
+        long maxMemory = Runtime.getRuntime().maxMemory();
+        long usedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
+        double memoryRatio = maxMemory <= 0 ? 0 : (double) usedMemory / maxMemory;
+        if (tps >= 19.5 && memoryRatio < 0.78 && online < 80) {
+            performanceProfile = "high-performance";
+            hudRefreshIntervalMs = 2_000L;
+        } else if (tps >= 18.0 && memoryRatio < 0.88) {
+            performanceProfile = "balanced";
+            hudRefreshIntervalMs = 4_000L;
+        } else {
+            performanceProfile = "conservative";
+            hudRefreshIntervalMs = 8_000L;
+        }
+    }
+
+    String resourceStatus() {
+        Runtime runtime = Runtime.getRuntime();
+        long used = runtime.totalMemory() - runtime.freeMemory();
+        long max = runtime.maxMemory();
+        double tps = Bukkit.getTPS()[0];
+        double usedMb = used / 1024.0 / 1024.0;
+        double maxMb = max / 1024.0 / 1024.0;
+        return String.format(Locale.ROOT,
+                "Perfil: %s | TPS: %.2f | RAM: %.0f/%.0f MiB | Online: %d | HUD: %dms",
+                performanceProfile, tps, usedMb, maxMb, Bukkit.getOnlinePlayers().size(), hudRefreshIntervalMs);
     }
 
     void applyVanish(Player p, boolean enabled) {

@@ -1,4 +1,4 @@
-# SimpleSMP Paper 1.0.5 — Temas Automáticos & AntiCheat
+# SimpleSMP Paper 1.0.6 — Temas Automáticos & AntiCheat
 
 Port Java do SimpleSMP para Paper 26.1+, substituindo a integração PumpkinMC/WASM por Bukkit/Paper APIs.
 
@@ -10,9 +10,16 @@ Requer Java 25 ou superior e Maven. O plugin gera bytecode Java 25 e declara `ap
 mvn verify
 ```
 
-O JAR fica em `target/simplesmp-paper-1.0.5.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar.
+O JAR fica em `target/simplesmp-paper-1.0.6.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar.
 
 ## Recursos
+
+- Gerenciador adaptativo: ajusta a frequência de atualização da HUD conforme TPS, memória JVM e população.
+- Limpeza periódica de referências temporárias expiradas/desconectadas.
+- `/resources`: diagnóstico de TPS, memória, jogadores e perfil dinâmico.
+- `/fastping`: sondagem TCP assíncrona de destinos backend configurados, com indicação do menor tempo de conexão observado pelo host.
+- FastPing é diagnóstico/recomendação: um plugin Paper não move a conexão TCP de um jogador para outro servidor. Redirecionamento real exige proxy/balanceador (por exemplo, Velocity).
+
 
 - Registro/login com PBKDF2-HMAC-SHA256, 2FA para equipe, códigos de recuperação de uso único e bloqueio por tentativas.
 - AutoLogin opt-in; ativação com confirmação de senha, HMAC do IP, validade de 12 horas e revogação por `/autologin off` ou `/logout`. Equipe sempre exige senha e 2FA.
@@ -38,13 +45,37 @@ Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são hashes
 - `/anticheat status`: exibe o estado das verificações (e `/seclog` mostra alertas).
 - `/vanish`: alterna invisibilidade staff.
 - `/autologin status`, `/autologin on <senha>`, `/autologin off`: controla sessão lembrada.
+- `/fastping`: testa destinos TCP configurados (e recomenda o de menor latência observada pelo servidor).
+- `/resources`: mostra TPS, uso de memória JVM, jogadores online e perfil adaptativo.
+- `/ping`: mostra a latência de conexão do jogador.
 
-## Notas da versão 1.0.5
+## Configuração FastPing
 
-- Tema e fonte automáticos por clima, dimensão e ciclo dia/noite, com atualização periódica e atualização imediata do HUD/TAB.
-- Modos automáticos e manuais para tema e fonte.
-- Adiciona verificações conservadoras de velocidade e hover sustentado, com alertas/auditoria e bypass exclusivo para operadores.
-- Mantém autenticação e 2FA obrigatórios para operadores; o bypass não libera comandos staff.
+Edite `plugins/SimpleSMP/config.yml`:
+
+```yaml
+network:
+  fastping:
+    enabled: true
+    timeout-ms: 1000
+    targets:
+      - "Lobby|127.0.0.1|25565"
+      - "Survival|10.0.0.12|25565"
+performance:
+  adaptive:
+    enabled: true
+  hud-refresh-ms: 2000
+```
+
+Cada destino usa `Nome|host|porta`. As sondagens executam fora da thread principal. Configure somente backends sob sua administração. Para rotear jogadores automaticamente, conecte os backends por proxy e use a telemetria para orientar a configuração do proxy.
+
+## Notas da versão 1.0.6
+
+- Frequência da HUD adaptada automaticamente conforme TPS e pressão de memória.
+- Limpeza de estados temporários expirados e referências de jogadores desconectados.
+- Diagnóstico de recursos via `/resources`.
+- FastPing TCP assíncrono, sem bloquear a thread principal.
+- Recomendação do backend com menor tempo de conexão observado pelo host; o roteamento efetivo permanece na camada de proxy.
 
 ## Desenvolvimento
 

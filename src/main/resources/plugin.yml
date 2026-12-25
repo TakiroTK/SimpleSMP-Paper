@@ -1,5 +1,5 @@
 name: SimpleSMP
-version: 1.0.5
+version: 1.0.6
 main: br.com.simplesmp.SimpleSmp
 api-version: '26.1'
 description: Suite SimpleSMP portada para Paper
@@ -69,6 +69,8 @@ commands:
   reply: {aliases: [r], description: Responder mensagem privada}
   afk: {description: Alternar status AFK}
   ping: {description: Ver latência}
+  fastping: {description: Testar latência TCP de destinos configurados, permission: simplesmp.staff}
+  resources: {description: Ver perfil adaptativo e consumo de recursos, permission: simplesmp.staff}
   coords: {aliases: [compass], description: Ver coordenadas}
   stats: {aliases: [perfil], description: Ver estatísticas}
   report: {aliases: [denunciar], description: Denunciar jogador}
