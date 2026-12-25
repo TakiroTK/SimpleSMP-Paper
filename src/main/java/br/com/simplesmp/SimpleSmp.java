@@ -619,8 +619,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (chatLocked && !p.hasPermission("simplesmp.staff")) { p.sendMessage("§cChat travado pela equipe."); return; }
         if (message.isBlank() || message.length() > 220) { p.sendMessage("§cMensagem vazia ou maior que 220 caracteres."); return; }
         long now = System.currentTimeMillis();
-        long gap = Math.max(1, slowChat) * 900L;
-        if (now - lastChat.getOrDefault(p.getUniqueId(), 0L) < gap) { p.sendMessage("§cAguarde antes de falar novamente."); return; }
+        long gap = Math.max(0, slowChat) * 1_000L;
+        if (gap > 0 && now - lastChat.getOrDefault(p.getUniqueId(), 0L) < gap) {
+            p.sendMessage("§cAguarde antes de falar novamente.");
+            return;
+        }
         if (message.trim().equalsIgnoreCase(lastMessage.get(p.getUniqueId())) && message.trim().length() >= 6) {
             p.sendMessage("§cNão repita a mesma mensagem."); return;
         }
