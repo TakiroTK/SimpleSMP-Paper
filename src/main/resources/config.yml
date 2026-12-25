@@ -25,5 +25,4 @@ visual:
     # URL HTTPS pública do ZIP gerado em plugins/SimpleSMP/SimpleSMP-ResourcePack.zip.
     # Sem URL, o servidor gera o pacote localmente, mas não o envia aos clientes.
     resource-pack-url: ""
-    # Ajuste ao formato de resource pack suportado pelo cliente Minecraft utilizado.
-    pack-format: 64
+    # Distribuição integrada. Configure um domínio HTTPS e encaminhe-o para bind-address:port.\n    server:\n      enabled: true\n      bind-address: "0.0.0.0"\n      port: 8765\n      # Exemplo: https://packs.seudominio.com (sem barra no final).\n      public-base-url: ""\n    required: false\n    # Ajuste ao formato de resource pack suportado pelo cliente Minecraft utilizado.\n    pack-format: 64
