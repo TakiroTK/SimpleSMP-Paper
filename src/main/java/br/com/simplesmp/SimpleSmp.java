@@ -626,12 +626,78 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
         Player p = event.getPlayer();
-        if (!isBlocked(p)) return;
-        if (event.getTo() != null && (event.getFrom().getX() != event.getTo().getX()
-                || event.getFrom().getY() != event.getTo().getY() || event.getFrom().getZ() != event.getTo().getZ())) {
-            event.setCancelled(true);
-            Location lock = lockedLocations.get(p.getUniqueId());
-            if (lock != null && !p.getWorld().equals(lock.getWorld())) p.teleport(lock);
+        if (isBlocked(p)) {
+            if (event.getTo() != null && (event.getFrom().getX() != event.getTo().getX()
+                    || event.getFrom().getY() != event.getTo().getY() || event.getFrom().getZ() != event.getTo().getZ())) {
+                event.setCancelled(true);
+                Location lock = lockedLocations.get(p.getUniqueId());
+                if (lock != null && !p.getWorld().equals(lock.getWorld())) p.teleport(lock);
+            }
+            return;
+        }
+        // OP bypass applies only to SimpleSMP movement checks, never to account authentication.
+        if (p.isOp()) {
+            antiCheatStates.remove(p.getUniqueId());
+            return;
+        }
+        checkMovementIntegrity(p, event.getTo());
+    }
+
+    private void checkMovementIntegrity(Player p, Location to) {
+        if (to == null || !isAuthed(p) || p.isFlying() || p.getAllowFlight() || p.isInsideVehicle()
+                || p.isGliding() || p.isRiptiding() || p.isInWater()
+                || p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) {
+            antiCheatStates.remove(p.getUniqueId());
+            return;
+        }
+        UUID id = p.getUniqueId();
+        long now = System.currentTimeMillis();
+        AntiCheatState state = antiCheatStates.computeIfAbsent(id,
+                ignored -> new AntiCheatState(to.clone(), now));
+        if (state.sample.getWorld() == null || to.getWorld() == null
+                || !state.sample.getWorld().equals(to.getWorld())) {
+            state.reset(to, now);
+            return;
+        }
+
+        long elapsed = now - state.sampleAt;
+        if (elapsed >= 900L) {
+            double distance = state.sample.distance(to);
+            state.reset(to, now);
+            // Large discontinuities are teleports or knockback, not speed hacks.
+            if (distance > 12.0) {
+                state.airborneSince = 0L;
+                return;
+            }
+            double speed = distance * 1000.0 / Math.max(1L, elapsed);
+            PotionEffect speedEffect = p.getPotionEffect(PotionEffectType.SPEED);
+            double allowed = 9.0 + (speedEffect == null ? 0.0 : (speedEffect.getAmplifier() + 1) * 1.5);
+            if (speed > allowed) flagMovement(p, state, "SPEED", String.format(Locale.ROOT, "%.1f blocks/s", speed));
+        }
+
+        if (p.isOnGround()) {
+            state.airborneSince = 0L;
+        } else if (state.airborneSince == 0L) {
+            state.airborneSince = now;
+        } else if (now - state.airborneSince >= 2_000L
+                && Math.abs(p.getVelocity().getY()) < 0.025
+                && !p.hasPotionEffect(PotionEffectType.LEVITATION)) {
+            flagMovement(p, state, "FLY", "sustained hover");
+            state.airborneSince = now;
+        }
+    }
+
+    private void flagMovement(Player p, AntiCheatState state, String check, String detail) {
+        long now = System.currentTimeMillis();
+        if (now - state.lastAlertAt < 3_000L) return;
+        state.lastAlertAt = now;
+        state.flags++;
+        String message = "[AntiCheat] " + p.getName() + " flagged " + check + " (" + detail + "), flags=" + state.flags;
+        record(message);
+        getLogger().warning(message);
+        for (Player staff : Bukkit.getOnlinePlayers()) {
+            if (staff.hasPermission("simplesmp.staff") || staff.isOp())
+                staff.sendMessage("§c⚠ §f" + message);
         }
     }
 
@@ -1451,6 +1517,24 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         config.set(root + ".z", loc.getZ());
         config.set(root + ".yaw", loc.getYaw());
         config.set(root + ".pitch", loc.getPitch());
+    }
+
+    private static final class AntiCheatState {
+        Location sample;
+        long sampleAt;
+        long airborneSince;
+        long lastAlertAt;
+        int flags;
+
+        AntiCheatState(Location sample, long sampleAt) {
+            this.sample = sample;
+            this.sampleAt = sampleAt;
+        }
+
+        void reset(Location location, long now) {
+            sample = location.clone();
+            sampleAt = now;
+        }
     }
 
     static final class TpaRequest {
