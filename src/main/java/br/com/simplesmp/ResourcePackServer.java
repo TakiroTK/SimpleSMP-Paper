@@ -22,7 +22,9 @@ final class ResourcePackServer implements AutoCloseable {
     private final SimpleSmp plugin;
     private final SecurityCore security = new SecurityCore();
     private final Map<String, Path> packs = new ConcurrentHashMap<>();
-    private final Map<String, String> hashes = new ConcurrentHashMap<>();\n    private final java.util.Set<UUID> accepted = ConcurrentHashMap.newKeySet();\n    private final java.util.Set<UUID> requested = ConcurrentHashMap.newKeySet();
+    private final Map<String, String> hashes = new ConcurrentHashMap<>();
+    private final java.util.Set<UUID> accepted = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<UUID> requested = ConcurrentHashMap.newKeySet();
     private HttpServer server;
     private java.util.concurrent.ExecutorService executor;
     private String publicBaseUrl = "";
@@ -43,9 +45,9 @@ final class ResourcePackServer implements AutoCloseable {
             Path folder = plugin.getDataFolder().toPath().resolve("resource-packs");
             Files.createDirectories(folder);
             for (String version : new String[]{"26.1", "26.2", "26.3", "26.4"}) {
-                String resource = "/simplesmp/packs/pack-" + version + ".zip";
+                String resource = "simplesmp/packs/pack-" + version + ".zip";
                 Path target = folder.resolve("SimpleSMP-" + version + ".zip");
-                try (var input = plugin.getResource("simplesmp/packs/pack-" + version + ".zip")) {
+                try (var input = plugin.getResource(resource)) {
                     if (input == null) throw new IOException("Pacote ausente no JAR: " + resource);
                     Files.copy(input, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
@@ -65,8 +67,7 @@ final class ResourcePackServer implements AutoCloseable {
             plugin.getLogger().info("Quatro resource packs extraídos; servidor interno em "
                 + config.resourcePackBindAddress + ":" + config.resourcePackPort);
             if (publicBaseUrl.isBlank()) {
-                plugin.getLogger().severe("Resource pack obrigatório configurado, mas falta visual.fonts.server.public-base-url HTTPS. "
-                    + "Os clientes não conseguem acessar o bind privado diretamente.");
+                plugin.getLogger().severe("Falta visual.fonts.server.public-base-url HTTPS. Jogadores serão recusados até a configuração.");
             } else {
                 plugin.getLogger().info("Origem HTTPS do resource pack: " + publicBaseUrl + ROUTE + "{26.1|26.2|26.3|26.4}.zip");
             }
@@ -78,19 +79,34 @@ final class ResourcePackServer implements AutoCloseable {
         }
     }
 
+    boolean isReady(org.bukkit.entity.Player player) {
+        return plugin.configCache == null || !plugin.configCache.resourcePackRequired || accepted.contains(player.getUniqueId());
+    }
+
+    void markAccepted(org.bukkit.entity.Player player) {
+        accepted.add(player.getUniqueId());
+        requested.remove(player.getUniqueId());
+    }
+
+    void forget(org.bukkit.entity.Player player) {
+        accepted.remove(player.getUniqueId());
+        requested.remove(player.getUniqueId());
+    }
+
     void offerPack(org.bukkit.entity.Player player) {
         var config = plugin.configCache;
-        if (config == null || !config.resourcePackRequired) return;
+        if (config == null || !config.resourcePackRequired || accepted.contains(player.getUniqueId())
+                || !requested.add(player.getUniqueId())) return;
         if (publicBaseUrl.isBlank() || packs.isEmpty()) {
-            player.kick(net.kyori.adventure.text.Component.text(
-                "SimpleSMP exige o pacote visual, mas o servidor não configurou uma URL HTTPS pública. Avise a administração."));
+            requested.remove(player.getUniqueId());
+            player.kickPlayer("SimpleSMP exige o pacote visual, mas falta configurar uma URL HTTPS pública.");
             return;
         }
         int protocol = ((NetworkClient) player).getProtocolVersion();
         String version = CLIENT_PORTS.get(protocol);
         if (version == null) {
-            player.kick(net.kyori.adventure.text.Component.text(
-                "Versão do Minecraft não suportada pelo pacote visual SimpleSMP. Use 26.1, 26.2, 26.3 ou 26.4."));
+            requested.remove(player.getUniqueId());
+            player.kickPlayer("Versão não suportada pelo pacote visual SimpleSMP. Use 26.1, 26.2, 26.3 ou 26.4.");
             return;
         }
         String url = publicBaseUrl + ROUTE + version + ".zip";
@@ -100,6 +116,7 @@ final class ResourcePackServer implements AutoCloseable {
                 net.kyori.adventure.text.Component.text("SimpleSMP • pacote visual e fonte bitmap obrigatórios"),
                 true);
         } catch (IllegalArgumentException ex) {
+            requested.remove(player.getUniqueId());
             plugin.getLogger().warning("Não foi possível solicitar o resource pack para " + player.getName() + ": " + ex.getMessage());
             player.kickPlayer("Não foi possível carregar o pacote visual obrigatório.");
         }
