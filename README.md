@@ -23,7 +23,7 @@ O JAR é gerado em `target/simplesmp-paper-1.2.0-1.jar`. O workflow do GitHub Ac
 - AutoLogin opcional por HMAC do endereço IP apresentado pelo Paper, com validade de 12 horas.
 - HUD, TAB, login e scorebar com renderizadores separados.
 - Temas automáticos e temas configuráveis por paleta em `visual.themes`.
-- Fontes Unicode estilizadas sem resource pack, com preservação de cores legacy, acentos e caracteres sem equivalente.
+- Fonte bitmap real `simplesmp:ui`, distribuída em quatro ports de resource pack para Minecraft 26.1–26.4, com acentos portugueses e larguras de glifo consistentes.
 - Partículas 3D nativas, de baixa frequência, sem entidades persistentes.
 - Economia, ranks, kits, loja, venda e pagamentos.
 - Clãs com convites, banco, oficiais, alianças, guerras, base e ranking.
@@ -53,9 +53,9 @@ Use `/theme pumpkin` para ativar uma paleta configurada. Use `/theme auto` para 
 
 ## Fontes e resource packs
 
-As famílias `pixel`, `elegant`, `techno`, `mono`, `bold`, `italic`, `bolditalic`, `double` e `smallcaps` são transformações Unicode feitas no Java. Não instalam uma fonte nova no cliente, não geram nem enviam ZIP e não exigem aceitação de pacote. Caracteres acentuados, emojis, símbolos e letras sem equivalente permanecem inalterados.
+O plugin usa uma fonte bitmap verdadeira chamada `simplesmp:ui`. As letras não são convertidas em alfabetos Unicode matemáticos, evitando espaçamento exagerado e preservando acentos portugueses. O atlas contém caracteres latinos, acentos, números e símbolos básicos. Use `/font bitmap` ou `/font auto`.
 
-Uma fonte bitmap genuinamente nova no Minecraft exige um resource pack PNG/JSON compatível com a versão exata do cliente e aceito pelo jogador. Este build mantém o modo source-only como padrão e não inclui um resource pack bitmap funcional. Não configure `required: true` esperando que o plugin crie um pacote automaticamente.
+Os quatro pacotes de cliente são gerados no CI e incorporados ao JAR. O plugin identifica o protocolo do cliente, seleciona o ZIP correspondente e exige que ele seja carregado antes de liberar o acesso ao jogo.
 
 ## Recursos gráficos incluídos no JAR
 
@@ -91,7 +91,7 @@ Cada destino usa `Nome|host|porta`. As sondagens são executadas fora da thread 
 ## Comandos úteis
 
 - `/theme auto|<id>` — tema automático ou tema manual.
-- `/font auto|<família>` — fonte automática ou transformação Unicode.
+- `/font auto|bitmap` — seleciona a fonte bitmap oficial do servidor.
 - `/themes` — seletor visual de temas.
 - `/login`, `/register`, `/2fa` — autenticação.
 - `/autologin status|on|off` — sessão lembrada opcional.
@@ -125,3 +125,33 @@ src/main/resources/
 ## Licença
 
 GPL-3.0-or-later.
+
+
+## Resource pack bitmap obrigatório (Minecraft 26.1–26.4)
+
+O build gera quatro pacotes independentes antes da compilação e os incorpora ao JAR:
+
+| Cliente | Protocolo | Resource format | Arquivo interno |
+|---|---:|---:|---|
+| 26.1 / 26.1.2 | 775 | 84 | `pack-26.1.zip` |
+| 26.2 | 776 | 88 | `pack-26.2.zip` |
+| 26.3 | 777 | 97.1 | `pack-26.3.zip` |
+| 26.4 / 26.4.1 | 778 / 779 | 104 | `pack-26.4.zip` |
+
+A fonte bitmap é registrada como `simplesmp:ui`; o plugin deixa de substituir letras por alfabetos Unicode matemáticos, evitando espaçamento falso e perda de acentos. Os componentes visuais usam a fonte bitmap, com fallback do cliente.
+
+### Hospedagem HTTPS obrigatória
+
+O plugin extrai os quatro ZIPs em `plugins/SimpleSMP/resource-packs/` e os serve na porta interna configurada. O cliente Minecraft precisa alcançar uma URL HTTPS pública; o bind privado `127.0.0.1:8765` não é uma URL de download para os jogadores.
+
+Configure um proxy reverso TLS (exemplo Caddy):
+
+```caddy
+packs.seudominio.com {
+    reverse_proxy /simplesmp/resourcepack/* 127.0.0.1:8765
+}
+```
+
+Em `config.yml`, configure `visual.fonts.server.public-base-url: "https://packs.seudominio.com"`. O plugin solicita o port correto pelo protocolo do cliente e envia o SHA-1 de cada ZIP. A opção `required: true` usa a confirmação normal do Minecraft e desconecta quem recusar ou falhar no download; não existe download silencioso/forçado sem confirmação.
+
+**Não publique o servidor com URL vazia:** com pacote obrigatório, a conexão é recusada até que a URL HTTPS esteja configurada e acessível. Teste os quatro links externamente antes de abrir o servidor.

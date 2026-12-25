@@ -47,7 +47,7 @@ final class ConfigCache {
         resourcePackPublicBaseUrl = config.getString("visual.fonts.server.public-base-url", "").replaceAll("/+$", "");
         resourcePackRequired = config.getBoolean("visual.fonts.required", false);
         resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));
-        defaultFont = config.getString("visual.fonts.default", "pixel");
+        defaultFont = config.getString("visual.fonts.default", "bitmap");
         iconsEnabled = config.getBoolean("visual.icons.enabled", true);
     }
 

@@ -38,6 +38,7 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
@@ -166,7 +167,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     Location spawn;
     Location eventSpawn;
     String theme = "crimson";
-    String font = "pixel";
+    String font = "bitmap";
     String themeMode = "auto";
     String fontMode = "auto";
     long nextThemeCheck;
@@ -461,8 +462,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             else theme = "forest";
         }
         if ("auto".equals(fontMode)) {
-            font = configCache == null ? "pixel" : configCache.defaultFont;
-            if (!Set.of("pixel", "elegant", "techno", "mono").contains(font)) font = "pixel";
+            font = "bitmap";
         }
         return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
@@ -471,7 +471,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
-    boolean isAuthed(Player p) { return authFlow.authenticated(p); }
+    boolean isAuthed(Player p) { return authFlow.authenticated(p) && (resourcePackServer == null || resourcePackServer.isReady(p)); }
     boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
 
     void lock(Player p) {
@@ -670,6 +670,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             p.kickPlayer("Servidor em manutenção.");
             return;
         }
+        if (resourcePackServer != null) resourcePackServer.offerPack(p);
         String currentHash = currentIpHash(p);
         boolean remembered = !p.hasPermission("simplesmp.staff") && pr.autoLogin
                 && pr.lastIpHash != null && currentHash != null
@@ -691,7 +692,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     @EventHandler
+    public void onResourcePackStatus(PlayerResourcePackStatusEvent event) {
+        if (resourcePackServer == null) return;
+        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+            resourcePackServer.markAccepted(event.getPlayer());
+            renderHud(event.getPlayer());
+        } else if (configCache != null && configCache.resourcePackRequired
+                && (event.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED
+                || event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD)) {
+            event.getPlayer().kickPlayer("O pacote visual SimpleSMP é obrigatório para entrar.");
+        }
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        if (resourcePackServer != null) resourcePackServer.forget(event.getPlayer());
         visuals.forget(event.getPlayer());
         UUID id = event.getPlayer().getUniqueId();
         authenticated.remove(id);

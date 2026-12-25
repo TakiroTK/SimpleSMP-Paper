@@ -321,25 +321,18 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setFont(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/font <auto|clean|pixel|elegant|techno|mono|smallcaps|bold|italic|bolditalic|double|monospace>");
+        need(args, 1, "/font <auto|bitmap>");
         String value = args[0].toLowerCase(Locale.ROOT);
-        if (value.equals("auto")) {
-            plugin.fontMode = "auto";
-            plugin.updateAutomaticAppearance();
-            plugin.saveData();
-            Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
-            plugin.refreshOpenMenus();
-            sendStyled(sender, "§aFonte automática ativada.");
-            return;
-        }
-        if (!Set.of("pixel", "custom", "elegant", "techno", "mono", "clean", "normal", "smallcaps", "bold", "italic", "bolditalic", "double", "runic", "monospace").contains(value))
-            throw new UserError("Fontes sem pacote: clean, pixel, elegant, techno, mono, smallcaps, bold, italic, bolditalic, double. Use /font auto para acompanhar o tema.");
-        plugin.font = value;
-        plugin.fontMode = "manual";
+        if (!value.equals("auto") && !value.equals("bitmap"))
+            throw new UserError("A tipografia agora usa a fonte bitmap oficial do pacote SimpleSMP. Use /font bitmap ou /font auto.");
+        plugin.font = "bitmap";
+        plugin.fontMode = value.equals("auto") ? "auto" : "manual";
         plugin.saveData();
         Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
-            plugin.refreshOpenMenus();
-        sendStyled(sender, "§aFonte manual alterada para " + value + ".");
+        plugin.refreshOpenMenus();
+        sendStyled(sender, value.equals("auto")
+            ? "§aFonte bitmap automática ativada."
+            : "§aFonte bitmap SimpleSMP ativada.");
     }
 
     private void logout(CommandSender sender) {
@@ -1145,7 +1138,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
             case "theme", "themes" -> List.of("auto", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
-            case "font" -> List.of("auto", "clean", "smallcaps", "bold", "runic", "monospace", "serif");
+            case "font" -> List.of("auto", "bitmap");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
