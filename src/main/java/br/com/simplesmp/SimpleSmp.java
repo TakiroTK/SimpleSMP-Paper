@@ -2,6 +2,7 @@ package br.com.simplesmp;
 
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -423,7 +424,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
-        event.joinMessage(PREFIX + p.getName() + " entrou no servidor.");
+        event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(PREFIX + p.getName() + " entrou no servidor."));
         if (maintenance && !p.hasPermission("simplesmp.staff")) {
             p.kickPlayer("Servidor em manutenção.");
             return;
@@ -605,7 +606,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         } else if (menu.equals("kits")) {
             String kit = switch (slot) { case 10 -> "inicial"; case 12 -> "combate"; case 14 -> "minerador"; case 16 -> "fazendeiro"; default -> null; };
-            if (kit != null) giveKit(p, kit);
+            if (kit != null) p.performCommand("kit " + kit);
         } else if (menu.equals("admin")) {
             if (!staffVerified(p)) { p.closeInventory(); p.sendMessage("§cConclua /2fa antes."); return; }
             switch (slot) {
@@ -893,7 +894,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (item != null) {
                 victim.getInventory().setItem(slot, null);
                 Map<Integer, ItemStack> overflow = staff.getInventory().addItem(item);
-                overflow.values().forEach(staff.getWorld()::dropItemNaturally);
+                overflow.values().forEach(stack -> staff.getWorld().dropItemNaturally(staff.getLocation(), stack));
                 staff.updateInventory();
                 openInvsee(staff, victim);
             }

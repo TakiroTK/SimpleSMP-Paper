@@ -98,7 +98,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "vanish" -> vanish(sender);
                 case "invsee" -> invsee(sender, args);
                 case "endersee" -> endersee(sender, args);
-                case "tp" -> { verifiedStaff(sender); need(args, 1, "/tp <jogador>"); plugin.teleport(player(sender), online(args[0])); }
+                case "tp" -> { verifiedStaff(sender); need(args, 1, "/tp <jogador>"); Player target = online(args[0]); plugin.teleport(player(sender), target.getLocation()); }
                 case "tphere" -> { verifiedStaff(sender); need(args, 1, "/tphere <jogador>"); plugin.teleport(online(args[0]), player(sender).getLocation()); }
                 case "tpall" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) if (p != sender && plugin.isAuthed(p)) plugin.teleport(p, player(sender).getLocation()); }
                 case "heal" -> heal(sender, args);
