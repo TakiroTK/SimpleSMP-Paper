@@ -45,6 +45,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "logout" -> logout(sender);
                 case "opguard" -> opguard(sender, args);
                 case "seclog" -> { staff(sender); sender.sendMessage(plugin.audit.isEmpty() ? "§aSem incidentes." : String.join("\n", plugin.audit)); }
+                case "anticheat" -> { verifiedStaff(sender); sender.sendMessage("§aAntiCheat SimpleSMP ativo: SPEED + FLY (detecção conservadora, sem punição automática). Operadores têm bypass apenas destas verificações. Alertas ficam em /seclog."); }
                 case "passe" -> pass(sender, args);
                 case "menu" -> plugin.openHub(authed(sender));
                 case "admin" -> { verifiedStaff(sender); plugin.openAdmin(player(sender)); }
@@ -986,7 +987,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sender.sendMessage("§f/admin /invsee /endersee /themes /evento iniciar|parar|avancar");
         sender.sendMessage("§f/vanish /gm /tp /tphere /tpall /heal /feed /freeze /kick /ban /mute");
         sender.sendMessage("§f/lockchat /clearchat /slowchat /maintenance /eco /setrank /setspawn /setwarp");
-        sender.sendMessage("§f/opguard /seclog /passe /salvar /som /font /logo /theme");
+        sender.sendMessage("§f/opguard /seclog /anticheat /passe /salvar /som /font /logo /theme");
     }
 
     private void validatePassword(String player, String pass) {
@@ -1080,6 +1081,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
             case "theme", "themes" -> List.of("auto", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
             case "font" -> List.of("auto", "clean", "smallcaps", "bold", "runic", "monospace", "serif");
+            case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         };
