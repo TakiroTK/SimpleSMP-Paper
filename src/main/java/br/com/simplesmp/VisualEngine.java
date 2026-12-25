@@ -46,6 +46,8 @@ final class VisualEngine {
             () -> player.setPlayerListHeaderFooter("§5✦ SIMPLESMP ✦", "§7SMP • Clãs • Economia"));
     }
 
+    void forget(Player player) { fonts.forget(player); }
+
     void renderLogin(Player player) {
         fonts.offerPack(player);
         core.run("login", () -> login.render(player),
