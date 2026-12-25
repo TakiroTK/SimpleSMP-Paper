@@ -211,6 +211,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         saveDefaultConfig();
+        migrateResourcePackConfig();
         configCache = new ConfigCache(this);
         resourcePackServer = new ResourcePackServer(this);
         resourcePackServer.start();
@@ -220,6 +221,26 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
     }
 
+    private void migrateResourcePackConfig() {
+        var config = getConfig();
+        boolean changed = false;
+        String bind = config.getString("visual.fonts.server.bind-address", "");
+        if (bind.isBlank() || bind.equals("127.0.0.1") || bind.equalsIgnoreCase("localhost")) {
+            config.set("visual.fonts.server.bind-address", "0.0.0.0");
+            changed = true;
+        }
+        String publicUrl = config.getString("visual.fonts.server.public-base-url", "");
+        if (publicUrl.isBlank() || publicUrl.startsWith("http://127.0.0.1") || publicUrl.startsWith("https://127.0.0.1")) {
+            config.set("visual.fonts.server.public-base-url", "auto");
+            changed = true;
+        }
+        config.set("visual.fonts.server.enabled", true);
+        config.set("visual.fonts.required", true);
+        if (changed) {
+            saveConfig();
+            getLogger().info("Configuração do resource pack migrada automaticamente para hospedagem pública.");
+        }
+    }
     @Override
     public void onDisable() {
         if (ticker != null) ticker.cancel();
