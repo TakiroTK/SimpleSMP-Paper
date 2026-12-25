@@ -64,15 +64,16 @@ final class ConfigCache {
 
     private static void loadExpectedSha256(ConfigurationSection section, String prefix,
                                              Map<String, String> target, SimpleSmp plugin) {
-        for (String key : section.getKeys(false)) {
+        // Iterate direct values rather than section.get(path): Bukkit interprets
+        // dots in keys as path separators, while Minecraft versions contain dots.
+        for (Map.Entry<String, Object> entry : section.getValues(false).entrySet()) {
+            String key = entry.getKey();
             String version = prefix.isEmpty() ? key : prefix + "." + key;
-            ConfigurationSection nested = section.getConfigurationSection(key);
-            if (nested != null) {
+            Object raw = entry.getValue();
+            if (raw instanceof ConfigurationSection nested) {
                 loadExpectedSha256(nested, version, target, plugin);
                 continue;
             }
-
-            Object raw = section.get(key);
             String digest = raw == null ? "" : String.valueOf(raw).trim();
             if (digest.isEmpty()) continue;
             if (!digest.matches("(?i)[a-f0-9]{64}")) {
