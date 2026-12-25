@@ -9,7 +9,7 @@ final class ThemeEngine {
         Map.entry("obsidian", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
         Map.entry("royal", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
         Map.entry("simplesmp", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
-        Map.entry("crimson", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
+        Map.entry("crimson", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
         Map.entry("scarlet", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
         Map.entry("eclipse", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
         Map.entry("gold", new RgbPalette(245,196,81, 225,29,72, 254,240,138, 92,66,48)),
