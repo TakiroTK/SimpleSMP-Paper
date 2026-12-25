@@ -15,7 +15,7 @@ import java.util.zip.*;
 /** Real bitmap-font pack generator plus a Unicode fallback catalog. */
 final class FontEngine {
     private final SimpleSmp plugin;
-    private final Set<UUID> packSent = new HashSet<>();
+    private final Set<UUID> packSent = new HashSet<>();\n    private boolean generated;
     FontEngine(SimpleSmp plugin){this.plugin=plugin;}
 
     String transform(String input){
@@ -77,11 +77,11 @@ final class FontEngine {
                     out.putNextEntry(new ZipEntry(name));Files.copy(file,out);out.closeEntry();
                 }}
             }
-            plugin.getLogger().info("Resource pack bitmap gerado: "+zip);
+            plugin.getLogger().info("Resource pack bitmap gerado: "+zip);\n            generated=true;
         }catch(Exception ex){plugin.getLogger().warning("Falha ao gerar resource pack de fontes: "+ex.getMessage());}
     }
 
-    void offerPack(Player player){
+    net.kyori.adventure.text.Component component(String input){\n        var component=net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(input==null?"":input);\n        String mode=plugin.font==null?"pixel":plugin.font.toLowerCase(Locale.ROOT);\n        if(mode.equals("pixel")||mode.equals("custom")) component=component.font(net.kyori.adventure.key.Key.key("simplesmp","default"));\n        return component;\n    }\n\n    void offerPack(Player player){
         String url=plugin.configCache==null?"":plugin.configCache.resourcePackUrl;
         if(url==null||url.isBlank()||!packSent.add(player.getUniqueId()))return;
         try{player.setResourcePack(url);}
