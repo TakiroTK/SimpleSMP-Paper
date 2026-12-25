@@ -4,13 +4,13 @@ Port Java do plugin SimpleSMP para Paper 26.1+, substituindo a integração Pump
 
 ## Compilar
 
-Requer Java 25 ou superior e Maven. O plugin gera bytecode Java 25 e declara `api-version: 26.1`. O workflow compila a matriz Paper 26.1.2, 26.2, 26.3 e Paper 26.4.1-rc-4:
+Requer Java 25 ou superior e Maven. O plugin gera bytecode Java 25 e declara `api-version: 26.1`. O workflow compila contra Paper 26.1.2, 26.2, 26.3 e 26.4.1:
 
 ```sh
 mvn verify
 ```
 
-O JAR fica em `target/simplesmp-paper-1.0.1.jar`. Use-o em `plugins/` de um servidor Paper. A versão 26.4 ainda é uma build candidata de desenvolvimento (RC), não uma versão estável.
+O JAR fica em `target/simplesmp-paper-1.0.1.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar, não uma certificação para um lançamento estável.
 
 ## Recursos portados
 
