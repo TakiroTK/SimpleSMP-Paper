@@ -36,19 +36,19 @@ final class VisualEngine {
     void render(Player player) {
         fonts.offerPack(player);
         if (!plugin.isAuthed(player)) {
-            login.render(player);
+            core.run("login", () -> login.render(player),
+                () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
             return;
         }
-        scorebar.render(player);
-        tab.render(player);
+        core.run("scorebar", () -> scorebar.render(player),
+            () -> player.sendActionBar(net.kyori.adventure.text.Component.text("SimpleSMP")));
+        core.run("tab", () -> tab.render(player),
+            () -> player.setPlayerListHeaderFooter("§5✦ SIMPLESMP ✦", "§7SMP • Clãs • Economia"));
     }
 
     void renderLogin(Player player) {
         fonts.offerPack(player);
-        login.render(player);
+        core.run("login", () -> login.render(player),
+            () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
     }
 
-    void ambient3d(Player player, long tick) { effects.render(player, tick); }
-
-    record Palette(String primary, String accent, String highlight, String text, String muted) { }
-}
