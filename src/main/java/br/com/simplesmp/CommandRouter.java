@@ -805,6 +805,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             throw new UserError("Temas: auto, obsidian, crimson, gold, amethyst, ash, ocean, forest, rose, midnight, ice.");
         plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
         plugin.themeMode = "manual";
+        plugin.updateAutomaticAppearance();
         plugin.saveData();
         Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
         sender.sendMessage("§aTema manual: " + plugin.theme);
