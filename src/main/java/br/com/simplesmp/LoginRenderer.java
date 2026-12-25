@@ -13,7 +13,7 @@ final class LoginRenderer {
         // Real newline characters: do not serialize the two-character sequence backslash+n.
         player.setPlayerListHeader("\n"+title+"\n"+c.accent()+fonts.transform("ACESSO PROTEGIDO")+"\n"+c.muted()+"━━━━━━━━━━━━━━━━━━━━━━━━");
         player.setPlayerListFooter("\n"+c.accent()+fonts.transform("AUTENTICAÇÃO OBRIGATÓRIA")+"\n"+c.text()+fonts.transform(prompt)+"\n"+c.muted()+"Sua conta está protegida");
-        player.sendActionBar(c.accent()+icons.get("security")+" "+fonts.transform(prompt)+" "+c.muted()+"• LOGIN");
+        player.sendActionBar(fonts.component(c.accent()+icons.get("security")+" "+fonts.transform(prompt)+" "+c.muted()+"• LOGIN"));
         player.showTitle(Title.title(fonts.component(title),fonts.component(c.accent()+fonts.transform(prompt)),Title.Times.times(Duration.ZERO,Duration.ofSeconds(4),Duration.ofMillis(500))));
     }
 }
