@@ -12,7 +12,7 @@ final class ConfigCache {
     final long manualHudRefreshMs;
     final String customPrimary, customAccent, customHighlight, customText, customMuted;
     final String resourcePackUrl;
-    final int resourcePackFormat;
+    final int resourcePackFormat;\n    final String defaultFont;\n    final boolean iconsEnabled;
 
     ConfigCache(SimpleSmp plugin) {
         var config = plugin.getConfig();
@@ -28,6 +28,6 @@ final class ConfigCache {
         customText = config.getString("visual.custom.text", "&f");
         customMuted = config.getString("visual.custom.muted", "&8");
         resourcePackUrl = config.getString("visual.fonts.resource-pack-url", "");
-        resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));
+        resourcePackFormat = Math.max(1, config.getInt("visual.fonts.pack-format", 64));\n        defaultFont = config.getString("visual.fonts.default", "pixel");\n        iconsEnabled = config.getBoolean("visual.icons.enabled", true);
     }
 }
