@@ -202,7 +202,28 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             if (!plugin.staffVerified(p)) throw new UserError("Conclua /login e /2fa antes de trocar o PIN.");
             validatePin(args[2]);
             PlayerProfile changing = plugin.profile(p);
-            if (changing.pinHash == null || !plugin.verifySecret(args[1], changing.pinHash)) throw new UserError("PIN atual inválido.");
+            long changeNow = System.currentTimeMillis();
+            if (changing.loginLockedUntil > changeNow) throw new UserError("Autenticação bloqueada. Aguarde " + ((changing.loginLockedUntil - changeNow + 999) / 1000) + "s.");
+            if (changing.pinHash == null || !plugin.verifySecret(args[1], changing.pinHash)) {
+                changing.failedLogins++;
+                plugin.record(p.getName() + " | Falha ao trocar PIN 2FA");
+                if (changing.failedLogins >= 5) {
+                    changing.failedLogins = 0;
+                    changing.loginLockedUntil = changeNow + 300_000L;
+                    plugin.authenticated.remove(p.getUniqueId());
+                    plugin.passwordVerified.remove(p.getUniqueId());
+                    plugin.verifiedStaff.remove(p.getUniqueId());
+                    plugin.loginStarted.put(p.getUniqueId(), changeNow);
+                    plugin.lockedLocations.put(p.getUniqueId(), p.getLocation().clone());
+                    plugin.lock(p);
+                    plugin.saveData();
+                    throw new UserError("5 PINs incorretos. Sessão bloqueada por 5 minutos; entre novamente após o prazo.");
+                }
+                plugin.saveData();
+                throw new UserError("PIN atual inválido (" + changing.failedLogins + "/5).");
+            }
+            changing.failedLogins = 0;
+            changing.loginLockedUntil = 0L;
             changing.pinHash = plugin.hashSecret(args[2]);
             plugin.saveData();
             sender.sendMessage("§aPIN 2FA alterado.");
