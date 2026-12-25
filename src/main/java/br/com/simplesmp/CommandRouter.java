@@ -1281,7 +1281,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private CommandSender staff(CommandSender sender) {
-        if (!sender.hasPermission("simplesmp.staff")) throw new UserError("Sem permissão de equipe.");
+        if (!(sender.isOp() || sender.hasPermission("simplesmp.staff"))) throw new UserError("Sem permissão de equipe.");
         if (sender instanceof Player p && !plugin.staffVerified(p)) throw new UserError("Conclua /login e /2fa antes de acessar ferramentas da equipe.");
         return sender;
     }
