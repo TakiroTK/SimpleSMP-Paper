@@ -20,3 +20,10 @@ visual:
     highlight: "&6"
     text: "&f"
     muted: "&8"
+
+  fonts:
+    # URL HTTPS pública do ZIP gerado em plugins/SimpleSMP/SimpleSMP-ResourcePack.zip.
+    # Sem URL, o servidor gera o pacote localmente, mas não o envia aos clientes.
+    resource-pack-url: ""
+    # Ajuste ao formato de resource pack suportado pelo cliente Minecraft utilizado.
+    pack-format: 64
