@@ -69,7 +69,19 @@ final class ConfigCache {
 
     private static String color(String raw, String fallback) {
         if (raw == null || raw.isBlank()) return fallback;
-        String value = raw.replace('&', '§');
-        return value.matches("§[0-9a-fk-or]") ? value : fallback;
+        String value = raw.trim();
+        if (value.matches("#[0-9a-fA-F]{6}")) return rgb(value.substring(1));
+        if (value.matches("(?i)&#[0-9a-f]{6}")) return rgb(value.substring(2));
+        value = value.replace('&', '§');
+        if (value.matches("(?i)§#[0-9a-f]{6}")) return rgb(value.substring(2));
+        if (value.matches("(?i)§[0-9a-fk-or]") || value.matches("(?i)§x(§[0-9a-f]){6}")) return value;
+        return fallback;
+    }
+
+    private static String rgb(String hex) {
+        String value = hex.toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder("§x");
+        for (int i = 0; i < value.length(); i++) out.append('§').append(value.charAt(i));
+        return out.toString();
     }
 }
