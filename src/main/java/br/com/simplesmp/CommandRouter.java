@@ -253,6 +253,21 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         String normalized = root.toLowerCase(Locale.ROOT);
         if (normalized.startsWith("minecraft:")) normalized = normalized.substring("minecraft:".length());
         if (!normalized.matches("[a-z0-9_-]{1,64}")) return List.of();
+
+        // The Bukkit CommandMap fallback for VanillaCommandWrapper may suggest
+        // online players for every argument. /give needs Brigadier-like argument
+        // awareness: target -> item registry -> amount.
+        if (normalized.equals("give")) {
+            if (args.length <= 1) {
+                ArrayList<String> targets = new ArrayList<>(List.of("@s", "@p", "@a", "@r", "@e"));
+                targets.addAll(onlinePlayerNames(sender));
+                return targets;
+            }
+            if (args.length == 2) return itemMaterialNames();
+            if (args.length == 3) return List.of("1", "16", "32", "64");
+            return List.of();
+        }
+
         org.bukkit.command.Command nativeCommand = Bukkit.getCommandMap().getCommand("minecraft:" + normalized);
         if (nativeCommand == null || !nativeCommand.testPermissionSilent(sender)) return List.of();
         try {
