@@ -1,278 +1,281 @@
 package br.com.simplesmp;
 
 import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
-import java.lang.management.ManagementFactory;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.Set;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
 
 /**
- * Conservative, fully automatic chunk pre-generation.
- * It runs while players are online, but only pre-generates chunks outside their
- * configurable safety radius. Work is throttled by TPS and memory pressure.
+ * SimpleSMP Frontier: native world preparation with a resumable radial frontier.
+ * It can operate with players online, protects their active area, and adapts its
+ * workload to server health. It is not a wrapper around another chunk plugin.
  */
 final class AutoChunkEngine implements Listener {
+    private static final String ROOT = "performance.chunks.frontier";
     private final SimpleSmp plugin;
-    private final File progressFile;
-    private final YamlConfiguration progress;
-    private final Map<UUID, WorldProgress> worlds = new LinkedHashMap<>();
-    private BukkitTask task;
-    private boolean inFlight;
-    private int worldCursor;
-    private long nextOnlineChunkAt;
+    private final File stateFile;
+    private final YamlConfiguration stateData;
+    private final Map<UUID, Frontier> frontiers = new LinkedHashMap<>();
+    private BukkitTask runner;
+    private boolean generating;
+    private int worldTurn;
+    private long nextOnlineWork;
 
     AutoChunkEngine(SimpleSmp plugin) {
         this.plugin = plugin;
-        this.progressFile = new File(plugin.getDataFolder(), "chunk-prewarm.yml");
-        this.progress = YamlConfiguration.loadConfiguration(progressFile);
+        this.stateFile = new File(plugin.getDataFolder(), "frontier-state.yml");
+        this.stateData = YamlConfiguration.loadConfiguration(stateFile);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
     void start() {
-        plugin.getConfig().addDefault("performance.chunks.auto-pregen.enabled", true);
-        plugin.getConfig().addDefault("performance.chunks.auto-pregen.radius-chunks", 64);
-        plugin.getConfig().addDefault("performance.chunks.auto-pregen.minimum-tps", 19.3);
-        plugin.getConfig().addDefault("performance.chunks.auto-pregen.maximum-memory-ratio", 0.82);
-        plugin.getConfig().addDefault("performance.chunks.auto-pregen.skip-player-radius-chunks", 8);
+        plugin.getConfig().addDefault(ROOT + ".enabled", true);
+        plugin.getConfig().addDefault(ROOT + ".radius", 64);
+        plugin.getConfig().addDefault(ROOT + ".safe-distance", 8);
+        plugin.getConfig().addDefault(ROOT + ".minimum-tps", 19.2);
+        plugin.getConfig().addDefault(ROOT + ".maximum-memory", 0.82);
+        plugin.getConfig().addDefault(ROOT + ".online-delay-ms", 5000L);
         plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
-        if (!plugin.getConfig().getBoolean("performance.chunks.auto-pregen.enabled", true)) return;
-        startRunner();
-    }
-
-    private void startRunner() {
-        if (task == null && plugin.isEnabled())
-            task = Bukkit.getScheduler().runTaskTimer(plugin, this::pulse, 60L, 10L);
+        if (!plugin.getConfig().getBoolean(ROOT + ".enabled", true)) return;
+        for (World world : Bukkit.getWorlds()) register(world);
+        if (!frontiers.isEmpty()) schedule();
     }
 
     @EventHandler
     public void onWorldLoad(WorldLoadEvent event) {
-        World world = event.getWorld();
-        WorldProgress state = loadProgress(world);
-        worlds.put(world.getUID(), state);
-        if (!state.complete && plugin.getConfig().getBoolean("performance.chunks.auto-pregen.enabled", true))
-            startRunner();
+        if (!plugin.getConfig().getBoolean(ROOT + ".enabled", true)) return;
+        register(event.getWorld());
+        schedule();
     }
 
-    private void pulse() {
-        if (task == null || inFlight || !plugin.isEnabled()) return;
+    private void register(World world) {
+        frontiers.computeIfAbsent(world.getUID(), ignored -> readFrontier(world));
+    }
+
+    private void schedule() {
+        if (runner == null && plugin.isEnabled())
+            runner = Bukkit.getScheduler().runTaskTimer(plugin, this::step, 60L, 10L);
+    }
+
+    private void step() {
+        if (generating || !plugin.isEnabled() || frontiers.isEmpty()) return;
+        boolean online = !Bukkit.getOnlinePlayers().isEmpty();
+        long now = System.currentTimeMillis();
+        if (online && now < nextOnlineWork) return;
+
         double tps = Bukkit.getTPS()[0];
-        Runtime runtime = Runtime.getRuntime();
-        long used = runtime.totalMemory() - runtime.freeMemory();
-        double memoryRatio = runtime.maxMemory() <= 0 ? 0.0 : (double) used / runtime.maxMemory();
-        double minimumTps = plugin.getConfig().getDouble("performance.chunks.auto-pregen.minimum-tps", 19.0);
-        boolean playersOnline = !Bukkit.getOnlinePlayers().isEmpty();
-        if (playersOnline) minimumTps = Math.max(minimumTps, 19.0);
-        if (playersOnline && System.currentTimeMillis() < nextOnlineChunkAt) return;
-        var osBean = ManagementFactory.getOperatingSystemMXBean();
-        if (osBean instanceof com.sun.management.OperatingSystemMXBean extended) {
-            double cpu = extended.getCpuLoad();
-            if (Double.isFinite(cpu) && cpu >= (playersOnline ? 0.68 : 0.82)) return;
+        Runtime memory = Runtime.getRuntime();
+        double usedRatio = memory.maxMemory() <= 0 ? 0
+                : (double) (memory.totalMemory() - memory.freeMemory()) / memory.maxMemory();
+        double minimumTps = plugin.getConfig().getDouble(ROOT + ".minimum-tps", 19.2);
+        double maximumMemory = plugin.getConfig().getDouble(ROOT + ".maximum-memory", 0.82);
+        if (online) {
+            minimumTps = Math.max(19.0, minimumTps);
+            maximumMemory = Math.min(0.82, maximumMemory);
         }
-        if (plugin.performanceProfile != null
-                && (plugin.performanceProfile.equals("protected") || plugin.performanceProfile.equals("emergency"))) return;
-        if (tps < minimumTps
-                || memoryRatio > Math.min(plugin.getConfig().getDouble("performance.chunks.auto-pregen.maximum-memory-ratio", 0.82), playersOnline ? 0.82 : 0.88)) return;
-
-        for (World world : Bukkit.getWorlds()) {
-            worlds.computeIfAbsent(world.getUID(), ignored -> loadProgress(world));
+        if (tps < minimumTps || usedRatio > maximumMemory) return;
+        if ("protected".equals(plugin.performanceProfile) || "emergency".equals(plugin.performanceProfile)) return;
+        var os = ManagementFactory.getOperatingSystemMXBean();
+        if (os instanceof com.sun.management.OperatingSystemMXBean cpu) {
+            double load = cpu.getCpuLoad();
+            if (Double.isFinite(load) && load > (online ? 0.68 : 0.84)) return;
         }
-        if (worlds.isEmpty()) return;
 
-        WorldProgress state = nextIncompleteWorld();
-        if (state == null) {
-            saveProgress();
-            task.cancel();
-            task = null;
-            plugin.getLogger().info("Pré-geração automática concluída; mecanismo encerrado.");
+        List<World> loaded = new ArrayList<>(Bukkit.getWorlds());
+        for (World world : loaded) register(world);
+        Frontier frontier = nextFrontier(loaded);
+        if (frontier == null) {
+            persist();
+            if (runner != null) runner.cancel();
+            runner = null;
+            plugin.getLogger().info("SimpleSMP Frontier: preparação dos mundos concluída.");
             return;
         }
-        World world = Bukkit.getWorld(state.worldId);
+        World world = Bukkit.getWorld(frontier.worldId);
         if (world == null) return;
 
-        int diameter = state.radius * 2 + 1;
-        int total = diameter * diameter;
-        int scanBudget = 128;
-        while (state.cursor < total && scanBudget-- > 0) {
-            int index = state.cursor;
-            int x = state.centerX + (index % diameter) - state.radius;
-            int z = state.centerZ + (index / diameter) - state.radius;
-            if ((long) (x - state.centerX) * (x - state.centerX)
-                    + (long) (z - state.centerZ) * (z - state.centerZ) > (long) state.radius * state.radius
-                    || world.isChunkGenerated(x, z)) {
-                state.cursor++;
+        int diameter = frontier.radius * 2 + 1;
+        int area = diameter * diameter;
+        int inspected = 0;
+        while (frontier.cursor < area && inspected++ < 192) {
+            int index = frontier.cursor;
+            int x = frontier.centerX + index % diameter - frontier.radius;
+            int z = frontier.centerZ + index / diameter - frontier.radius;
+            if (!insideCircle(frontier, x, z) || world.isChunkGenerated(x, z)) {
+                frontier.cursor++;
                 continue;
             }
-            if (nearOnlinePlayer(world, x, z)) {
-                state.deferred.add(index);
-                state.cursor++;
+            if (insidePlayerBuffer(world, x, z)) {
+                frontier.waiting.add(index);
+                frontier.cursor++;
                 continue;
             }
-            launch(world, state, x, z, index, false);
+            request(world, frontier, x, z, index, false);
             return;
         }
-        if (state.cursor < total) { saveProgress(); return; }
+        if (frontier.cursor < area) {
+            persist();
+            return;
+        }
 
-        // Revisit skipped chunks as soon as players move away; one occupied spawn chunk
-        // can never block the rest of the world's pre-generation.
-        for (int index : List.copyOf(state.deferred)) {
-            int x = state.centerX + (index % diameter) - state.radius;
-            int z = state.centerZ + (index / diameter) - state.radius;
+        for (int index : List.copyOf(frontier.waiting)) {
+            int x = frontier.centerX + index % diameter - frontier.radius;
+            int z = frontier.centerZ + index / diameter - frontier.radius;
             if (world.isChunkGenerated(x, z)) {
-                state.deferred.remove(index);
+                frontier.waiting.remove(index);
                 continue;
             }
-            if (nearOnlinePlayer(world, x, z)) continue;
-            launch(world, state, x, z, index, true);
+            if (insidePlayerBuffer(world, x, z)) continue;
+            request(world, frontier, x, z, index, true);
             return;
         }
-        if (state.deferred.isEmpty()) {
-            state.complete = true;
-            saveProgress();
-        } else {
-            saveProgress();
-        }
+        if (frontier.waiting.isEmpty()) {
+            frontier.finished = true;
+            persist();
+        } else persist();
     }
 
-    private boolean nearOnlinePlayer(World world, int chunkX, int chunkZ) {
-        int radius = Math.max(2, Math.min(32,
-                plugin.getConfig().getInt("performance.chunks.auto-pregen.skip-player-radius-chunks", 8)));
-        int radiusSquared = radius * radius;
-        for (org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
-            if (player.getWorld() != world) continue;
-            int dx = player.getLocation().getBlockX() >> 4;
-            int dz = player.getLocation().getBlockZ() >> 4;
-            int x = dx - chunkX, z = dz - chunkZ;
-            if (x * x + z * z <= radiusSquared) return true;
-        }
-        return false;
-    }
-
-    private void launch(World world, WorldProgress state, int x, int z, int index, boolean deferred) {
-        inFlight = true;
-        if (!Bukkit.getOnlinePlayers().isEmpty())
-            nextOnlineChunkAt = System.currentTimeMillis() + Math.max(5_000L,
-                    plugin.getConfig().getLong("performance.chunks.auto-pregen.online-interval-ms", 5_000L));
-        state.inFlightIndex = index;
-        state.inFlightDeferred = deferred;
-        world.getChunkAtAsync(x, z, true).whenComplete((chunk, failure) -> {
-            if (!plugin.isEnabled()) return;
-            try {
-                Bukkit.getScheduler().runTask(plugin, () -> complete(world, state, x, z, failure));
-            } catch (RuntimeException ignored) {
-                // Server shutdown may race with an asynchronous chunk completion.
-            }
-        });
-    }
-    private void complete(World world, WorldProgress state, int x, int z, Throwable failure) {
-        inFlight = false;
-        if (!plugin.isEnabled()) return;
-        int index = state.inFlightIndex;
-        boolean deferred = state.inFlightDeferred;
-        if (failure == null) {
-            if (deferred) state.deferred.remove(index);
-            else state.cursor++;
-            if ((deferred ? state.deferred.size() : state.cursor) % 16 == 0) saveProgress();
-            if (!nearOnlinePlayer(world, x, z)) world.unloadChunkRequest(x, z);
-        } else {
-            Throwable cause = failure instanceof CompletionException && failure.getCause() != null
-                    ? failure.getCause() : failure;
-            if (deferred) state.deferred.add(index);
-            plugin.getLogger().fine("Pré-geração de chunk adiada em " + world.getName()
-                    + " [" + x + "," + z + "]: " + cause.getClass().getSimpleName());
-        }
-    }
-
-    private WorldProgress nextIncompleteWorld() {
-        World[] loaded = Bukkit.getWorlds().toArray(World[]::new);
-        if (loaded.length == 0) return null;
-        for (int i = 0; i < loaded.length; i++) {
-            World world = loaded[Math.floorMod(worldCursor++, loaded.length)];
-            WorldProgress state = worlds.get(world.getUID());
-            if (state != null && !state.complete) return state;
+    private Frontier nextFrontier(List<World> worlds) {
+        if (worlds.isEmpty()) return null;
+        for (int i = 0; i < worlds.size(); i++) {
+            World world = worlds.get(Math.floorMod(worldTurn++, worlds.size()));
+            Frontier candidate = frontiers.get(world.getUID());
+            if (candidate != null && !candidate.finished) return candidate;
         }
         return null;
     }
 
-    private WorldProgress loadProgress(World world) {
+    private static boolean insideCircle(Frontier frontier, int x, int z) {
+        long dx = (long) x - frontier.centerX;
+        long dz = (long) z - frontier.centerZ;
+        return dx * dx + dz * dz <= (long) frontier.radius * frontier.radius;
+    }
+
+    private boolean insidePlayerBuffer(World world, int x, int z) {
+        int safe = Math.max(2, Math.min(32, plugin.getConfig().getInt(ROOT + ".safe-distance", 8)));
+        int safeSquared = safe * safe;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getWorld() != world) continue;
+            int px = player.getLocation().getBlockX() >> 4;
+            int pz = player.getLocation().getBlockZ() >> 4;
+            int dx = px - x, dz = pz - z;
+            if (dx * dx + dz * dz <= safeSquared) return true;
+        }
+        return false;
+    }
+
+    private void request(World world, Frontier frontier, int x, int z, int index, boolean waiting) {
+        generating = true;
+        frontier.pendingIndex = index;
+        frontier.pendingWaiting = waiting;
+        if (!Bukkit.getOnlinePlayers().isEmpty())
+            nextOnlineWork = System.currentTimeMillis()
+                    + Math.max(3000L, plugin.getConfig().getLong(ROOT + ".online-delay-ms", 5000L));
+        world.getChunkAtAsync(x, z, true).whenComplete((chunk, failure) -> {
+            if (!plugin.isEnabled()) return;
+            try {
+                Bukkit.getScheduler().runTask(plugin, () -> finish(world, frontier, x, z, failure));
+            } catch (RuntimeException ignored) {
+                // Shutdown can race with an asynchronous chunk completion.
+            }
+        });
+    }
+
+    private void finish(World world, Frontier frontier, int x, int z, Throwable failure) {
+        generating = false;
+        if (!plugin.isEnabled()) return;
+        int index = frontier.pendingIndex;
+        if (failure == null) {
+            if (frontier.pendingWaiting) frontier.waiting.remove(index);
+            else frontier.cursor++;
+            if (!insidePlayerBuffer(world, x, z)) world.unloadChunkRequest(x, z);
+            if ((frontier.cursor & 15) == 0) persist();
+        } else {
+            Throwable cause = failure instanceof CompletionException && failure.getCause() != null
+                    ? failure.getCause() : failure;
+            if (frontier.pendingWaiting) frontier.waiting.add(index);
+            plugin.getLogger().fine("Frontier adiou uma região em " + world.getName()
+                    + " [" + x + ", " + z + "]: " + cause.getClass().getSimpleName());
+        }
+    }
+
+    private Frontier readFrontier(World world) {
         WorldBorder border = world.getWorldBorder();
         int centerX = (int) Math.floor(border.getCenter().getX() / 16.0);
         int centerZ = (int) Math.floor(border.getCenter().getZ() / 16.0);
-        int configuredRadius = Math.max(8, Math.min(128,
-                plugin.getConfig().getInt("performance.chunks.auto-pregen.radius-chunks", 64)));
+        int configured = Math.max(8, Math.min(128, plugin.getConfig().getInt(ROOT + ".radius", 64)));
         int borderRadius = (int) Math.ceil(border.getSize() / 32.0);
-        int radius = Math.max(8, Math.min(configuredRadius, borderRadius));
+        int radius = Math.max(8, Math.min(configured, borderRadius));
         String key = "worlds." + world.getUID();
-        boolean compatible = progress.getInt(key + ".center-x", Integer.MIN_VALUE) == centerX
-                && progress.getInt(key + ".center-z", Integer.MIN_VALUE) == centerZ
-                && progress.getInt(key + ".radius", -1) == radius;
-        int cursor = compatible ? Math.max(0, progress.getInt(key + ".cursor", 0)) : 0;
-        boolean complete = compatible && progress.getBoolean(key + ".complete", false);
-        WorldProgress state = new WorldProgress(world.getUID(), centerX, centerZ, radius, cursor, complete);
-        if (compatible) state.deferred.addAll(progress.getIntegerList(key + ".deferred"));
-        return state;
+        boolean compatible = stateData.getInt(key + ".center-x", Integer.MIN_VALUE) == centerX
+                && stateData.getInt(key + ".center-z", Integer.MIN_VALUE) == centerZ
+                && stateData.getInt(key + ".radius", -1) == radius;
+        Frontier frontier = new Frontier(world.getUID(), centerX, centerZ, radius,
+                compatible ? Math.max(0, stateData.getInt(key + ".cursor", 0)) : 0,
+                compatible && stateData.getBoolean(key + ".finished", false));
+        if (compatible) frontier.waiting.addAll(stateData.getIntegerList(key + ".waiting"));
+        return frontier;
     }
 
-    private void saveProgress() {
-        for (WorldProgress state : worlds.values()) {
-            String key = "worlds." + state.worldId;
-            progress.set(key + ".center-x", state.centerX);
-            progress.set(key + ".center-z", state.centerZ);
-            progress.set(key + ".radius", state.radius);
-            progress.set(key + ".cursor", state.cursor);
-            progress.set(key + ".deferred", new java.util.ArrayList<>(state.deferred));
-            progress.set(key + ".complete", state.complete);
+    private void persist() {
+        for (Frontier frontier : frontiers.values()) {
+            String key = "worlds." + frontier.worldId;
+            stateData.set(key + ".center-x", frontier.centerX);
+            stateData.set(key + ".center-z", frontier.centerZ);
+            stateData.set(key + ".radius", frontier.radius);
+            stateData.set(key + ".cursor", frontier.cursor);
+            stateData.set(key + ".waiting", new ArrayList<>(frontier.waiting));
+            stateData.set(key + ".finished", frontier.finished);
         }
         try {
-            File temporary = new File(plugin.getDataFolder(), "chunk-prewarm.yml.tmp");
-            Files.writeString(temporary.toPath(), progress.saveToString());
+            File temporary = new File(plugin.getDataFolder(), "frontier-state.yml.tmp");
+            Files.writeString(temporary.toPath(), stateData.saveToString());
             try {
-                Files.move(temporary.toPath(), progressFile.toPath(),
+                Files.move(temporary.toPath(), stateFile.toPath(),
                         StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException ex) {
-                Files.move(temporary.toPath(), progressFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException unsupported) {
+                Files.move(temporary.toPath(), stateFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException ex) {
-            plugin.getLogger().warning("Não foi possível salvar o progresso da pré-geração: " + ex.getMessage());
+        } catch (IOException error) {
+            plugin.getLogger().warning("SimpleSMP Frontier não conseguiu salvar o progresso: " + error.getMessage());
         }
     }
 
-    private static final class WorldProgress {
+    private static final class Frontier {
         final UUID worldId;
-        final int centerX;
-        final int centerZ;
-        final int radius;
-        int cursor;
-        int inFlightIndex;
-        boolean inFlightDeferred;
-        final Set<Integer> deferred = new LinkedHashSet<>();
-        boolean complete;
+        final int centerX, centerZ, radius;
+        final Set<Integer> waiting = new LinkedHashSet<>();
+        int cursor, pendingIndex;
+        boolean pendingWaiting, finished;
 
-        WorldProgress(UUID worldId, int centerX, int centerZ, int radius, int cursor, boolean complete) {
+        Frontier(UUID worldId, int centerX, int centerZ, int radius, int cursor, boolean finished) {
             this.worldId = worldId;
             this.centerX = centerX;
             this.centerZ = centerZ;
             this.radius = radius;
             this.cursor = cursor;
-            this.complete = complete;
+            this.finished = finished;
         }
     }
 }
