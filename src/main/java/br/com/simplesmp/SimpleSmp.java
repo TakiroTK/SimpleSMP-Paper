@@ -1767,7 +1767,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
         if ("eclipse".equals(preset) || "lua".equals(preset) || "bloodmoon".equals(preset)) {
             for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(gradientLegacy(eventName, "eclipse"),
-                    stylizeLegacy("§6" + eventPhase + " • " + eventSeconds + "s • " + eventMultiplier + "x XP/Rubis"), 10, 65, 15);
+                    visuals.component(stylizeLegacy("§6" + eventPhase + " • " + eventSeconds + "s • " + eventMultiplier + "x XP/Rubis")), 10, 65, 15);
         }
     }
 
@@ -1848,11 +1848,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             SkullMeta meta = (SkullMeta) head.getItemMeta();
             meta.setOwningPlayer(target);
-            meta.displayName(stylizeLegacy("§c♛ §f" + target.getName())));
+            meta.displayName(visuals.component(stylizeLegacy("§c♛ §f" + target.getName())));
             meta.lore(List.of(
-                    stylizeLegacy(bountyText)),
-                    stylizeLegacy("§7Clique para escolher o valor")),
-                    stylizeLegacy("§8Alvo: " + target.getName()))
+                    visuals.component(stylizeLegacy(bountyText)),
+                    visuals.component(stylizeLegacy("§7Clique para escolher o valor")),
+                    visuals.component(stylizeLegacy("§8Alvo: " + target.getName()))
             ));
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-target"),
                     PersistentDataType.STRING, target.getUniqueId().toString());
@@ -1881,10 +1881,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         for (int i = 0; i < amounts.length; i++) {
             ItemStack item = new ItemStack(icons[i]);
             ItemMeta meta = item.getItemMeta();
-            meta.displayName(stylizeLegacy("§6+" + amounts[i] + " Rubis")));
+            meta.displayName(visuals.component(stylizeLegacy("§6+" + amounts[i] + " Rubis")));
             meta.lore(List.of(
-                    stylizeLegacy("§7Adicionar este valor à recompensa")),
-                    stylizeLegacy("§8Seu saldo: " + profile(player).balance + " Rubis"))
+                    visuals.component(stylizeLegacy("§7Adicionar este valor à recompensa")),
+                    visuals.component(stylizeLegacy("§8Seu saldo: " + profile(player).balance + " Rubis"))
             ));
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-amount"),
                     PersistentDataType.LONG, amounts[i]);
@@ -1916,11 +1916,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             SkullMeta meta = (SkullMeta) head.getItemMeta();
             meta.setOwningPlayer(target);
-            meta.displayName(stylizeLegacy("§c♛ §f" + Optional.ofNullable(target.getName()).orElse("Jogador"))));
+            meta.displayName(visuals.component(stylizeLegacy("§c♛ §f" + Optional.ofNullable(target.getName()).orElse("Jogador"))));
             meta.lore(List.of(
-                    stylizeLegacy("§6Prêmio: §f" + contract.amount + " Rubis")),
-                    stylizeLegacy("§7Caçador: §f" + hunterName)),
-                    stylizeLegacy(contract.hunter == null ? "§aClique para aceitar a caçada" : "§8Contrato já reservado"))
+                    visuals.component(stylizeLegacy("§6Prêmio: §f" + contract.amount + " Rubis")),
+                    visuals.component(stylizeLegacy("§7Caçador: §f" + hunterName)),
+                    visuals.component(stylizeLegacy(contract.hunter == null ? "§aClique para aceitar a caçada" : "§8Contrato já reservado"))
             ));
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-contract"),
                     PersistentDataType.STRING, entry.getKey().toString());
@@ -2039,7 +2039,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             long basePrice = Long.parseLong(OFFERS[i][2]);
             long rankPrice = Math.max(1L, Math.round(basePrice * (1.0 - Math.min(0.10, playerRank * 0.02))));
             long sellPrice = Math.round(Long.parseLong(OFFERS[i][3]) * RANK_MULTIPLIER[playerRank]);
-            meta.displayName(stylizeLegacy(locked
+            meta.displayName(visuals.component(stylizeLegacy(locked
                     ? "§c🔒 " + OFFERS[i][4] + " — BLOQUEADO"
                     : sell ? "§a💰 " + OFFERS[i][4] + " — +$" + sellPrice
                     : "§6🛒 " + OFFERS[i][4] + " — $" + rankPrice)));
@@ -2106,7 +2106,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private Inventory createMenu(Player p, String type, int size, String title, String target) {
-        Inventory inventory = Bukkit.createInventory(p, size, stylizeLegacy(title)));
+        Inventory inventory = Bukkit.createInventory(p, size, visuals.component(stylizeLegacy(title)));
         playThemeEffect(p);
         UUID id = p.getUniqueId();
         guiTypes.put(id, type);
@@ -2173,7 +2173,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void put(Inventory inv, int slot, Material material, String name) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(stylizeLegacy(name)));
+        meta.displayName(visuals.component(stylizeLegacy(name)));
         item.setItemMeta(meta);
         inv.setItem(slot, item);
     }
@@ -2333,7 +2333,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 out.append('§').append(themed.charAt(i++));
                 continue;
             }
-            out.append(stylize(new String(Character.toChars(cp), font));
+            out.append(stylize(new String(Character.toChars(cp)), font));
         }
         return out.toString();
     }
