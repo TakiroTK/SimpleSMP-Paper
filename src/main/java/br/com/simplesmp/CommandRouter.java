@@ -937,7 +937,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[1]);
         if (plugin.guildOf(target.getUniqueId()) != null) throw new UserError("Esse jogador já está em um clã.");
         plugin.guildInvites.put(target.getUniqueId(), new SimpleSmp.GuildInvite(g.tag.toLowerCase(Locale.ROOT), System.currentTimeMillis() + 90_000));
-        target.sendMessage(plugin.prefix() + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
+        plugin.sendStyled(target, plugin.prefix() + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
         sendStyled(p, "§aConvite enviado para " + target.getName() + ".");
     }
 
@@ -992,7 +992,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (g.leader.equalsIgnoreCase(target.getUniqueId().toString())) throw new UserError("Não pode expulsar o líder.");
         removeGuildMember(g, target.getUniqueId());
         plugin.saveData();
-        target.sendMessage("§cVocê foi removido do clã [" + g.tag + "].");
+        plugin.sendStyled(target, "§cVocê foi removido do clã [" + g.tag + "].");
     }
 
     private void promoteGuild(Player p, String[] args) {
@@ -1070,7 +1070,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         String line = "§6[" + g.tag + "] §d" + p.getName() + " §5› §f" + String.join(" ", args);
         for (UUID id : g.members) {
             Player member = Bukkit.getPlayer(id);
-            if (member != null) member.sendMessage(line);
+            if (member != null) plugin.sendStyled(member, line);
         }
     }
 
@@ -1107,7 +1107,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[0]);
         if (target == p) throw new UserError("Destino inválido.");
         plugin.tpaRequests.put(target.getUniqueId(), new SimpleSmp.TpaRequest(p.getUniqueId(), here, System.currentTimeMillis() + 60_000));
-        target.sendMessage(plugin.prefix() + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
+        plugin.sendStyled(target, plugin.prefix() + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
         sendStyled(p, "§aPedido de teleporte enviado.");
     }
 
@@ -1129,11 +1129,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (plugin.profile(p).muted) throw new UserError("Você está silenciado.");
         String msg = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
         if (msg.isBlank() || msg.length() > 220) throw new UserError("Mensagem vazia ou maior que 220 caracteres.");
-        target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
+        plugin.sendStyled(target, "§5[PM de " + p.getName() + "] §d› §f" + msg);
         sendStyled(p, "§5[PM p/ " + target.getName() + "] §d› §f" + msg);
         plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
         for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p && viewer != target && plugin.profile(viewer).spy)
-            viewer.sendMessage("§7[SPY " + p.getName() + "→" + target.getName() + "] " + msg);
+            plugin.sendStyled(viewer, "§7[SPY " + p.getName() + "→" + target.getName() + "] " + msg);
     }
 
     private void reply(CommandSender sender, String[] args) {
@@ -1178,7 +1178,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         String reason = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
         plugin.record("REPORT " + p.getName() + " -> " + args[0] + ": " + reason);
         for (Player staff : Bukkit.getOnlinePlayers()) if (staff.hasPermission("simplesmp.staff"))
-            staff.sendMessage("§c[DENÚNCIA] " + p.getName() + " → " + args[0] + ": " + reason);
+            plugin.sendStyled(staff, "§c[DENÚNCIA] " + p.getName() + " → " + args[0] + ": " + reason);
         sendStyled(sender, "§aDenúncia enviada à equipe.");
     }
 
@@ -1219,7 +1219,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         from.balance -= amount;
         to.balance = SimpleSmp.saturatingAdd(to.balance, amount);
         plugin.saveData();
-        target.sendMessage("§aVocê recebeu $" + amount + " de " + p.getName() + ".");
+        plugin.sendStyled(target, "§aVocê recebeu $" + amount + " de " + p.getName() + ".");
         sendStyled(p, "§aTransferiu $" + amount + " para " + target.getName() + ".");
     }
 
