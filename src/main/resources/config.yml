@@ -47,7 +47,7 @@ performance:
     critical-interval-scale: 2.5
 
 
-# Identidade visual nativa, portada do SimpleSMP-PumpkinMC.
+# Identidade visual nativa e original SimpleSMP.
 # Não usa resource pack, textura, download externo ou fonte bitmap.
 visual:
   custom:
@@ -58,7 +58,7 @@ visual:
     muted: "&8"
 
   # Temas customizados adicionais podem ser declarados aqui.
-  # Os cinco temas oficiais PumpkinMC são internos e usam cores RGB/gradientes:
+  # Temas nativos SimpleSMP usam paletas RGB e gradientes próprios:
   # obsidian, scarlet, gold, amethyst, ash.
   themes: {}
 
