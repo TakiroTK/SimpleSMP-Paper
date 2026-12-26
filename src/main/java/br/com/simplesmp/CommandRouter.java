@@ -949,7 +949,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             contract.hunter = player.getUniqueId();
             plugin.saveData();
             sendStyled(player, "§6Contrato aceito: elimine §f" + target.getName() + " §6para receber §f" + contract.amount + " Rubis§6.");
-            if (target.isOnline()) sendStyled((Player) target, "§cUm caçador aceitou sua recompensa.");
+            Player onlineTarget = Bukkit.getPlayer(targetId);
+            if (onlineTarget != null) sendStyled(onlineTarget, "§cUm caçador aceitou sua recompensa.");
             return;
         }
         throw new UserError("Use /bounty place, /bounty accept ou /bounty list.");
