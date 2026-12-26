@@ -540,8 +540,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.setGameMode(GameMode.ADVENTURE);
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 1_000_000, 1, false, false, false));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 1_000_000, 127, false, false, false));
-        String stageTheme = p.hasPermission("simplesmp.staff") ? "§c" : themeFrameColor();
-        p.sendTitle(stageTheme + "✦ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ✦", stageTheme + stylize(authPrompt(p), font), 0, 40, 0);
+        p.sendTitle("§6✦ " + stylize("SIMPLESMP", font) + " ✦", "§6" + stylize(authPrompt(p), font), 0, 40, 0);
         p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7• AUTENTICAÇÃO OBRIGATÓRIA");
     }
 
