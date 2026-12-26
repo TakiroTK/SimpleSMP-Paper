@@ -12,6 +12,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -27,7 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-final class CommandRouter implements CommandExecutor {
+final class CommandRouter implements CommandExecutor, TabCompleter {
     private final SimpleSmp plugin;
 
     CommandRouter(SimpleSmp plugin) { this.plugin = plugin; }
@@ -271,6 +272,140 @@ final class CommandRouter implements CommandExecutor {
                 .filter(entry -> entry.getValue() != null && entry.getValue().testPermissionSilent(sender))
                 .map(entry -> entry.getKey().substring("minecraft:".length()))
                 .filter(key -> key.startsWith(filter))
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        String name = command.getName().toLowerCase(Locale.ROOT);
+        String[] current = args == null ? new String[]{""} : args;
+        if (!command.testPermissionSilent(sender)) return List.of();
+        if (sender instanceof Player player && !plugin.isAuthed(player)
+                && !Set.of("register", "login", "2fa").contains(name)) return List.of();
+
+        List<String> values;
+        if (name.equals("mc")) {
+            values = current.length <= 1
+                    ? nativeRoots(current.length == 0 ? "" : current[0], sender)
+                    : nativeTabComplete(sender, current[0], Arrays.copyOfRange(current, 1, current.length));
+        } else if (Set.of("gm", "gamemode").contains(name)) {
+            values = current.length <= 1
+                    ? List.of("survival", "creative", "adventure", "spectator", "s", "c", "a", "sp")
+                    : onlinePlayerNames(sender);
+        } else if (Set.of("gms", "gmc", "gma", "gmsp", "gm0", "gm1", "gm2", "gm3").contains(name)) {
+            String mode = switch (name) {
+                case "gmc", "gm1" -> "creative";
+                case "gma", "gm2" -> "adventure";
+                case "gmsp", "gm3" -> "spectator";
+                default -> "survival";
+            };
+            String[] delegated = new String[current.length + 1];
+            delegated[0] = mode;
+            System.arraycopy(current, 0, delegated, 1, current.length);
+            values = nativeTabComplete(sender, "gamemode", delegated);
+        } else if (Bukkit.getCommandMap().getCommand("minecraft:" + name) != null) {
+            values = nativeTabComplete(sender, name, current);
+        } else {
+            values = customTabComplete(sender, name, current);
+        }
+        return filterCompletions(values, current.length == 0 ? "" : current[current.length - 1]);
+    }
+
+    private List<String> customTabComplete(CommandSender sender, String name, String[] args) {
+        int n = args.length;
+        String sub = n == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        List<String> players = onlinePlayerNames(sender);
+        List<String> onOff = List.of("on", "off");
+        List<String> ranks = List.of("Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real");
+        return switch (name) {
+            case "autologin" -> n == 1 ? List.of("on", "off", "status") : List.of();
+            case "opguard" -> n == 1 ? List.of("add", "remove", "list", "status")
+                    : n == 2 && Set.of("add", "remove").contains(sub) ? players : List.of();
+            case "opbypass" -> n == 1 ? List.of("on", "off", "status") : List.of();
+            case "nightvision" -> n == 1 ? List.of("on", "off", "toggle", "status") : n == 2 ? players : List.of();
+            case "enchant" -> n == 1 ? List.of("sharpness", "protection", "unbreaking", "efficiency", "fortune",
+                    "silk_touch", "fire_aspect", "looting", "mending", "power", "punch", "flame", "infinity",
+                    "feather_falling", "thorns", "sweeping_edge", "swift_sneak", "wind_burst", "density", "breach")
+                    : n == 2 ? List.of("1", "2", "3", "4", "5", "10", "255", "32767")
+                    : n == 3 ? players : List.of();
+            case "skin" -> n == 1 ? List.of("set", "reset", "update", "info", "help")
+                    : n == 2 && Set.of("reset", "update", "info").contains(sub) ? players
+                    : n == 3 && sub.equals("set") ? players : List.of();
+            case "evento" -> n == 1 ? List.of("status", "entrar", "join", "setlocal", "iniciar", "start",
+                    "parar", "stop", "avancar", "fase", "premio")
+                    : n == 2 && Set.of("start", "iniciar").contains(sub)
+                    ? List.of("eclipse", "lua", "bloodmoon", "guerra", "mineracao", "colheita", "torneio", "war", "mine", "farm", "arena")
+                    : n == 2 && sub.equals("premio") ? players : List.of();
+            case "clan" -> n == 1 ? List.of("criar", "convidar", "aceitar", "entrar", "sair", "desfazer",
+                    "expulsar", "promover", "setbase", "base", "top", "listar", "banco", "aliado", "guerra")
+                    : n == 2 && Set.of("convidar", "expulsar", "promover").contains(sub) ? players
+                    : n == 2 && Set.of("aceitar", "entrar", "aliado", "guerra").contains(sub)
+                    ? plugin.guilds.values().stream().map(g -> g.tag).distinct().toList()
+                    : n == 2 && sub.equals("banco") ? List.of("dep", "sacar")
+                    : n == 3 && sub.equals("banco") ? List.of("100", "500", "1000", "5000", "10000") : List.of();
+            case "kit" -> n == 1 ? List.of("inicial", "starter", "combate", "pvp", "minerador", "fazendeiro") : List.of();
+            case "totemlimit", "totems", "tl" -> n == 1
+                    ? List.of("help", "status", "toggle", "on", "off", "set", "res", "reset", "mode",
+                            "creative", "fx", "interval", "check", "player", "clear", "bypass")
+                    : n == 2 && Set.of("toggle", "creative", "fx", "bypass").contains(sub) ? onOff
+                    : n == 2 && Set.of("check", "clear", "player").contains(sub) ? players
+                    : n == 2 && sub.equals("mode") ? List.of("remove", "drop")
+                    : n == 2 && Set.of("set", "interval").contains(sub) ? List.of("0", "1", "5", "10", "20", "40", "100")
+                    : n == 3 && sub.equals("player") ? List.of("0", "1", "2", "3", "5", "10", "64") : List.of();
+            case "macelimit" -> n == 1 ? List.of("on", "off", "status", "set")
+                    : n == 2 && sub.equals("set") ? List.of("0", "1", "2", "3", "5", "10", "50", "200") : List.of();
+            case "itemban" -> n == 1 ? List.of("add", "remove", "list", "help")
+                    : n == 2 && Set.of("add", "remove").contains(sub) ? itemMaterialNames() : List.of();
+            case "itemlimit" -> n == 1 ? List.of("totem", "mace")
+                    : n == 2 ? List.of("0", "1", "2", "3", "5", "10", "16", "32", "64") : List.of();
+            case "eco" -> n == 1 ? List.of("give", "take", "set")
+                    : n == 2 ? players : n == 3 ? List.of("100", "500", "1000", "5000", "10000") : List.of();
+            case "setrank" -> n == 1 ? players : n == 2 ? ranks : List.of();
+            case "theme" -> n == 1 ? combined(List.of("auto", "obsidian", "scarlet", "gold", "amethyst",
+                    "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice", "custom"),
+                    plugin.configCache == null ? List.of() : new ArrayList<>(plugin.configCache.customThemes.keySet())) : List.of();
+            case "themes" -> List.of();
+            case "font" -> n == 1 ? List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono") : List.of();
+            case "logo" -> n == 1 ? List.of("simple", "eclipse", "arcane") : List.of();
+            case "nick", "tag" -> n == 1 ? List.of("off") : List.of();
+            case "sethome" -> n == 1 ? List.of("principal", "base", "farm", "mina") : List.of();
+            case "home", "delhome" -> n == 1 && sender instanceof Player p
+                    ? new ArrayList<>(plugin.profile(p).homes.keySet()) : List.of();
+            case "warp", "delwarp" -> n == 1 ? new ArrayList<>(plugin.warps.keySet()) : List.of();
+            case "tp", "tphere", "tpa", "tpahere", "msg", "pay", "report", "whois", "stats",
+                    "bal", "invsee", "endersee", "heal", "feed", "freeze", "unfreeze", "kick",
+                    "ban", "unban", "mute", "unmute", "ext", "fly" -> n == 1 ? players : List.of();
+            case "speed" -> n == 1 ? List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
+                    : n == 2 ? players : List.of();
+            case "ptime" -> n == 1 ? List.of("day", "night", "reset") : List.of();
+            case "near" -> n == 1 ? List.of("10", "25", "50", "100", "250", "500") : List.of();
+            default -> contextualFallback(sender, name, args, players);
+        };
+    }
+
+    private List<String> onlinePlayerNames(CommandSender sender) {
+        return Bukkit.getOnlinePlayers().stream()
+                .filter(p -> !(sender instanceof Player viewer) || viewer.canSee(p))
+                .map(Player::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+    private List<String> itemMaterialNames() {
+        return Arrays.stream(Material.values()).filter(Material::isItem).filter(m -> !m.isAir())
+                .map(Material::name).toList();
+    }
+
+    private List<String> combined(List<String> first, List<String> second) {
+        ArrayList<String> values = new ArrayList<>(first);
+        values.addAll(second);
+        return values;
+    }
+
+    private List<String> filterCompletions(List<String> values, String prefix) {
+        if (values == null || values.isEmpty()) return List.of();
+        String normalized = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
+        return values.stream().filter(java.util.Objects::nonNull)
+                .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(normalized))
                 .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 
