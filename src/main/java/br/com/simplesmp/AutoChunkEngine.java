@@ -76,7 +76,8 @@ final class AutoChunkEngine {
 
         int diameter = state.radius * 2 + 1;
         int total = diameter * diameter;
-        while (state.cursor < total) {
+        int scanBudget = 128;
+        while (state.cursor < total && scanBudget-- > 0) {
             int index = state.cursor;
             int x = state.centerX + (index % diameter) - state.radius;
             int z = state.centerZ + (index / diameter) - state.radius;
@@ -91,6 +92,7 @@ final class AutoChunkEngine {
                     Bukkit.getScheduler().runTask(plugin, () -> complete(world, state, x, z, failure)));
             return;
         }
+        if (state.cursor < total) { saveProgress(); return; }
         state.complete = true;
         saveProgress();
     }
