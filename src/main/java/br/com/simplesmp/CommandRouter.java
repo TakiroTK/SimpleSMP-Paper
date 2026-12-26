@@ -55,6 +55,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "opbypass" -> operatorBypass(sender, args);
                 case "nightvision" -> nightVision(sender, args);
                 case "mc" -> vanilla(sender, args);
+                case "say", "me", "teammsg", "op", "deop", "ban-ip", "pardon-ip", "save-all", "reload", "stop", "tick", "transfer", "rotate", "test" -> nativeCommand(sender, name, args);
+                case "gm0" -> gamemodeShortcut(sender, "survival", args);
+                case "gm1" -> gamemodeShortcut(sender, "creative", args);
+                case "gm2" -> gamemodeShortcut(sender, "adventure", args);
+                case "gm3" -> gamemodeShortcut(sender, "spectator", args);
                 case "gmc" -> gamemodeShortcut(sender, "creative", args);
                 case "gms" -> gamemodeShortcut(sender, "survival", args);
                 case "gma" -> gamemodeShortcut(sender, "adventure", args);
@@ -212,19 +217,31 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
             sendStyled(sender, "§4§lSIMPLESMP §8» §cPONTE DE COMANDOS NATIVOS");
             sendStyled(sender, "§c/mc <comando> [argumentos] §8— §fExecuta comandos vanilla disponíveis nesta versão.");
-            sendStyled(sender, "§c/mc list §8— §fLista comandos nativos registrados pelo servidor.");
+            sendStyled(sender, "§c/mc list [página] §8— §fLista todos os comandos vanilla disponíveis, em páginas.");
             sendStyled(sender, "§7Exemplos: /mc give @s diamond 64 • /mc effect give @s speed 999999 2");
-            sendStyled(sender, "§7Permissões, seletores e sintaxe continuam sendo validados pelo Minecraft/Paper.");
+            sendStyled(sender, "§7Atalhos: /gms, /gmc, /gma, /gmsp, /gm0–/gm3, /i, /eff, /gr, /xp.");
+            sendStyled(sender, "§7A ponte mantém seletores, sintaxe, sugestões e permissões originais do Minecraft/Paper.");
             return;
         }
         if (args[0].equalsIgnoreCase("list")) {
             List<String> roots = Bukkit.getCommandMap().getKnownCommands().keySet().stream()
                     .filter(key -> key.startsWith("minecraft:"))
                     .map(key -> key.substring("minecraft:".length()))
-                    .distinct().sorted().toList();
-            sendStyled(sender, "§6Comandos Minecraft registrados (" + roots.size() + "):");
-            for (int i = 0; i < roots.size(); i += 12)
-                sendStyled(sender, "§7" + String.join(" §8• §f", roots.subList(i, Math.min(roots.size(), i + 12))));
+                    .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+            int pageSize = 18;
+            int pages = Math.max(1, (roots.size() + pageSize - 1) / pageSize);
+            int page = 1;
+            if (args.length > 1) {
+                try { page = Integer.parseInt(args[1]); }
+                catch (NumberFormatException ex) { throw new UserError("Página inválida. Use /mc list 1-" + pages + "."); }
+            }
+            if (page < 1 || page > pages) throw new UserError("Página inválida. Use /mc list 1-" + pages + ".");
+            int from = (page - 1) * pageSize;
+            int to = Math.min(roots.size(), from + pageSize);
+            sendStyled(sender, "§6Comandos Minecraft (" + roots.size() + ") §8• §fPágina " + page + "/" + pages);
+            for (int i = from; i < to; i += 3)
+                sendStyled(sender, "§7/" + String.join(" §8• §f/", roots.subList(i, Math.min(to, i + 3))));
+            sendStyled(sender, "§7Use /mc <comando> [argumentos] para executar qualquer comando nativo listado.");
             return;
         }
         String root = args[0];
@@ -1664,14 +1681,15 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                     : Set.of("reset", "update", "info").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2 ? players
                     : args[0].equalsIgnoreCase("set") && args.length == 2 ? players : List.of();
             case "mc" -> {
-                if (args.length == 0 || (args.length == 1 && !args[0].isEmpty()
-                        && Bukkit.getCommandMap().getCommand("minecraft:" + args[0]) == null)) {
-                    yield nativeRoots(args.length == 0 ? "" : args[0], sender);
-                }
+                if (args.length == 0) yield nativeRoots("", sender);
+                if (args[0].equalsIgnoreCase("list")) yield args.length <= 1
+                        ? List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10") : List.of();
+                if (args.length == 1 && !args[0].isEmpty()
+                        && Bukkit.getCommandMap().getCommand("minecraft:" + args[0]) == null) yield nativeRoots(args[0], sender);
                 if (args.length == 1) yield nativeTabComplete(sender, args[0], new String[]{""});
                 yield nativeTabComplete(sender, args[0], Arrays.copyOfRange(args, 1, args.length));
             }
-            case "give", "effect", "clear", "kill", "time", "weather", "gamerule", "summon", "fill", "clone", "setblock", "locate", "particle", "playsound", "title", "tellraw", "advancement", "attribute", "bossbar", "damage", "item", "loot", "scoreboard", "team", "worldborder", "experience", "forceload", "recipe", "ride", "spreadplayers", "spectate", "spawnpoint", "setworldspawn", "difficulty", "seed", "list", "whitelist", "trigger", "execute", "function", "datapack", "stopsound", "random", "place", "schedule", "return", "debug", "perf", "jfr", "setidletimeout" -> nativeTabComplete(sender, name, args);
+            case "give", "effect", "clear", "kill", "time", "weather", "gamerule", "summon", "fill", "clone", "setblock", "locate", "particle", "playsound", "title", "tellraw", "advancement", "attribute", "bossbar", "damage", "item", "loot", "scoreboard", "team", "worldborder", "experience", "forceload", "recipe", "ride", "spreadplayers", "spectate", "spawnpoint", "setworldspawn", "difficulty", "seed", "list", "whitelist", "trigger", "execute", "function", "datapack", "stopsound", "random", "place", "schedule", "return", "debug", "perf", "jfr", "setidletimeout", "say", "me", "teammsg", "op", "deop", "ban-ip", "pardon-ip", "save-all", "reload", "stop", "tick", "transfer", "rotate", "test" -> nativeTabComplete(sender, name, args);
             case "gmc", "gms", "gma", "gmsp" -> args.length <= 1
                     ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList()) : List.of();
             case "totemlimit" -> args.length <= 1
