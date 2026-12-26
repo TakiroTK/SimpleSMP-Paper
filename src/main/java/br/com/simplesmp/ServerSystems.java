@@ -46,6 +46,7 @@ final class ServerSystems implements Listener {
     ServerSystems(SimpleSmp plugin) {
         this.plugin = plugin;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getConfig().addDefault("security.operator-bypass.enabled", true);
         plugin.getConfig().addDefault("items.totem.enabled", true);
         plugin.getConfig().addDefault("items.totem.default-limit", 2);
         plugin.getConfig().addDefault("items.mace.enabled", true);
@@ -62,7 +63,7 @@ final class ServerSystems implements Listener {
     }
 
     private boolean bypass(Player player) {
-        return player.isOp();
+        return plugin.operatorBypass(player);
     }
 
     private boolean staff(CommandSenderView sender) {
