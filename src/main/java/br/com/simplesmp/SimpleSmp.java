@@ -150,6 +150,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     final AuthFlow authFlow = new AuthFlow(this);
     AuditLog auditLog;
     SkinManager skinManager;
+    ServerSystems serverSystems;
     ConfigCache configCache;
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
@@ -226,7 +227,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         auditLog = new AuditLog(this);
         skinManager = new SkinManager(this);
         getServer().getPluginManager().registerEvents(this, this);
-        new ServerSystems(this);
+        serverSystems = new ServerSystems(this);
         CommandRouter router = new CommandRouter(this);
         for (String name : getDescription().getCommands().keySet()) {
             if (getCommand(name) != null) {
