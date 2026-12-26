@@ -18,6 +18,10 @@ commands:
   logout: {description: Bloquear sua sessão}
   opguard: {description: Gerenciar a lista de operadores confiáveis, permission: simplesmp.staff}
   seclog: {aliases: [securitylog], description: Ver auditoria, permission: simplesmp.staff}
+  log: {aliases: [logs, auditlog], description: Consultar logs por categoria e página, permission: simplesmp.staff}
+  opbypass: {aliases: [opb], description: Ativar ou desativar bypass global de operador, permission: simplesmp.staff}
+  nightvision: {aliases: [nv], description: Alternar visão noturna própria ou de jogador}
+  skin: {aliases: [skins], description: Gerenciar skins oficiais do Minecraft}
   anticheat: {description: Ver estado do anti-cheat SimpleSMP, permission: simplesmp.staff}
   passe: {aliases: [convite], description: Gerar passe de evento, permission: simplesmp.staff}
   evento: {aliases: [event], description: Gerenciar eventos}
