@@ -80,10 +80,10 @@ commands:
   baltop: {description: Ranking de saldo}
   eco: {description: Administrar saldo, permission: simplesmp.staff}
   shop: {aliases: [loja], description: Abrir loja}
-  itemban: {description: Banir ou liberar materiais, permission: simplesmp.staff}
+  itemban: {aliases: [banitem], description: Banir ou liberar materiais, permission: simplesmp.staff}
   itemlimit: {description: Definir limite de totens e maças, permission: simplesmp.staff}
-  totemlimit: {description: Gerenciar limite global e individual de totens, permission: simplesmp.staff}
-  macelimit: {description: Gerenciar limite global de Maces por jogador, permission: simplesmp.staff}
+  totemlimit: {aliases: [totems], description: Gerenciar limite global e individual de totens, permission: simplesmp.staff}
+  macelimit: {aliases: [macectrl], description: Gerenciar limite global de Maces por jogador, permission: simplesmp.staff}
   mobclean: {description: Limpar mobs hostis, permission: simplesmp.staff}
   groundclean: {description: Limpar itens e projéteis do chão, permission: simplesmp.staff}
   entityclean: {description: Limpar mobs e entidades descartáveis, permission: simplesmp.staff}
