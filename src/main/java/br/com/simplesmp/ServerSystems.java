@@ -222,6 +222,13 @@ final class ServerSystems implements Listener {
         return count;
     }
 
+    void refreshAll() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            enforceTotems(player);
+            reconcileMace(player);
+        }
+    }
+
     private void enforceTotems(Player player) {
         if (bypass(player) || !plugin.getConfig().getBoolean("items.totem.enabled", true)) return;
         int excess = count(player, Material.TOTEM_OF_UNDYING) - totemLimit(player);
