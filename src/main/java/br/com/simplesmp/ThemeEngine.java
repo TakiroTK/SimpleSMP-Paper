@@ -3,22 +3,22 @@ package br.com.simplesmp;
 import java.util.Locale;
 import java.util.Map;
 
-/** Paper port of the PumpkinMC palette: same five palettes, aliases and RGB identity. */
+/** Native SimpleSMP color system: original palettes, gradients and presentation rules. */
 final class ThemeEngine {
     private static final Map<String, RgbPalette> THEMES = Map.ofEntries(
-        Map.entry("obsidian", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
+        Map.entry("obsidian", new RgbPalette(126,18,38, 238,64,82, 244,190,96, 61,37,52)),
         Map.entry("royal", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
         Map.entry("simplesmp", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
-        Map.entry("crimson", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
+        Map.entry("crimson", new RgbPalette(174,22,45, 255,83,96, 255,195,118, 79,28,42)),
         Map.entry("scarlet", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
         Map.entry("eclipse", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
-        Map.entry("gold", new RgbPalette(245,196,81, 225,29,72, 254,240,138, 92,66,48)),
+        Map.entry("gold", new RgbPalette(177,119,35, 244,194,92, 255,229,161, 79,54,35)),
         Map.entry("gilded", new RgbPalette(245,196,81, 225,29,72, 254,240,138, 92,66,48)),
-        Map.entry("amethyst", new RgbPalette(168,85,247, 225,29,72, 245,208,120, 88,42,128)),
+        Map.entry("amethyst", new RgbPalette(100,56,156, 191,105,224, 242,184,255, 57,37,79)),
         Map.entry("purple", new RgbPalette(168,85,247, 225,29,72, 245,208,120, 88,42,128)),
-        Map.entry("ash", new RgbPalette(239,68,68, 139,92,246, 251,191,36, 71,61,84)),
+        Map.entry("ash", new RgbPalette(87,65,79, 205,68,80, 222,174,123, 45,43,53)),
         Map.entry("crimsonash", new RgbPalette(239,68,68, 139,92,246, 251,191,36, 71,61,84)),
-        // Legacy Paper theme names remain valid aliases to the closest PumpkinMC palette.
+        // Compatibility aliases resolve to the nearest native SimpleSMP palette.
         Map.entry("ocean", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
         Map.entry("forest", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
         Map.entry("rose", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
@@ -46,7 +46,7 @@ final class ThemeEngine {
         return shimmer(input, (int)(System.currentTimeMillis() / 1000L));
     }
 
-    /** Same moving RGB gradient and gold shimmer phase used by PumpkinMC. */
+    /** Original SimpleSMP moving gradient with a restrained highlight pulse. */
     String shimmer(String input, int phase) {
         if (input == null || input.isEmpty()) return "";
         String id = plugin.theme == null ? "obsidian" : plugin.theme.toLowerCase(Locale.ROOT);
