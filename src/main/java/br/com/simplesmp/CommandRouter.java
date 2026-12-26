@@ -1488,14 +1488,16 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                     : args[0].equalsIgnoreCase("set") && args.length == 2 ? players : List.of();
             case "totemlimit" -> args.length <= 1
                     ? List.of("help", "on", "off", "status", "set", "player", "clear")
-                    : switch (args[1].toLowerCase(Locale.ROOT)) {
+                    : switch (args[0].toLowerCase(Locale.ROOT)) {
                         case "player" -> args.length == 2 ? players : List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
                         case "clear" -> players;
                         case "set" -> List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
                         default -> List.of("help", "on", "off", "status", "set", "player", "clear");
                     };
             case "macelimit" -> args.length <= 1 ? List.of("help", "on", "off", "status", "set")
-                    : args[1].equalsIgnoreCase("set") ? List.of("0", "1", "2", "3", "4", "5", "10", "20", "50") : List.of();
+                    : args[0].equalsIgnoreCase("set") ? List.of("0", "1", "2", "3", "4", "5", "10", "20", "50") : List.of();
+            case "itemlimit" -> args.length <= 1 ? List.of("totem", "mace")
+                    : List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
             case "itemban" -> args.length <= 1 ? List.of("help", "add", "remove", "list")
                     : (args[0].equalsIgnoreCase("add") || args[0].equalsIgnoreCase("remove"))
                         ? Arrays.stream(Material.values()).filter(m -> !m.isAir()).map(Material::name).toList() : List.of();
