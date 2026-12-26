@@ -114,7 +114,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "pay" -> pay(sender, args);
                 case "baltop" -> balanceTop(sender);
                 case "eco" -> eco(sender, args);
-                case "shop" -> plugin.openShop(player(authed(sender)), false);
+                case "shop" -> { plugin.openShop(player(authed(sender)), false); }
                 case "sell" -> sellHand(sender);
                 case "sellall" -> sellAll(sender);
                 case "rank" -> rank(sender);
