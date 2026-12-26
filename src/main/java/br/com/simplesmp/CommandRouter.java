@@ -348,7 +348,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "totemlimit", "totems", "tl" -> n == 1
                     ? List.of("help", "status", "toggle", "on", "off", "set", "res", "reset", "mode",
                             "creative", "fx", "interval", "check", "player", "clear", "bypass")
-                    : n == 2 && Set.of("toggle", "creative", "fx", "bypass").contains(sub) ? onOff
+                    : n == 2 && Set.of("creative", "fx").contains(sub) ? onOff
+                    : n == 2 && sub.equals("bypass") ? List.of("on", "off", "status")
                     : n == 2 && Set.of("check", "clear", "player").contains(sub) ? players
                     : n == 2 && sub.equals("mode") ? List.of("remove", "drop")
                     : n == 2 && Set.of("set", "interval").contains(sub) ? List.of("0", "1", "5", "10", "20", "40", "100")
@@ -373,9 +374,15 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "home", "delhome" -> n == 1 && sender instanceof Player p
                     ? new ArrayList<>(plugin.profile(p).homes.keySet()) : List.of();
             case "warp", "delwarp" -> n == 1 ? new ArrayList<>(plugin.warps.keySet()) : List.of();
-            case "tp", "tphere", "tpa", "tpahere", "msg", "pay", "report", "whois", "stats",
+            case "tp", "tphere", "tpa", "tpahere", "msg", "report", "whois", "stats",
                     "bal", "invsee", "endersee", "heal", "feed", "freeze", "unfreeze", "kick",
                     "ban", "unban", "mute", "unmute", "ext", "fly" -> n == 1 ? players : List.of();
+            case "pay" -> n == 1 ? players
+                    : n == 2 ? List.of("10", "50", "100", "250", "500", "1000", "5000", "10000") : List.of();
+            case "afk" -> n == 1 ? List.of("on", "off", "toggle", "status") : List.of();
+            case "log" -> n == 1 ? List.of("security", "command", "chat", "transaction", "report", "economy", "login", "admin")
+                    : n == 2 ? List.of("1", "2", "3", "4", "5", "10", "20") : List.of();
+            case "slowchat" -> n == 1 ? List.of("0", "1", "2", "3", "5", "10", "15", "30", "60") : List.of();
             case "speed" -> n == 1 ? List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
                     : n == 2 ? players : List.of();
             case "ptime" -> n == 1 ? List.of("day", "night", "reset") : List.of();
