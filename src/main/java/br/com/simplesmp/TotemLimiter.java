@@ -113,7 +113,7 @@ final class TotemLimiter implements Listener {
         p.playSound(p.getLocation(),Sound.BLOCK_NOTE_BLOCK_PLING,.5f,.65f);
         p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING,p.getLocation().add(0,1,0),14,.35,.9,.35,.12);
     }
-    private void send(CommandSender s,String m){s.sendMessage(plugin.visuals.component(plugin.stylizeLegacy(plugin.prefix()+"§8» "+m)));}
+    private void send(CommandSender s,String m){plugin.sendStyled(s, plugin.prefix()+"§8» "+m);}
     void enforce(Player p){if(p!=null&&p.isOnline())enforceNow(p,false);}
     void enforceAll(){for(Player p:Bukkit.getOnlinePlayers())enforce(p);}
     private void schedule(Player p){if(p!=null)Bukkit.getScheduler().runTask(plugin,()->enforce(p));}
