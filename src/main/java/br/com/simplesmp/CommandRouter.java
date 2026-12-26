@@ -6,6 +6,8 @@ import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
@@ -52,6 +54,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "log" -> showLog(sender, args);
                 case "opbypass" -> operatorBypass(sender, args);
                 case "nightvision" -> nightVision(sender, args);
+                case "enchant" -> enchant(sender, args);
                 case "skin" -> { if (sender instanceof Player) authed(sender); plugin.skinManager.command(sender, args); }
                 case "totemlimit", "totems", "macelimit", "macectrl", "mobclean", "groundclean", "entityclean" ->
                         plugin.serverSystems.execute(sender, switch (name) {
@@ -184,6 +187,29 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             sendStyled(sender, "§cNão foi possível concluir o comando.");
         }
         return true;
+    }
+
+    private void enchant(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 2, "/enchant <encantamento> <nível> [jogador]");
+        Player target = args.length >= 3 ? online(args[2]) : player(sender);
+        int level = Integer.parseInt(args[1]);
+        if (level < 1 || level > 255) throw new UserError("O nível precisa ficar entre 1 e 255.");
+        String rawKey = args[0].toLowerCase(Locale.ROOT);
+        if (!rawKey.contains(":")) rawKey = "minecraft:" + rawKey;
+        NamespacedKey key = NamespacedKey.fromString(rawKey);
+        if (key == null) throw new UserError("ID de encantamento inválido.");
+        var enchantment = Registry.ENCHANTMENT.get(key);
+        if (enchantment == null) throw new UserError("Encantamento não encontrado: " + rawKey);
+        ItemStack item = target.getInventory().getItemInMainHand();
+        if (item.getType().isAir()) throw new UserError("O jogador precisa estar segurando um item.");
+        item.addUnsafeEnchantment(enchantment, level);
+        sendStyled(sender, "§6✦ Encantamento aplicado: §f" + key.getKey()
+                + " §6nível §f" + level + " §6em §f" + target.getName() + "§6.");
+        if (target != sender) sendStyled(target, "§6Sua mão principal recebeu §f" + key.getKey() + " " + level + "§6.");
+        if (plugin.auditLog != null) plugin.auditLog.record("SECURITY", sender.getName(),
+                "unsafe-enchant=" + key + ";level=" + level + ";target=" + target.getName()
+                        + ";item=" + item.getType().name());
     }
 
     private void operatorBypass(CommandSender sender, String[] args) {
@@ -1365,7 +1391,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§cSERVIDOR §8» §f/maintenance §7• §f/lockchat §7• §f/clearchat §7• §f/eco");
         sendStyled(sender, "§cMUNDO §8» §f/day §7• §f/night §7• §f/sun §7• §f/rain §7• §f/thunder");
         sendStyled(sender, "§cITENS §8» §f/totemlimit help §7• §f/macelimit help §7• §f/itemban help");
-        sendStyled(sender, "§cSISTEMA §8» §f/opbypass §7• §f/nightvision §7• §f/log §7• §f/skin");
+        sendStyled(sender, "§cSISTEMA §8» §f/opbypass §7• §f/nightvision §7• §f/log §7• §f/skin §7• §f/enchant");
         sendStyled(sender, "§cCONFIG §8» §f/theme §7• §f/font §7• §f/logo §7• §f/opguard §7• §f/passe");
     }
 
@@ -1484,6 +1510,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             case "opbypass" -> List.of("on", "off", "status");
+            case "enchant" -> args.length <= 1 ? Registry.ENCHANTMENT.stream().map(value -> value.getKey().getKey()).toList()
+                    : args.length == 2 ? List.of("1", "5", "10", "20", "50", "100", "255") : players;
             case "nightvision" -> args.length <= 1 ? List.of("on", "off", "toggle")
                     : Set.of("on", "off", "toggle").contains(args[0].toLowerCase(Locale.ROOT))
                         ? players : List.of("on", "off", "toggle");
