@@ -10,6 +10,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -1756,7 +1757,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         put(inv, 49, Material.WRITABLE_BOOK, "§c♛ CONTRATOS ATIVOS §8• §7Clique para ver e aceitar");
         put(inv, 50, Material.BARRIER, "§7Fechar menu");
         int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
-        List<Player> targets = Bukkit.getOnlinePlayers().stream()
+        List<? extends Player> targets = Bukkit.getOnlinePlayers().stream()
                 .filter(target -> !target.getUniqueId().equals(player.getUniqueId()))
                 .filter(this::isAuthed)
                 .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
