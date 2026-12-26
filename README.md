@@ -18,6 +18,7 @@ O JAR é gerado em `target/simplesmp-paper-1.2.0-1.jar`.
 ## Sistemas preservados
 
 - Registro, login, PBKDF2-HMAC-SHA256, bloqueio de tentativas e 2FA staff.
+- AFK automático após 300 segundos sem atividade, com retorno ao detectar movimento/ação.
 - Códigos de recuperação de uso único e AutoLogin opcional por HMAC do IP.
 - Economia, ranks, kits, loja, venda, pagamentos e estatísticas.
 - Clãs, convites, banco, oficiais, alianças, guerras e bases.
