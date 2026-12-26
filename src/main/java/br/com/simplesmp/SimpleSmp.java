@@ -636,16 +636,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     boolean isBlocked(Player p) { return authFlow.blocked(p); }
 
     /** Applies the active palette and Unicode font consistently to command feedback. */
-    String styleCommandText(String message) {
-        if (message == null || message.isEmpty()) return "";
-        VisualEngine.Palette palette = visuals.palette();
-        String themed = message
-                .replace("§4", palette.primary()).replace("§c", palette.accent())
-                .replace("§6", palette.highlight()).replace("§e", palette.highlight())
-                .replace("§f", palette.text()).replace("§7", palette.muted())
-                .replace("§8", palette.muted()).replace("§2", palette.primary());
-        return stylizeLegacy(themed);
-    }
+    String styleCommandText(String message) { return stylizeLegacy(message); }
 
     void sendStyled(CommandSender recipient, String message) {
         // Preserve precomputed RGB gradients; the legacy remapper only handles classic color codes.
@@ -2317,24 +2308,25 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String stylize(String text, String fontName) { return visuals.font(text); }
 
+    private String applyThemePalette(String input) {
+        if (input == null || input.isEmpty()) return "";
+        if (input.indexOf("§x") >= 0) return input;
+        VisualEngine.Palette palette = visuals.palette();
+        return input.replace("§4", palette.primary()).replace("§c", palette.accent())
+                .replace("§6", palette.highlight()).replace("§e", palette.highlight())
+                .replace("§f", palette.text()).replace("§7", palette.muted())
+                .replace("§8", palette.muted()).replace("§2", palette.primary());
+    }
+
     String stylizeLegacy(String input) {
         if (input == null || input.isEmpty()) return "";
-        VisualEngine.Palette palette = visuals.palette();
-        StringBuilder out = new StringBuilder(input.length() + 24);
-        for (int i = 0; i < input.length();) {
-            int cp = input.codePointAt(i);
+        String themed = applyThemePalette(input);
+        StringBuilder out = new StringBuilder(themed.length() + 24);
+        for (int i = 0; i < themed.length();) {
+            int cp = themed.codePointAt(i);
             i += Character.charCount(cp);
-            if (cp == 167 && i < input.length()) {
-                char code = Character.toLowerCase(input.charAt(i++));
-                String mapped = switch (code) {
-                    case '5', '4' -> palette.primary();
-                    case 'd', 'c' -> palette.accent();
-                    case '6', 'e' -> palette.highlight();
-                    case '7', '8' -> palette.muted();
-                    case 'f' -> palette.text();
-                    default -> "§" + code;
-                };
-                out.append(mapped);
+            if (cp == 167 && i < themed.length()) {
+                out.append('§').append(themed.charAt(i++));
                 continue;
             }
             out.append(stylize(new String(Character.toChars(cp)), font));
