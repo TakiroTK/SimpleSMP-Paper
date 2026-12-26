@@ -131,7 +131,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "bc" -> broadcast(sender, args);
                 case "clearlag" -> { verifiedStaff(sender); clearLag(); sendStyled(sender, "§aClearLag executado."); }
                 case "lockchat" -> { verifiedStaff(sender); plugin.chatLocked = !plugin.chatLocked; plugin.saveData(); sendStyled(sender, "§6Chat " + (plugin.chatLocked ? "TRAVADO" : "ABERTO")); }
-                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) sendStyled(p, ""); Bukkit.broadcastMessage(plugin.prefix() + "§eChat limpo pela equipe."); }
+                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) sendStyled(p, ""); plugin.broadcastStyled(plugin.prefix() + "§eChat limpo pela equipe."); }
                 case "slowchat" -> { verifiedStaff(sender); need(args, 1, "/slowchat <segundos>"); plugin.slowChat = Math.max(0, Integer.parseInt(args[0])); plugin.saveData(); sendStyled(sender, "§aSlowChat: " + plugin.slowChat + "s."); }
                 case "maintenance" -> { verifiedStaff(sender); plugin.maintenance = !plugin.maintenance; plugin.saveData(); sendStyled(sender, "§6Manutenção " + (plugin.maintenance ? "ATIVA" : "OFF")); }
                 case "salvar" -> { verifiedStaff(sender); plugin.saveData(); sendStyled(sender, "§aBanco salvo em disco."); }
@@ -492,7 +492,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 verifiedStaff(sender); need(args, 3, "/evento premio <jogador> <rubis>");
                 long amount = Long.parseLong(args[2]); if (amount < 1) throw new UserError("Valor deve ser positivo.");
                 Player target = online(args[1]); plugin.profile(target).balance = SimpleSmp.saturatingAdd(plugin.profile(target).balance, amount);
-                plugin.saveData(); Bukkit.broadcastMessage(plugin.prefix() + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
+                plugin.saveData(); plugin.broadcastStyled(plugin.prefix() + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
             }
             default -> { verifiedStaff(sender); int duration = args.length > 2 ? Integer.parseInt(args[2]) : 300; plugin.startEvent(action, duration); }
         }
@@ -541,7 +541,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.balance -= 1000;
         pr.clan = tag;
         plugin.saveData();
-        Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
+        plugin.broadcastStyled(plugin.prefix() + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
     }
 
     private void inviteGuild(Player p, String[] args) {
@@ -1122,9 +1122,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void broadcast(CommandSender sender, String[] args) {
         verifiedStaff(sender);
         need(args, 1, "/bc <mensagem>");
-        Bukkit.broadcastMessage("§8§m──── §c§lAVISO §8§m────");
-        Bukkit.broadcastMessage("§6" + String.join(" ", args));
-        Bukkit.broadcastMessage("§8§m─────────────────");
+        plugin.broadcastStyled("§8§m──── §c§lAVISO §8§m────");
+        plugin.broadcastStyled("§6" + String.join(" ", args));
+        plugin.broadcastStyled("§8§m─────────────────");
     }
 
     private void clearLag() {
@@ -1171,7 +1171,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.rank = SimpleSmp.RANKS[i + 1];
         pr.xp = Math.max(pr.xp, SimpleSmp.RANK_XP[i + 1]);
         plugin.saveData();
-        Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " evoluiu para " + pr.rank + "!");
+        plugin.broadcastStyled(plugin.prefix() + p.getName() + " evoluiu para " + pr.rank + "!");
     }
 
 
