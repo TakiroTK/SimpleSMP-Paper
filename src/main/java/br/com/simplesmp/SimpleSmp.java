@@ -4,6 +4,7 @@ import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.BanList;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
@@ -98,10 +99,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     static final int PASSWORD_ITERATIONS = 210_000;
     static final int MAX_PASSWORD_ITERATIONS = 500_000;
     static final String[] RANKS = {"Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real"};
-    static final long[] RANK_XP = {0, 700, 2_300, 6_000, 14_000, 30_000, 60_000};
-    static final long[] RANK_COST = {0, 3_000, 10_000, 24_000, 49_000, 91_000, 166_000};
-    static final long[] RANK_BONUS = {0, 250, 600, 1_200, 2_200, 4_000, 7_500};
-    static final double[] RANK_MULTIPLIER = {1, 1.15, 1.35, 1.6, 2, 2.5, 3};
+    // XP acumulado necessário para cada patente: o último rank é uma meta de longo prazo.
+    static final long[] RANK_XP = {0, 10_000, 35_000, 90_000, 200_000, 450_000, 900_000};
+    static final long[] RANK_COST = {0, 8_000, 25_000, 65_000, 150_000, 320_000, 650_000};
+    static final long[] RANK_BONUS = {0, 100, 250, 500, 900, 1_500, 2_500};
+    // Multiplicador de venda moderado; evita inflação de Rubis nos ranks altos.
+    static final double[] RANK_MULTIPLIER = {1.00, 1.03, 1.06, 1.10, 1.15, 1.20, 1.25};
+    // Bônus cumulativo de vida: Coroa Real chega exatamente a 40 HP (duas barras).
+    static final double[] RANK_EXTRA_HEALTH = {0, 2, 4, 6, 8, 10, 20};
     static final int[] RANK_HOMES = {2, 3, 5, 7, 10, 14, 20};
     static final String[][] OFFERS = {
             {"COOKED_BEEF", "32", "240", "75", "Bife Assado (32x)"},
@@ -1032,7 +1037,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             lock(p);
         }
         Bukkit.getScheduler().runTask(this, () -> {
-            if (p.isOnline()) enforceItemRules(p);
+            if (p.isOnline()) {
+                enforceItemRules(p);
+                applyRankPerks(p);
+            }
         });
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (p.isOnline() && skinManager != null) skinManager.applySaved(p);
@@ -1315,8 +1323,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     && cooldownUntil <= now && isAuthed(killer) && !profile(killer).afk
                     && (killer.getGameMode() == GameMode.SURVIVAL || killer.getGameMode() == GameMode.ADVENTURE)
                     && (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE)) {
-                long rubis = getConfig().getLong("progression.rewards.pvp.rubis", 180L);
-                long xp = getConfig().getLong("progression.rewards.pvp.xp", 140L);
+                long rubis = getConfig().getLong("progression.rewards.pvp.rubis", 80L);
+                long xp = getConfig().getLong("progression.rewards.pvp.xp", 250L);
                 grant(killer, rubis, xp, eventMultiplier("combate"));
                 long cooldownMs = Math.max(60L, getConfig().getLong("progression.rewards.pvp.anti-farm-cooldown-seconds", 900L)) * 1_000L;
                 pvpRewardCooldowns.put(pairKey, now + cooldownMs);
@@ -1344,17 +1352,17 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (killer == null || !isAuthed(killer) || profile(killer).afk) return;
         EntityType type = event.getEntity().getType();
         long[] reward = switch (type) {
-            case ENDER_DRAGON -> new long[]{4_500L, 3_500L};
-            case WARDEN -> new long[]{3_000L, 2_500L};
-            case WITHER -> new long[]{2_200L, 1_800L};
-            case ELDER_GUARDIAN -> new long[]{550L, 420L};
-            case RAVAGER -> new long[]{260L, 190L};
-            case EVOKER -> new long[]{180L, 135L};
-            case PIGLIN_BRUTE -> new long[]{100L, 75L};
-            case VINDICATOR -> new long[]{85L, 65L};
-            case BREEZE -> new long[]{75L, 55L};
-            case GUARDIAN -> new long[]{45L, 32L};
-            case HOGLIN, ZOGLIN -> new long[]{55L, 40L};
+            case ENDER_DRAGON -> new long[]{350L, 1_200L};
+            case WARDEN -> new long[]{180L, 650L};
+            case WITHER -> new long[]{150L, 500L};
+            case ELDER_GUARDIAN -> new long[]{65L, 220L};
+            case RAVAGER -> new long[]{35L, 120L};
+            case EVOKER -> new long[]{25L, 90L};
+            case PIGLIN_BRUTE -> new long[]{15L, 55L};
+            case VINDICATOR -> new long[]{12L, 45L};
+            case BREEZE -> new long[]{12L, 40L};
+            case GUARDIAN -> new long[]{6L, 20L};
+            case HOGLIN, ZOGLIN -> new long[]{8L, 28L};
             default -> null;
         };
         if (reward == null) return;
@@ -1818,24 +1826,37 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         int rank = rankIndex(pr.rank);
         long addedCoins = Math.round(coins * RANK_MULTIPLIER[rank] * Math.max(1, multiplier));
         pr.balance = saturatingAdd(pr.balance, addedCoins);
+        // XP nunca promove automaticamente: o jogador precisa comprar o próximo rank
+        // com Rubis usando /rankup, evitando saltos gratuitos por farms de mobs.
         pr.xp = saturatingAdd(pr.xp, xp * Math.max(1, multiplier));
-        String promoted = null;
-        long bonus = 0;
-        while (rank < RANKS.length - 1 && pr.xp >= RANK_XP[rank + 1]) {
-            rank++;
-            pr.rank = RANKS[rank];
-            pr.balance = saturatingAdd(pr.balance, RANK_BONUS[rank]);
-            bonus += RANK_BONUS[rank];
-            promoted = pr.rank;
+    }
+
+    void applyRankPerks(Player player) {
+        if (player == null || !player.isOnline()) return;
+        int rank = rankIndex(profile(player).rank);
+        var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth != null) {
+            double desired = 20.0 + RANK_EXTRA_HEALTH[rank];
+            maxHealth.setBaseValue(desired);
+            if (player.getHealth() > desired) player.setHealth(desired);
         }
-        if (promoted != null) {
-            final String nextRank = promoted;
-            final long totalBonus = bonus;
-            Bukkit.getScheduler().runTask(this, () -> {
-                p.sendTitle("§6§l♛ " + nextRank, "§eBônus de evolução: +$" + totalBonus + " Rubis!", 5, 50, 15);
-                broadcastStyled(prefix() + p.getName() + " evoluiu para " + nextRank + "!");
-            });
+        if (rank == RANKS.length - 1) {
+            player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 1_000_000, 1, false, false, true));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 1_000_000, 1, false, false, true));
+        } else {
+            player.removePotionEffect(PotionEffectType.STRENGTH);
+            player.removePotionEffect(PotionEffectType.RESISTANCE);
         }
+    }
+
+    static int requiredRankForOffer(int index) {
+        return switch (index) {
+            case 2, 9, 10, 14, 15, 21 -> 3; // Escarlate/Arcano e acima
+            case 16, 19, 20 -> 4;          // Soberano e acima
+            case 17, 18 -> 5;              // Imortal e acima
+            case 22 -> 2;                  // XP bottles: Escarlate e acima
+            default -> 0;
+        };
     }
 
     private long eventMultiplier(String category) {
@@ -2121,7 +2142,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     void openShop(Player p, boolean sell) {
         Inventory inv = createMenu(p, "shop", 54, sell ? "§5❖ Loja SimpleSMP • VENDER ❖" : "§5❖ Loja SimpleSMP • COMPRAR ❖", Boolean.toString(sell));
         decorate(inv);
+        int playerRank = rankIndex(profile(p).rank);
         put(inv, 4, Material.SUNFLOWER, "§6✦ Saldo: $" + profile(p).balance + " Rubis");
+        put(inv, 46, Material.NETHER_STAR, "§cRank: §f" + profile(p).rank + " §8• §7Multiplicador de venda: " + RANK_MULTIPLIER[playerRank] + "x");
         put(inv, 48, Material.CRIMSON_SIGN, "§5◈ /sell • /sellall • /menu");
         put(inv, 49, sell ? Material.GOLD_INGOT : Material.EMERALD, sell ? "§6🔄 COMPRAR (Clique p/ VENDER)" : "§a🔄 VENDER (Clique p/ COMPRAR)");
         put(inv, 50, Material.NETHER_STAR, "§6✦ Entrega Imediata ✦");
@@ -2131,8 +2154,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             int amount = Integer.parseInt(OFFERS[i][1]);
             ItemStack item = new ItemStack(material, Math.min(amount, material.getMaxStackSize()));
             ItemMeta meta = item.getItemMeta();
-            meta.displayName(visuals.component(stylizeLegacy(sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
-                    : "§6🛒 " + OFFERS[i][4] + " — $" + OFFERS[i][2])));
+            int requiredRank = requiredRankForOffer(i);
+            boolean locked = !sell && playerRank < requiredRank;
+            long basePrice = Long.parseLong(OFFERS[i][2]);
+            long rankPrice = Math.max(1L, Math.round(basePrice * (1.0 - Math.min(0.10, playerRank * 0.02))));
+            meta.displayName(visuals.component(stylizeLegacy(locked
+                    ? "§c🔒 " + OFFERS[i][4] + " — BLOQUEADO"
+                    : sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
+                    : "§6🛒 " + OFFERS[i][4] + " — $" + rankPrice)));
+            if (requiredRank > 0) {
+                String rankName = RANKS[Math.min(requiredRank, RANKS.length - 1)];
+                meta.lore(List.of(visuals.component(locked ? "§cRequer rank: " + rankName : "§7Requisito: " + rankName + " ou superior"),
+                        visuals.component(sell ? "§7Venda disponível para todos os ranks" : "§7Desconto de rank aplicado no preço")));
+            } else if (!sell) {
+                meta.lore(List.of(visuals.component("§7Disponível para todos os ranks"), visuals.component("§7Desconto por rank: " + Math.min(10, playerRank * 2) + "%")));
+            }
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER, i);
             item.setItemMeta(meta);
             inv.setItem(OFFER_SLOTS[i], item);
@@ -2268,6 +2304,15 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         int quantity = Integer.parseInt(offer[1]);
         long price = Long.parseLong(sell ? offer[3] : offer[2]);
         PlayerProfile pr = profile(p);
+        if (!sell) {
+            int requiredRank = requiredRankForOffer(index);
+            int currentRank = rankIndex(pr.rank);
+            if (currentRank < requiredRank) {
+                sendStyled(p, "§cEste item exige o rank " + RANKS[requiredRank] + " ou superior.");
+                return;
+            }
+            price = Math.max(1L, Math.round(price * (1.0 - Math.min(0.10, currentRank * 0.02))));
+        }
         if (sell) {
             if (!removeItems(p, material, quantity)) { sendStyled(p, "§cVocê não tem " + offer[4] + " suficiente."); return; }
             pr.balance = saturatingAdd(pr.balance, price);
