@@ -91,7 +91,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "back" -> { Player p = authed(sender); Location loc = plugin.lastLocations.remove(p.getUniqueId()); if (loc == null) loc = plugin.profile(p).lastLocation; if (loc == null) throw new UserError("Sem ponto anterior."); plugin.teleport(p, loc); }
                 case "msg" -> message(sender, args);
                 case "reply" -> reply(sender, args);
-                case "afk" -> toggleAfk(sender);
+                case "afk" -> toggleAfk(sender, args);
                 case "bounty" -> plugin.openBountyMenu(authed(sender));
                 case "ping" -> ping(sender, args);
                 case "fastping" -> fastPing(sender);
@@ -880,9 +880,18 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§aDenúncia enviada à equipe.");
     }
 
-    private void toggleAfk(CommandSender sender) {
+    private void toggleAfk(CommandSender sender, String[] args) {
         Player player = authed(sender);
-        plugin.setAfk(player, !plugin.profile(player).afk, false);
+        String action = args.length == 0 ? "toggle" : args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "on", "ativar", "ligar" -> plugin.setAfk(player, true, false);
+            case "off", "desativar", "desligar" -> plugin.setAfk(player, false, false);
+            case "toggle", "alternar" -> plugin.setAfk(player, !plugin.profile(player).afk, false);
+            case "status", "info" -> sendStyled(player, "§6Modo AFK: "
+                    + (plugin.profile(player).afk ? "§aATIVO" : "§cINATIVO")
+                    + " §8• §7Ativação automática após 5 minutos sem atividade.");
+            default -> throw new UserError("Use /afk [on|off|toggle|status].");
+        }
     }
 
     private void balance(CommandSender sender, String[] args) {
@@ -1513,6 +1522,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
             case "theme", "themes" -> List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice");
             case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono");
+            case "afk" -> List.of("on", "off", "toggle", "status");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             case "opbypass" -> List.of("on", "off", "status");
