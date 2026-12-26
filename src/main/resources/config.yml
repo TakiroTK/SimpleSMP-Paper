@@ -89,3 +89,12 @@ progression:
 # SimpleSMP AFK: ativação automática após cinco minutos sem atividade real.
 afk:
   auto-after-seconds: 300
+
+
+# XrayGuard: telemetria conservadora; a obfuscação real é feita pelo Paper Anti-Xray.
+anticheat:
+  xray:
+    enabled: true
+    minimum-stone-blocks: 50
+    minimum-ores: 8
+    concealed-ratio: 0.80
