@@ -157,7 +157,7 @@ final class SkinManager {
             throw new IllegalStateException("Dados oficiais de aparência inválidos.");
         }
         URI texture = URI.create(capture(TEXTURE_URL, texturesJson, "Nenhuma textura oficial foi publicada."));
-        if (!"https".equalsIgnoreCase(texture.getScheme())
+        if (!("https".equalsIgnoreCase(texture.getScheme()) || "http".equalsIgnoreCase(texture.getScheme()))
                 || !"textures.minecraft.net".equalsIgnoreCase(texture.getHost()))
             throw new IllegalStateException("Origem de textura não autorizada.");
         PlayerTextures.SkinModel model = SLIM_MODEL.matcher(texturesJson).find()
