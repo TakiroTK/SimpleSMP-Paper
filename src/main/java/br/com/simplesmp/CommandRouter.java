@@ -887,9 +887,12 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "on", "ativar", "ligar" -> plugin.setAfk(player, true, false);
             case "off", "desativar", "desligar" -> plugin.setAfk(player, false, false);
             case "toggle", "alternar" -> plugin.setAfk(player, !plugin.profile(player).afk, false);
-            case "status", "info" -> sendStyled(player, "§6Modo AFK: "
-                    + (plugin.profile(player).afk ? "§aATIVO" : "§cINATIVO")
-                    + " §8• §7Ativação automática após 5 minutos sem atividade.");
+            case "status", "info" -> {
+                long idleSeconds = Math.max(0L, plugin.getConfig().getLong("afk.auto-after-seconds", 300L));
+                sendStyled(player, "§6Modo AFK: "
+                        + (plugin.profile(player).afk ? "§aATIVO" : "§cINATIVO")
+                        + " §8• §7AFK automático: " + (idleSeconds == 0 ? "desativado" : idleSeconds + "s"));
+            }
             default -> throw new UserError("Use /afk [on|off|toggle|status].");
         }
     }
