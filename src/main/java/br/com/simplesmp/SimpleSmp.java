@@ -589,10 +589,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         if (now >= nextThemeCheck) {
             nextThemeCheck = now + 15_000L;
-            if (updateAutomaticAppearance()) {
-                Bukkit.getOnlinePlayers().forEach(this::renderHud);
-                refreshOpenMenus();
-            }
+            if (updateAutomaticAppearance()) refreshAppearance();
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
@@ -828,6 +825,19 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void renderHud(Player p) { visuals.render(p); }
+
+    /** Rebuild every client-facing surface after a live font/theme/config change. */
+    void refreshAppearance() {
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (isAuthed(online)) {
+                refreshPlayerListName(online);
+                renderHud(online); // action bar + header/footer + TAB name
+            } else {
+                visuals.renderLogin(online);
+            }
+        }
+        refreshOpenMenus();
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onJoin(PlayerJoinEvent event) {
@@ -1239,8 +1249,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 themeMode = "manual";
                 updateAutomaticAppearance();
                 saveData();
-                Bukkit.getOnlinePlayers().forEach(this::renderHud);
-                refreshOpenMenus();
+                refreshAppearance();
                 p.sendMessage(prefix() + "Tema manual: " + picked);
             } else if (slot == 31) {
                 themeMode = "auto";
