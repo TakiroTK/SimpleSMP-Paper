@@ -252,20 +252,59 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private List<String> nativeTabComplete(CommandSender sender, String root, String[] args) {
         if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
-        String line = "minecraft:" + root;
-        if (args.length == 0) line += " ";
-        else line += " " + String.join(" ", args);
-        List<String> values = Bukkit.getCommandMap().tabComplete(sender, line);
-        return values == null ? List.of() : values;
+        String normalized = root.toLowerCase(Locale.ROOT);
+        if (normalized.startsWith("minecraft:")) normalized = normalized.substring("minecraft:".length());
+        if (!normalized.matches("[a-z0-9_-]{1,64}")) return List.of();
+        org.bukkit.command.Command nativeCommand = Bukkit.getCommandMap().getCommand("minecraft:" + normalized);
+        if (nativeCommand == null || !nativeCommand.testPermissionSilent(sender)) return List.of();
+        try {
+            List<String> values = nativeCommand.tabComplete(sender, normalized, args);
+            return values == null ? List.of() : values.stream().filter(java.util.Objects::nonNull).distinct()
+                    .sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        } catch (IllegalArgumentException | UnsupportedOperationException ignored) {
+            return List.of();
+        }
     }
 
     private List<String> nativeRoots(String prefix, CommandSender sender) {
         if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
-        return Bukkit.getCommandMap().getKnownCommands().keySet().stream()
-                .filter(key -> key.startsWith("minecraft:"))
-                .map(key -> key.substring("minecraft:".length()))
-                .filter(key -> key.startsWith(prefix.toLowerCase(Locale.ROOT)))
+        String filter = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
+        return Bukkit.getCommandMap().getKnownCommands().entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith("minecraft:"))
+                .filter(entry -> entry.getValue() != null && entry.getValue().testPermissionSilent(sender))
+                .map(entry -> entry.getKey().substring("minecraft:".length()))
+                .filter(key -> key.startsWith(filter))
                 .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+    private List<String> contextualFallback(CommandSender sender, String name, String[] args, List<String> players) {
+        if (args.length == 0) return List.of();
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (Set.of("msg", "tell", "w", "reply", "r", "tpa", "tpahere", "tpaccept",
+                "tpdeny", "tp", "tphere", "heal", "feed", "freeze", "unfreeze", "kick",
+                "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats",
+                "nightvision").contains(name) && args.length == 1) return players;
+        return switch (name) {
+            case "register" -> args.length == 1 ? List.of() : List.of();
+            case "autologin" -> args.length == 1 ? List.of("on", "off", "status") : List.of();
+            case "rankup", "rank", "bounty", "menu", "shop", "sell", "sellall", "bal",
+                    "baltop", "spawn", "homes", "warps", "back", "coords", "ping", "hud" -> List.of();
+            case "nick", "tag" -> args.length == 1 ? List.of("off") : List.of();
+            case "sethome" -> args.length == 1 ? List.of("principal", "base", "farm", "mina") : List.of();
+            case "eco" -> args.length == 1 ? List.of("give", "take", "set")
+                    : args.length == 2 ? players : List.of("100", "500", "1000", "5000", "10000");
+            case "setrank" -> args.length == 1 ? players
+                    : List.of("Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real");
+            case "theme", "themes" -> args.length == 1
+                    ? List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash", "royal", "eclipse") : List.of();
+            case "font" -> args.length == 1
+                    ? List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono") : List.of();
+            default -> {
+                org.bukkit.command.Command nativeCommand = Bukkit.getCommandMap().getCommand("minecraft:" + name);
+                if (nativeCommand != null) yield nativeTabComplete(sender, name, args);
+                yield List.of();
+            }
+        };
     }
 
     private void enchant(CommandSender sender, String[] args) {
@@ -1612,7 +1651,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 || lower.contains("senha") || lower.contains("pin") || lower.contains("autentica")
                 || lower.contains("conta registrada");
         String source = exactToken || !authenticationMessage ? message : "§6" + message;
-        String rendered = exactToken ? source : plugin.stylizeLegacy(source);
+        String rendered = exactToken ? source : plugin.styleCommandText(source);
         recipient.sendMessage(plugin.visuals.component(rendered));
     }
 
@@ -1722,8 +1761,15 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "home", "delhome" -> sender instanceof Player p ? new ArrayList<>(plugin.profile(p).homes.keySet()) : List.of();
             default -> List.of();
         };
+        if (!command.testPermissionSilent(sender)) return List.of();
+        if (sender instanceof Player player && !plugin.isAuthed(player)
+                && !Set.of("register", "login", "2fa", "changepass", "autologin", "logout").contains(name)) {
+            return List.of();
+        }
+        if (candidates.isEmpty()) candidates = contextualFallback(sender, name, args, players);
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
-        return candidates.stream().filter(value -> value.toLowerCase(Locale.ROOT).startsWith(prefix))
+        return candidates.stream().filter(java.util.Objects::nonNull)
+                .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(prefix))
                 .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 

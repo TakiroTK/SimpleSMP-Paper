@@ -646,9 +646,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     boolean isBlocked(Player p) { return authFlow.blocked(p); }
 
+    /** Applies the active palette and Unicode font consistently to command feedback. */
+    String styleCommandText(String message) {
+        if (message == null || message.isEmpty()) return "";
+        VisualEngine.Palette palette = visuals.palette();
+        String themed = message
+                .replace("§4", palette.primary()).replace("§c", palette.accent())
+                .replace("§6", palette.highlight()).replace("§e", palette.highlight())
+                .replace("§f", palette.text()).replace("§7", palette.muted())
+                .replace("§8", palette.muted()).replace("§2", palette.primary());
+        return stylizeLegacy(themed);
+    }
+
     void sendStyled(CommandSender recipient, String message) {
         // Preserve precomputed RGB gradients; the legacy remapper only handles classic color codes.
-        String rendered = message.indexOf("§x") >= 0 ? message : stylizeLegacy(message);
+        String rendered = message.indexOf("§x") >= 0 ? message : styleCommandText(message);
         recipient.sendMessage(visuals.component(rendered));
     }
 

@@ -75,13 +75,10 @@ final class TabRenderer {
 
         int online = Bukkit.getOnlinePlayers().size();
         int max = Bukkit.getMaxPlayers();
-        int pingValue = Math.max(0, player.getPing());
         double tpsValue = Bukkit.getTPS()[0];
-        String pingColor = pingValue <= 70 ? "§a" : pingValue <= 150 ? "§6" : "§c";
         String tpsColor = tpsValue >= 19.0 ? "§a" : tpsValue >= 16.0 ? "§6" : "§c";
         String footer = "\n" + c.muted() + "━━━━━━━━━━━━━━━━━━━━━━━━"
             + "\n" + c.highlight() + "♛ " + c.text() + online + "/" + max
-            + "   " + c.highlight() + "⚡ " + pingColor + pingValue + "ms"
             + "   " + c.highlight() + "◉ " + tpsColor + String.format(Locale.ROOT, "%.1f", tpsValue) + " TPS";
 
         UUID id = player.getUniqueId();
