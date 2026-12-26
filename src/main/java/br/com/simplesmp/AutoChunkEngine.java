@@ -88,8 +88,14 @@ final class AutoChunkEngine {
                 continue;
             }
             inFlight = true;
-            world.getChunkAtAsync(x, z, true).whenComplete((chunk, failure) ->
-                    Bukkit.getScheduler().runTask(plugin, () -> complete(world, state, x, z, failure)));
+            world.getChunkAtAsync(x, z, true).whenComplete((chunk, failure) -> {
+                if (!plugin.isEnabled()) return;
+                try {
+                    Bukkit.getScheduler().runTask(plugin, () -> complete(world, state, x, z, failure));
+                } catch (IllegalPluginAccessException ignored) {
+                    // Server shutdown may race with an asynchronous chunk completion.
+                }
+            });
             return;
         }
         if (state.cursor < total) { saveProgress(); return; }
