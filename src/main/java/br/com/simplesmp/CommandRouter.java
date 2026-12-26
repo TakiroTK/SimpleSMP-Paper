@@ -229,8 +229,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private List<String> nativeTabComplete(CommandSender sender, String root, String[] args) {
         if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
         String line = "minecraft:" + root;
-        if (args.length > 0) line += " " + String.join(" ", args);
-        if (args.length == 0 || args[args.length - 1].isEmpty()) line += " ";
+        if (args.length == 0) line += " ";
+        else line += " " + String.join(" ", args);
         List<String> values = Bukkit.getCommandMap().tabComplete(sender, line);
         return values == null ? List.of() : values;
     }
@@ -1599,11 +1599,12 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono");
             case "afk" -> List.of("on", "off", "toggle", "status");
             case "anticheat" -> List.of("status");
-            case "gm" -> List.of("survival", "creative", "adventure", "spectator");
+            case "gm" -> args.length <= 1 ? List.of("survival", "creative", "adventure", "spectator")
+                    : new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList());
             case "opbypass" -> List.of("on", "off", "status");
             case "bounty" -> List.of();
             case "enchant" -> args.length <= 1 ? Registry.ENCHANTMENT.stream().map(value -> value.getKey().getKey()).toList()
-                    : args.length == 2 ? List.of("1", "5", "10", "20", "50", "100", "255") : players;
+                    : args.length == 2 ? List.of("1", "5", "10", "20", "50", "100", "255", "1000", "5000", "10000", "32767") : players;
             case "nightvision" -> args.length <= 1 ? List.of("on", "off", "toggle")
                     : Set.of("on", "off", "toggle").contains(args[0].toLowerCase(Locale.ROOT))
                         ? players : List.of("on", "off", "toggle");
