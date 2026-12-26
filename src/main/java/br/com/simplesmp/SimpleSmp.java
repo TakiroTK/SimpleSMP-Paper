@@ -247,7 +247,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         for (String name : getDescription().getCommands().keySet()) {
             if (getCommand(name) != null) {
                 getCommand(name).setExecutor(router);
-                getCommand(name).setTabCompleter(router);
             }
         }
         saveDefaultConfig();
