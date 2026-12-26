@@ -99,7 +99,6 @@ final class SkinManager {
             return;
         }
         UUID targetId = target.getUniqueId();
-        String targetName = target.getName();
         String requested = source;
         if (notify) styled(target, "§6Consultando perfil oficial de §f" + requested + "§6...");
         java.util.concurrent.CompletableFuture.runAsync(() -> {
@@ -109,7 +108,7 @@ final class SkinManager {
                     Player current = Bukkit.getPlayer(targetId);
                     if (current == null || !current.isOnline()) return;
                     try {
-                        PlayerProfile profile = Bukkit.createProfile(targetId, targetName);
+                        PlayerProfile profile = current.getPlayerProfile();
                         PlayerTextures textures = profile.getTextures();
                         textures.setSkin(skin.url, skin.model);
                         profile.setTextures(textures);
