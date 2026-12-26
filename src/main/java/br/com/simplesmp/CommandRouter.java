@@ -1422,7 +1422,12 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         // able to copy and redeem these values exactly as generated.
         boolean exactToken = message.contains("Código de recuperação")
             || message.contains("Passe de evento");
-        String rendered = exactToken ? message : plugin.stylizeLegacy(message);
+        String lower = message.toLowerCase(Locale.ROOT);
+        boolean authenticationMessage = lower.contains("login") || lower.contains("2fa")
+                || lower.contains("senha") || lower.contains("pin") || lower.contains("autentica")
+                || lower.contains("conta registrada");
+        String source = exactToken || !authenticationMessage ? message : "§6" + message;
+        String rendered = exactToken ? source : plugin.stylizeLegacy(source);
         recipient.sendMessage(plugin.visuals.component(rendered));
     }
 
