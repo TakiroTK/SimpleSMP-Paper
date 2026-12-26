@@ -190,6 +190,60 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    /** Executes commands from the active Minecraft version without copying vanilla command logic. */
+    private void nativeCommand(CommandSender sender, String root, String[] args) {
+        if (sender instanceof Player) authed(sender);
+        String command = root.toLowerCase(Locale.ROOT);
+        if (command.startsWith("minecraft:")) command = command.substring("minecraft:".length());
+        if (!command.matches("[a-z0-9_-]{1,64}")) throw new UserError("Nome de comando inválido.");
+        String line = "minecraft:" + command + (args.length == 0 ? "" : " " + String.join(" ", args));
+        boolean dispatched = Bukkit.getCommandMap().dispatch(sender, line);
+        if (!dispatched) throw new UserError("Comando nativo não disponível nesta versão: " + command);
+    }
+
+    private void vanilla(CommandSender sender, String[] args) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            sendStyled(sender, "§4§lSIMPLESMP §8» §cPONTE DE COMANDOS NATIVOS");
+            sendStyled(sender, "§c/mc <comando> [argumentos] §8— §fExecuta comandos vanilla disponíveis nesta versão.");
+            sendStyled(sender, "§c/mc list §8— §fLista comandos nativos registrados pelo servidor.");
+            sendStyled(sender, "§7Exemplos: /mc give @s diamond 64 • /mc effect give @s speed 999999 2");
+            sendStyled(sender, "§7Permissões, seletores e sintaxe continuam sendo validados pelo Minecraft/Paper.");
+            return;
+        }
+        if (args[0].equalsIgnoreCase("list")) {
+            List<String> roots = Bukkit.getCommandMap().getKnownCommands().keySet().stream()
+                    .filter(key -> key.startsWith("minecraft:"))
+                    .map(key -> key.substring("minecraft:".length()))
+                    .distinct().sorted().toList();
+            sendStyled(sender, "§6Comandos Minecraft registrados (" + roots.size() + "):");
+            for (int i = 0; i < roots.size(); i += 12)
+                sendStyled(sender, "§7" + String.join(" §8• §f", roots.subList(i, Math.min(roots.size(), i + 12))));
+            return;
+        }
+        String root = args[0];
+        if (root.contains(":") && !root.toLowerCase(Locale.ROOT).startsWith("minecraft:"))
+            throw new UserError("A ponte /mc aceita apenas comandos do namespace minecraft:.");
+        nativeCommand(sender, root, Arrays.copyOfRange(args, 1, args.length));
+    }
+
+    private List<String> nativeTabComplete(CommandSender sender, String root, String[] args) {
+        if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
+        String line = "minecraft:" + root;
+        if (args.length > 0) line += " " + String.join(" ", args);
+        if (args.length == 0 || args[args.length - 1].isEmpty()) line += " ";
+        List<String> values = Bukkit.getCommandMap().tabComplete(sender, line);
+        return values == null ? List.of() : values;
+    }
+
+    private List<String> nativeRoots(String prefix, CommandSender sender) {
+        if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
+        return Bukkit.getCommandMap().getKnownCommands().keySet().stream()
+                .filter(key -> key.startsWith("minecraft:"))
+                .map(key -> key.substring("minecraft:".length()))
+                .filter(key -> key.startsWith(prefix.toLowerCase(Locale.ROOT)))
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
     private void enchant(CommandSender sender, String[] args) {
         verifiedStaff(sender);
         need(args, 2, "/enchant <encantamento> <nível> [jogador]");
