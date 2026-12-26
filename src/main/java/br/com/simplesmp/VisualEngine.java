@@ -41,9 +41,9 @@ final class VisualEngine {
             return;
         }
         core.run("scorebar", () -> scorebar.render(player),
-            () -> player.sendActionBar(plugin.stylizeLegacy("SimpleSMP"))));
+            () -> player.sendActionBar(plugin.stylizeLegacy("SimpleSMP")));
         core.run("tab", () -> tab.render(player),
-            () -> player.sendPlayerListHeaderAndFooter(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦"), plugin.stylizeLegacy("§7SMP • Clãs • Economia"))));
+            () -> player.sendPlayerListHeaderAndFooter(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦"), plugin.stylizeLegacy("§7SMP • Clãs • Economia")));
     }
 
 
