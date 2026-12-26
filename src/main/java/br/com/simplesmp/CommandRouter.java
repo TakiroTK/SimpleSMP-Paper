@@ -114,7 +114,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "pay" -> pay(sender, args);
                 case "baltop" -> balanceTop(sender);
                 case "eco" -> eco(sender, args);
-                case "shop" -> plugin.openShop(player(authed(sender)), false);
+                case "shop" -> plugin.openShop(player(authed(sender), false);
                 case "sell" -> sellHand(sender);
                 case "sellall" -> sellAll(sender);
                 case "rank" -> rank(sender);
@@ -687,7 +687,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         plugin.passwordVerified.add(p.getUniqueId());
         if (p.isOp() || p.hasPermission("simplesmp.staff")) {
             sendStyled(sender, plugin.prefix() + (pr.pinHash == null ? "Defina seu PIN com /2fa <novo_pin>." : "Confirme sua equipe com /2fa <pin>."));
-            p.sendTitle(plugin.visuals.component(plugin.stylizeLegacy("§c§lVERIFICAÇÃO STAFF")), plugin.visuals.component(plugin.stylizeLegacy("§6Use /2fa <pin>")), 5, 70, 10);
+            p.sendTitle(plugin.stylizeLegacy("§c§lVERIFICAÇÃO STAFF"), plugin.stylizeLegacy("§6Use /2fa <pin>"), 5, 70, 10);
         } else {
             plugin.unlock(p);
         }
@@ -1576,7 +1576,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.rank = SimpleSmp.RANKS[i + 1];
         plugin.applyRankPerks(p);
         plugin.saveData();
-        p.sendTitle(plugin.visuals.component(plugin.stylizeLegacy("§6§l♛ " + pr.rank)), plugin.visuals.component(plugin.stylizeLegacy("§eBônus: +" + rankBonus + " Rubis • Vida e vantagens atualizadas!")), 5, 50, 15);
+        p.sendTitle(plugin.stylizeLegacy("§6§l♛ " + pr.rank), plugin.stylizeLegacy("§eBônus: +" + rankBonus + " Rubis • Vida e vantagens atualizadas!"), 5, 50, 15);
         plugin.broadcastStyled(plugin.prefix() + p.getName() + " evoluiu de " + previousRank + " para " + pr.rank + "!");
     }
 
