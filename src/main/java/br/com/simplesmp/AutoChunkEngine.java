@@ -235,8 +235,13 @@ final class AutoChunkEngine implements Listener {
                 && stateData.getInt(key + ".radius", -1) == radius;
         Frontier frontier = new Frontier(world.getUID(), centerX, centerZ, radius,
                 compatible ? Math.max(0, stateData.getInt(key + ".cursor", 0)) : 0,
-                compatible && stateData.getBoolean(key + ".finished", false));
-        if (compatible) frontier.waiting.addAll(stateData.getIntegerList(key + ".waiting"));
+                compatible && stateData.getBoolean(key + ".finished",
+                        stateData.getBoolean(key + ".complete", false)));
+        if (compatible) {
+            List<Integer> waiting = stateData.getIntegerList(key + ".waiting");
+            if (waiting.isEmpty()) waiting = stateData.getIntegerList(key + ".deferred");
+            frontier.waiting.addAll(waiting);
+        }
         return frontier;
     }
 
