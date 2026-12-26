@@ -254,9 +254,15 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (normalized.startsWith("minecraft:")) normalized = normalized.substring("minecraft:".length());
         if (!normalized.matches("[a-z0-9_-]{1,64}")) return List.of();
 
-        // The Bukkit CommandMap fallback for VanillaCommandWrapper may suggest
-        // online players for every argument. /give needs Brigadier-like argument
-        // awareness: target -> item registry -> amount.
+        // Ask the exact Brigadier dispatcher used by the running Minecraft server.
+        // This preserves argument-aware suggestions for every vanilla command and
+        // every registry-backed argument (items, blocks, entities, effects, etc.).
+        String line = normalized + (args.length == 0 ? " " : " " + String.join(" ", args));
+        List<String> brigadier = brigadierSuggestions(sender, line);
+        if (brigadier != null) return brigadier;
+
+        // Compatibility fallback for environments where Paper's internal dispatcher
+        // cannot be reached reflectively. Keep the give stages argument-aware.
         if (normalized.equals("give")) {
             if (args.length <= 1) {
                 ArrayList<String> targets = new ArrayList<>(List.of("@s", "@p", "@a", "@r", "@e"));
@@ -277,6 +283,79 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         } catch (IllegalArgumentException | UnsupportedOperationException ignored) {
             return List.of();
         }
+    }
+
+    /**
+     * Uses the live server's Mojang Brigadier dispatcher through reflection so the
+     * plugin can compile against paper-api without linking CraftBukkit/NMS classes.
+     * Returns null only when the internal API is unavailable; an empty list is a
+     * valid Brigadier result and must not fall back to generic player-name guesses.
+     */
+    private List<String> brigadierSuggestions(CommandSender sender, String commandLine) {
+        try {
+            Object minecraftServer = invokeNoArgs(Bukkit.getServer(), "getServer");
+            if (minecraftServer == null) return null;
+
+            Object sourceStack;
+            if (sender instanceof Player player) {
+                Object handle = invokeNoArgs(player, "getHandle");
+                sourceStack = handle == null ? null : invokeNoArgs(handle, "createCommandSourceStack");
+            } else {
+                sourceStack = invokeNoArgs(minecraftServer, "createCommandSourceStack");
+            }
+            if (sourceStack == null) return null;
+
+            ClassLoader loader = minecraftServer.getClass().getClassLoader();
+            Class<?> readerClass = Class.forName("com.mojang.brigadier.StringReader", true, loader);
+            Object reader = readerClass.getConstructor(String.class).newInstance(commandLine);
+            Object commands = invokeNoArgs(minecraftServer, "getCommands");
+            Object dispatcher = commands == null ? null : invokeNoArgs(commands, "getDispatcher");
+            if (dispatcher == null) return null;
+
+            Object parse = null;
+            for (java.lang.reflect.Method method : dispatcher.getClass().getMethods()) {
+                if (!method.getName().equals("parse") || method.getParameterCount() != 2) continue;
+                if (!method.getParameterTypes()[0].isAssignableFrom(readerClass)
+                        || !method.getParameterTypes()[1].isInstance(sourceStack)) continue;
+                parse = method.invoke(dispatcher, reader, sourceStack);
+                break;
+            }
+            if (parse == null) return null;
+
+            Object futureObject = null;
+            for (java.lang.reflect.Method method : dispatcher.getClass().getMethods()) {
+                if (!method.getName().equals("getCompletionSuggestions") || method.getParameterCount() != 2) continue;
+                if (!method.getParameterTypes()[0].isInstance(parse)
+                        || method.getParameterTypes()[1] != int.class) continue;
+                futureObject = method.invoke(dispatcher, parse, commandLine.length());
+                break;
+            }
+            if (!(futureObject instanceof java.util.concurrent.CompletableFuture<?> future)) return null;
+            Object suggestions = future.get(150, java.util.concurrent.TimeUnit.MILLISECONDS);
+            Object listObject = suggestions.getClass().getMethod("getList").invoke(suggestions);
+            if (!(listObject instanceof Iterable<?> list)) return List.of();
+
+            ArrayList<String> values = new ArrayList<>();
+            for (Object suggestion : list) {
+                Object value = suggestion.getClass().getMethod("getText").invoke(suggestion);
+                if (value instanceof String text && !text.isBlank()) values.add(text);
+            }
+            return values.stream().distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        } catch (ReflectiveOperationException | java.util.concurrent.TimeoutException
+                | java.util.concurrent.ExecutionException | InterruptedException | RuntimeException ignored) {
+            if (ignored instanceof InterruptedException) Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    private Object invokeNoArgs(Object target, String methodName) throws ReflectiveOperationException {
+        if (target == null) return null;
+        for (java.lang.reflect.Method method : target.getClass().getMethods()) {
+            if (method.getName().equals(methodName) && method.getParameterCount() == 0) {
+                return method.invoke(target);
+            }
+        }
+        return null;
     }
 
     private List<String> nativeRoots(String prefix, CommandSender sender) {
@@ -381,7 +460,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "theme" -> n == 1 ? combined(List.of("auto", "obsidian", "scarlet", "gold", "amethyst",
                     "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice", "custom"),
                     plugin.configCache == null ? List.of() : new ArrayList<>(plugin.configCache.customThemes.keySet())) : List.of();
-            case "themes" -> List.of();
+            case "themes" -> combined(List.of("obsidian", "scarlet", "gold", "amethyst", "ash", "auto"),\n                    plugin.configCache == null ? List.of() : new ArrayList<>(plugin.configCache.customThemes.keySet()));
             case "font" -> n == 1 ? List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono") : List.of();
             case "logo" -> n == 1 ? List.of("simple", "eclipse", "arcane") : List.of();
             case "nick", "tag" -> n == 1 ? List.of("off") : List.of();
