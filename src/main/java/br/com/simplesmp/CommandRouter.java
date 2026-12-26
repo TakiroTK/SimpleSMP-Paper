@@ -35,6 +35,10 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         plugin.commandCount++;
         String name = command.getName().toLowerCase(Locale.ROOT);
+        if (!(sender instanceof Player) && plugin.auditLog != null) {
+            String raw = "/" + name + (args.length == 0 ? "" : " " + String.join(" ", args));
+            plugin.auditLog.record("COMMAND", sender.getName(), AuditLog.sanitizeCommand(raw));
+        }
         try {
             switch (name) {
                 case "register" -> register(sender, args);
@@ -45,6 +49,10 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "logout" -> logout(sender);
                 case "opguard" -> opguard(sender, args);
                 case "seclog" -> { staff(sender); sendStyled(sender, plugin.audit.isEmpty() ? "§aSem incidentes." : String.join("\n", plugin.audit)); }
+                case "log" -> showLog(sender, args);
+                case "opbypass" -> operatorBypass(sender, args);
+                case "nightvision" -> nightVision(sender, args);
+                case "skin" -> { if (sender instanceof Player) authed(sender); plugin.skinManager.command(sender, args); }
                 case "anticheat" -> { verifiedStaff(sender); sendStyled(sender, "§aAntiCheat SimpleSMP ativo: SPEED + FLY (detecção conservadora, sem punição automática). Operadores têm bypass apenas destas verificações. Alertas ficam em /seclog."); }
                 case "passe" -> pass(sender, args);
                 case "menu" -> plugin.openHub(authed(sender));
@@ -170,6 +178,71 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             sendStyled(sender, "§cNão foi possível concluir o comando.");
         }
         return true;
+    }
+
+    private void operatorBypass(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
+            sendStyled(sender, "§6Bypass de operador: "
+                    + (plugin.getConfig().getBoolean("security.operator-bypass.enabled", true) ? "§aATIVADO" : "§cDESATIVADO"));
+            sendStyled(sender, "§7Use /opbypass on ou /opbypass off.");
+            return;
+        }
+        boolean enabled = switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "on", "ativar", "ligar" -> true;
+            case "off", "desativar", "desligar" -> false;
+            default -> throw new UserError("Use /opbypass <on|off|status>.");
+        };
+        plugin.getConfig().set("security.operator-bypass.enabled", enabled);
+        plugin.saveConfig();
+        for (Player online : Bukkit.getOnlinePlayers()) plugin.enforceItemRules(online);
+        if (plugin.serverSystems != null) plugin.serverSystems.refreshAll();
+        sendStyled(sender, "§6Bypass global de operador " + (enabled ? "§aATIVADO" : "§cDESATIVADO")
+                + "§6. As regras de itens e AntiCheat foram atualizadas.");
+        if (plugin.auditLog != null) plugin.auditLog.record("SECURITY", sender.getName(),
+                "operator-bypass=" + (enabled ? "on" : "off"));
+    }
+
+    private void nightVision(CommandSender sender, String[] args) {
+        Player target;
+        String action = args.length == 0 ? "toggle" : args[0].toLowerCase(Locale.ROOT);
+        if (Set.of("on", "off", "toggle", "ligar", "desligar").contains(action)) {
+            target = player(sender);
+            authed(sender);
+        } else {
+            verifiedStaff(sender);
+            target = online(args[0]);
+            action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "toggle";
+        }
+        boolean enabled = switch (action) {
+            case "on", "ligar" -> true;
+            case "off", "desligar" -> false;
+            case "toggle" -> !target.hasPotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION);
+            default -> throw new UserError("Use /nightvision <on|off|toggle> [jogador].");
+        };
+        if (enabled) target.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                org.bukkit.potion.PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false, true));
+        else target.removePotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION);
+        sendStyled(sender, "§6Night Vision " + (enabled ? "§aativada" : "§cdesativada") + " §6para " + target.getName() + ".");
+        if (target != sender) sendStyled(target, "§6Sua visão noturna foi " + (enabled ? "§aativada" : "§cdesativada") + " pela equipe.");
+    }
+
+    private void showLog(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        String category = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "all";
+        if (!Set.of("all", "commands", "comandos", "security", "seguranca", "chat").contains(category))
+            throw new UserError("Use /log <all|commands|security|chat> [página].");
+        int page = 1;
+        if (args.length > 1) {
+            try { page = Integer.parseInt(args[1]); }
+            catch (NumberFormatException ex) { throw new UserError("A página deve ser um número."); }
+        }
+        if (page < 1) throw new UserError("A página mínima é 1.");
+        if (plugin.auditLog == null) {
+            sendStyled(sender, "§cSistema de logs indisponível.");
+            return;
+        }
+        for (String line : plugin.auditLog.page(category, page)) sendStyled(sender, line);
     }
 
     private void register(CommandSender sender, String[] args) throws GeneralSecurityException {
@@ -1378,38 +1451,54 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        List<String> candidates = switch (command.getName().toLowerCase(Locale.ROOT)) {
-            case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
-            case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
+        String name = command.getName().toLowerCase(Locale.ROOT);
+        List<String> players = Bukkit.getOnlinePlayers().stream().map(Player::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        List<String> candidates = switch (name) {
+            case "evento" -> args.length <= 1
+                    ? List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio")
+                    : args[0].equalsIgnoreCase("iniciar") ? List.of("eclipse", "lua", "guerra", "mineracao", "colheita", "torneio") : List.of();
+            case "clan" -> args.length <= 1
+                    ? List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra")
+                    : Set.of("convidar", "expulsar", "promover").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2
+                        ? players : args[0].equalsIgnoreCase("banco") && args.length == 2 ? List.of("depositar", "sacar") : List.of();
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash");
+            case "theme", "themes" -> List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice");
             case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
+            case "opbypass" -> List.of("on", "off", "status");
+            case "nightvision" -> args.length <= 1 ? List.of("on", "off", "toggle") : players;
+            case "log" -> args.length <= 1 ? List.of("all", "commands", "security", "chat") : List.of("1", "2", "3", "4", "5", "10");
+            case "skin" -> args.length <= 1 ? List.of("help", "set", "reset", "update", "info")
+                    : args[0].equalsIgnoreCase("set") && args.length == 3 ? players
+                    : Set.of("reset", "update", "info").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2 ? players : List.of();
             case "totemlimit" -> args.length <= 1
                     ? List.of("help", "on", "off", "status", "set", "player", "clear")
                     : switch (args[1].toLowerCase(Locale.ROOT)) {
-                        case "player" -> args.length <= 2
-                                ? Bukkit.getOnlinePlayers().stream().map(Player::getName).toList()
-                                : List.of("0", "1", "2", "3", "4", "5", "8", "16");
-                        case "clear" -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
-                        case "set" -> List.of("0", "1", "2", "3", "4", "5", "8", "16");
+                        case "player" -> args.length == 2 ? players : List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
+                        case "clear" -> players;
+                        case "set" -> List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
                         default -> List.of("help", "on", "off", "status", "set", "player", "clear");
                     };
-            case "macelimit" -> args.length <= 1
-                    ? List.of("help", "on", "off", "status", "set")
-                    : args[1].equalsIgnoreCase("set")
-                        ? List.of("0", "1", "2", "3", "4", "5", "10")
-                        : List.of("help", "on", "off", "status", "set");
-            case "itemban" -> args.length <= 1
-                    ? List.of("help", "add", "remove", "list")
+            case "macelimit" -> args.length <= 1 ? List.of("help", "on", "off", "status", "set")
+                    : args[1].equalsIgnoreCase("set") ? List.of("0", "1", "2", "3", "4", "5", "10", "20", "50") : List.of();
+            case "itemban" -> args.length <= 1 ? List.of("help", "add", "remove", "list")
                     : (args[0].equalsIgnoreCase("add") || args[0].equalsIgnoreCase("remove"))
-                        ? Arrays.stream(Material.values()).filter(m -> !m.isAir()).map(Material::name).toList()
-                        : List.of("add", "remove", "list", "help");
-            default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+                        ? Arrays.stream(Material.values()).filter(m -> !m.isAir()).map(Material::name).toList() : List.of();
+            case "opguard" -> args.length <= 1 ? List.of("trust", "untrust") : players;
+            case "autologin" -> args.length <= 1 ? List.of("on", "off", "status") : List.of();
+            case "eco" -> args.length <= 1 ? List.of("give", "take", "set") : args.length == 2 ? players : List.of();
+            case "setrank" -> args.length == 1 ? players : List.of("Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real");
+            case "tp", "tphere", "heal", "feed", "freeze", "unfreeze", "kick", "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats", "nick", "tag" ->
+                    args.length <= 1 ? players : List.of();
+            case "msg", "reply", "tpa", "tpahere", "pay" -> args.length <= 1 ? players : List.of();
+            case "warp", "delwarp" -> new ArrayList<>(plugin.warps.keySet());
+            case "home", "delhome" -> sender instanceof Player p ? new ArrayList<>(plugin.profile(p).homes.keySet()) : List.of();
+            default -> List.of();
         };
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
-        return candidates.stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(prefix)).collect(Collectors.toList());
+        return candidates.stream().filter(value -> value.toLowerCase(Locale.ROOT).startsWith(prefix))
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 
     private static final class UserError extends RuntimeException {
