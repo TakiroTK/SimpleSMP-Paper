@@ -37,13 +37,13 @@ final class VisualEngine {
     void render(Player player) {
         if (!plugin.isAuthed(player)) {
             core.run("login", () -> login.render(player),
-                () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
+                () -> player.sendTitle(component(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦")), component(plugin.stylizeLegacy("§eUse /login <senha>")), 0, 40, 0));
             return;
         }
         core.run("scorebar", () -> scorebar.render(player),
-            () -> player.sendActionBar(net.kyori.adventure.text.Component.text("SimpleSMP")));
+            () -> player.sendActionBar(component(plugin.stylizeLegacy("SimpleSMP"))));
         core.run("tab", () -> tab.render(player),
-            () -> player.setPlayerListHeaderFooter("§5✦ SIMPLESMP ✦", "§7SMP • Clãs • Economia"));
+            () -> player.sendPlayerListHeaderAndFooter(component(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦")), component(plugin.stylizeLegacy("§7SMP • Clãs • Economia"))));
     }
 
 
