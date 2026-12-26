@@ -153,6 +153,7 @@ final class ServerSystems implements Listener {
                 };
                 plugin.getConfig().set("items.totem.operator-bypass.enabled", enabled);
                 plugin.saveConfig();
+                if (!enabled) for (Player online : Bukkit.getOnlinePlayers()) enforceTotems(online);
                 sendStyled(sender, "§6Bypass exclusivo do Totem para OP "
                         + (enabled ? "§aATIVADO" : "§cDESATIVADO") + "§6.");
                 if (plugin.auditLog != null) plugin.auditLog.record("SECURITY", sender.getName(),
@@ -162,6 +163,7 @@ final class ServerSystems implements Listener {
                 boolean enabled = args[1].equalsIgnoreCase("on");
                 plugin.getConfig().set("items.totem.enabled", enabled);
                 plugin.saveConfig();
+                if (enabled) for (Player online : Bukkit.getOnlinePlayers()) enforceTotems(online);
                 sendStyled(sender, "§aLimitador de Totem " + (enabled ? "ativado." : "desativado."));
             }
             case "status" -> {
