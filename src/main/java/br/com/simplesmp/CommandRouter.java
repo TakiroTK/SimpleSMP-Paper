@@ -74,7 +74,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                             case "macectrl" -> "macelimit";
                             default -> name;
                         }, args);
-                case "anticheat" -> { verifiedStaff(sender); sendStyled(sender, "§aAntiCheat SimpleSMP ativo: SPEED + FLY (detecção conservadora, sem punição automática). Operadores têm bypass apenas destas verificações. Alertas ficam em /seclog."); }
+                case "anticheat" -> { verifiedStaff(sender); plugin.xrayGuard.report(sender, args); sendStyled(sender, "§7Movimento: SPEED + FLY • X-ray: Paper Anti-Xray + análise conservadora. Sem punição automática."); }
                 case "passe" -> pass(sender, args);
                 case "menu" -> plugin.openHub(authed(sender));
                 case "admin" -> { verifiedStaff(sender); plugin.openAdmin(player(sender)); }

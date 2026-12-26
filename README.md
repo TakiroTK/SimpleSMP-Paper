@@ -64,6 +64,14 @@ A fonte ativa também é aplicada ao Gate de autenticação, incluindo cabeçalh
 
 Esta versão não gera, inclui, hospeda, baixa nem solicita resource packs. Não há servidor HTTP de texturas, mirrors, hashes de pacotes, atlas bitmap, arquivos SVG de interface ou exigência de aceite do cliente. A tipografia é Unicode e toda a interface usa recursos nativos do Minecraft.
 
+## Anti-cheat e proteção contra X-ray
+
+- **Paper Anti-Xray nativo, engine-mode 2**: obfusca minérios no envio de chunks e é a proteção principal contra clientes X-ray.
+- **XrayGuard**: analisa padrões de mineração por janela de tempo, proporção de minérios ocultos e minérios de alto valor; envia alertas à equipe e registra evidências.
+- **Sem banimento automático**: mineração legítima, cavernas, farms e diferenças de geração podem produzir padrões atípicos. Os alertas exigem revisão humana.
+- Configure o Paper usando o modelo em `docs/paper-world-defaults.yml`. O arquivo precisa ser mesclado em `config/paper-world-defaults.yml` no servidor e exige reinicialização completa. O plugin não consegue alterar com segurança a configuração interna do Paper em runtime.
+- Consulte `/anticheat`, `/anticheat xray` ou `/anticheat xray <jogador>` (equipe autenticada).
+
 ## FastPing
 
 Cada destino usa `Nome|host|porta`. As sondagens são executadas fora da thread principal e medem conectividade TCP do host. Isso é diagnóstico e não redireciona conexões de jogadores; roteamento real exige um proxy/balanceador como Velocity.

@@ -164,6 +164,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     );
 
     final VisualEngine visuals = new VisualEngine(this);
+    XrayGuard xrayGuard;
     final AuthFlow authFlow = new AuthFlow(this);
     AuditLog auditLog;
     SkinManager skinManager;
@@ -242,6 +243,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         auditLog = new AuditLog(this);
         skinManager = new SkinManager(this);
         getServer().getPluginManager().registerEvents(this, this);
+        xrayGuard = new XrayGuard(this);
+        getServer().getPluginManager().registerEvents(xrayGuard, this);
         serverSystems = new ServerSystems(this);
         CommandRouter router = new CommandRouter(this);
         for (String name : getDescription().getCommands().keySet()) {
