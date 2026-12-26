@@ -1059,7 +1059,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
 
         int ping = Math.max(0, p.getPing());
-        long sampleWindow = ping >= 250 ? 1_300L : ping >= 150 ? 1_050L : 900L;
+        long sampleWindow = ping >= 450 ? 1_800L : ping >= 280 ? 1_550L : ping >= 150 ? 1_150L : 900L;
         long elapsed = now - state.sampleAt;
         if (elapsed >= sampleWindow) {
             double distance = state.sample.distance(to);
@@ -1071,7 +1071,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
             double speed = distance * 1000.0 / Math.max(1L, elapsed);
             PotionEffect speedEffect = p.getPotionEffect(PotionEffectType.SPEED);
-            double latencyAllowance = ping >= 250 ? 4.0 : ping >= 150 ? 2.0 : ping >= 100 ? 1.0 : 0.0;
+            double latencyAllowance = ping >= 450 ? 7.0 : ping >= 280 ? 5.5 : ping >= 150 ? 2.5 : ping >= 100 ? 1.0 : 0.0;
             double allowed = 9.0 + latencyAllowance + (speedEffect == null ? 0.0 : (speedEffect.getAmplifier() + 1) * 1.5);
             // Knockback can create a legitimate short burst; leave it to vanilla movement handling.
             if (speed > allowed && p.getVelocity().length() < 1.2)
