@@ -2370,10 +2370,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (input == null || input.isEmpty()) return "";
         VisualEngine.Palette palette = visuals.palette();
         StringBuilder out = new StringBuilder(input.length() + 24);
-        for (int i = 0; i < input.length(); i++) {
-            char ch = input.charAt(i);
-            if (ch == 167 && i + 1 < input.length()) {
-                char code = Character.toLowerCase(input.charAt(++i));
+        for (int i = 0; i < input.length();) {
+            int cp = input.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp == 167 && i < input.length()) {
+                char code = Character.toLowerCase(input.charAt(i++));
                 String mapped = switch (code) {
                     case '5', '4' -> palette.primary();
                     case 'd', 'c' -> palette.accent();
@@ -2385,7 +2386,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 out.append(mapped);
                 continue;
             }
-            out.append(stylize(String.valueOf(ch), font));
+            out.append(stylize(new String(Character.toChars(cp)), font));
         }
         return out.toString();
     }
