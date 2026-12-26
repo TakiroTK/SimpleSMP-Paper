@@ -11,6 +11,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
+import java.lang.management.ManagementFactory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -36,6 +37,7 @@ final class AutoChunkEngine implements Listener {
     private BukkitTask task;
     private boolean inFlight;
     private int worldCursor;
+    private long nextOnlineChunkAt;
 
     AutoChunkEngine(SimpleSmp plugin) {
         this.plugin = plugin;
@@ -77,7 +79,16 @@ final class AutoChunkEngine implements Listener {
         long used = runtime.totalMemory() - runtime.freeMemory();
         double memoryRatio = runtime.maxMemory() <= 0 ? 0.0 : (double) used / runtime.maxMemory();
         double minimumTps = plugin.getConfig().getDouble("performance.chunks.auto-pregen.minimum-tps", 19.0);
-        if (!Bukkit.getOnlinePlayers().isEmpty()) minimumTps = Math.max(minimumTps, 19.2);
+        boolean playersOnline = !Bukkit.getOnlinePlayers().isEmpty();
+        if (playersOnline) minimumTps = Math.max(minimumTps, 18.5);
+        if (playersOnline && System.currentTimeMillis() < nextOnlineChunkAt) return;
+        var osBean = ManagementFactory.getOperatingSystemMXBean();
+        if (osBean instanceof com.sun.management.OperatingSystemMXBean extended) {
+            double cpu = extended.getCpuLoad();
+            if (Double.isFinite(cpu) && cpu >= (playersOnline ? 0.78 : 0.88)) return;
+        }
+        if (plugin.performanceProfile != null
+                && (plugin.performanceProfile.equals("protected") || plugin.performanceProfile.equals("emergency"))) return;
         if (tps < minimumTps
                 || memoryRatio > plugin.getConfig().getDouble("performance.chunks.auto-pregen.maximum-memory-ratio", 0.86)) return;
 
@@ -157,6 +168,9 @@ final class AutoChunkEngine implements Listener {
 
     private void launch(World world, WorldProgress state, int x, int z, int index, boolean deferred) {
         inFlight = true;
+        if (!Bukkit.getOnlinePlayers().isEmpty())
+            nextOnlineChunkAt = System.currentTimeMillis() + Math.max(500L,
+                    plugin.getConfig().getLong("performance.chunks.auto-pregen.online-interval-ms", 1_500L));
         state.inFlightIndex = index;
         state.inFlightDeferred = deferred;
         world.getChunkAtAsync(x, z, true).whenComplete((chunk, failure) -> {
