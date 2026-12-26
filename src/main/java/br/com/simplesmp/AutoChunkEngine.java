@@ -44,7 +44,9 @@ final class AutoChunkEngine implements Listener {
     AutoChunkEngine(SimpleSmp plugin) {
         this.plugin = plugin;
         this.stateFile = new File(plugin.getDataFolder(), "frontier-state.yml");
-        this.stateData = YamlConfiguration.loadConfiguration(stateFile);
+        File previousState = new File(plugin.getDataFolder(), "chunk-prewarm.yml");
+        this.stateData = YamlConfiguration.loadConfiguration(
+                stateFile.isFile() ? stateFile : previousState);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
