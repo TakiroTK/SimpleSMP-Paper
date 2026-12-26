@@ -101,7 +101,7 @@ final class SkinManager {
         UUID targetId = target.getUniqueId();
         String targetName = target.getName();
         String requested = source;
-        styled(target, "§6Consultando perfil oficial de §f" + requested + "§6...");
+        if (notify) styled(target, "§6Consultando perfil oficial de §f" + requested + "§6...");
         java.util.concurrent.CompletableFuture.runAsync(() -> {
             try {
                 SkinData skin = resolve(requested);
@@ -156,6 +156,7 @@ final class SkinManager {
                 ? PlayerTextures.SkinModel.SLIM : PlayerTextures.SkinModel.CLASSIC;
         SkinData skin = new SkinData(uri.toURL(), model);
         cache.put(key, new CachedSkin(skin, System.currentTimeMillis()));
+        if (cache.size() > 512) cache.clear();
         return skin;
     }
 
