@@ -290,6 +290,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (hudTicker != null) hudTicker.cancel();
         restoreAdaptiveDefaults();
         saveData();
+        if (serverSystems != null) serverSystems.shutdown();
     }
 
     private void loadData() {
@@ -599,11 +600,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     boolean operatorBypass(Player p) {
         return p != null && p.isOp() && getConfig().getBoolean("security.operator-bypass.enabled", true);
-    }
-
-    /** OP bypass dedicated to Totem only; independent from the global staff bypass. */
-    boolean totemOperatorBypass(Player p) {
-        return p != null && p.isOp() && getConfig().getBoolean("items.totem.operator-bypass.enabled", true);
     }
 
     void lock(Player p) {
@@ -1587,7 +1583,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     int itemLimit(Material material) {
-        if (material == Material.TOTEM_OF_UNDYING) return Math.max(0, getConfig().getInt("items.limits.totem", 2));
         if (material == Material.MACE) return Math.max(0, getConfig().getInt("items.limits.mace", 1));
         return Integer.MAX_VALUE;
     }
@@ -1601,7 +1596,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     boolean wouldExceedItemLimit(Player player, Material material, int incoming) {
-        if (material == Material.TOTEM_OF_UNDYING && totemOperatorBypass(player)) return false;
         if (material == Material.MACE && operatorBypass(player)) return false;
         int limit = itemLimit(material);
         return limit != Integer.MAX_VALUE && countItem(player, material) + incoming > limit;
@@ -1619,8 +1613,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 inventory.setItem(slot, null);
                 continue;
             }
-            if ((material == Material.TOTEM_OF_UNDYING && totemOperatorBypass(player))
-                    || (material == Material.MACE && operatorBypass(player))) continue;
+            if (material == Material.TOTEM_OF_UNDYING || (material == Material.MACE && operatorBypass(player))) continue;
             int previous = counts.getOrDefault(material, 0);
             int limit = itemLimit(material);
             if (limit == Integer.MAX_VALUE) continue;

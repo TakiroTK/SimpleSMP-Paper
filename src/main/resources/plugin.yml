@@ -159,7 +159,7 @@ commands:
   shop: {aliases: [loja, market], description: Abrir loja}
   itemban: {aliases: [banitem], description: Banir ou liberar materiais, permission: simplesmp.staff}
   itemlimit: {description: Definir limite de totens e maças, permission: simplesmp.staff}
-  totemlimit: {aliases: [totems, tl], description: Gerenciar limite global e individual de totens, permission: simplesmp.staff}
+  totemlimit: {aliases: [totems, tl], description: Gerenciar TotemLimiter avançado, permission: simplesmp.staff}
   macelimit: {aliases: [macectrl, ml], description: Gerenciar limite global de Maces por jogador, permission: simplesmp.staff}
   mobclean: {description: Limpar mobs hostis, permission: simplesmp.staff}
   groundclean: {description: Limpar itens e projéteis do chão, permission: simplesmp.staff}
@@ -208,3 +208,7 @@ permissions:
   simplesmp.staff:
     description: Acesso aos comandos de equipe do SimpleSMP
     default: op
+
+  simplesmp.totem.bypass:
+    description: Ignorar exclusivamente o limite de Totem
+    default: false

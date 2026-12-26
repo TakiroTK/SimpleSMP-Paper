@@ -6,15 +6,20 @@ commands:
 items:
   totem:
     enabled: true
-    default-limit: 2
+    default-limit: 1
     # Bypass exclusivo de operadores para o limitador de Totem; não altera o limite de Mace.
     operator-bypass:
       enabled: true
+    mode: remove
+    creative-bypass: false
+    fx-enabled: true
+    check-period-ticks: 10
+    total-removed: 0
+    player-limits: {}
   mace:
     enabled: true
     server-limit: 3
   limits:
-    totem: 2
     mace: 1
   banned: []
 

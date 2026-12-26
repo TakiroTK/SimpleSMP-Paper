@@ -67,9 +67,9 @@ final class CommandRouter implements CommandExecutor {
                         nativeCommand(sender, name, args);
                 case "enchant" -> enchant(sender, args);
                 case "skin" -> { if (sender instanceof Player) authed(sender); plugin.skinManager.command(sender, args); }
-                case "totemlimit", "totems", "macelimit", "macectrl", "mobclean", "groundclean", "entityclean" ->
+                case "totemlimit", "totems", "tl", "macelimit", "macectrl", "mobclean", "groundclean", "entityclean" ->
                         plugin.serverSystems.execute(sender, switch (name) {
-                            case "totems" -> "totemlimit";
+                            case "totems", "tl" -> "totemlimit";
                             case "macectrl" -> "macelimit";
                             default -> name;
                         }, args);

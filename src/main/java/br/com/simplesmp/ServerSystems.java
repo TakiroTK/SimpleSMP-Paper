@@ -44,6 +44,7 @@ final class ServerSystems implements Listener {
     private final SimpleSmp plugin;
     private BukkitTask cleanupTask;
     private final AutoChunkEngine chunkEngine;
+    final TotemLimiter totemLimiter;
     private static final String OWNER_PATH = "items.mace.owners";
 
     ServerSystems(SimpleSmp plugin) {
@@ -51,13 +52,14 @@ final class ServerSystems implements Listener {
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         plugin.getConfig().addDefault("security.operator-bypass.enabled", true);
         plugin.getConfig().addDefault("items.totem.enabled", true);
-        plugin.getConfig().addDefault("items.totem.default-limit", 2);
+        plugin.getConfig().addDefault("items.totem.default-limit", 1);
         plugin.getConfig().addDefault("items.totem.operator-bypass.enabled", true);
         plugin.getConfig().addDefault("items.mace.enabled", true);
         plugin.getConfig().addDefault("items.mace.server-limit", 3);
         plugin.getConfig().addDefault("cleanup.interval-seconds", 600);
         plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
+        totemLimiter = new TotemLimiter(plugin);
         for (Player player : Bukkit.getOnlinePlayers()) reconcileMace(player);
         scheduleCleanup();
         chunkEngine = new AutoChunkEngine(plugin);
@@ -72,10 +74,7 @@ final class ServerSystems implements Listener {
         return plugin.operatorBypass(player); // Existing global OP bypass remains for other systems.
     }
 
-    private boolean totemBypass(Player player) {
-        return player != null && player.isOp()
-                && plugin.getConfig().getBoolean("items.totem.operator-bypass.enabled", true);
-    }
+    private boolean totemBypass(Player player) { return totemLimiter.bypasses(player); }
 
     private boolean staff(CommandSender sender) {
         if (!(sender.isOp() || sender.hasPermission("simplesmp.staff"))) return false;
@@ -125,85 +124,7 @@ final class ServerSystems implements Listener {
     }
 
     private void totemCommand(CommandSender sender, String[] args) {
-        if (args.length < 2 || args[1].equalsIgnoreCase("help")) {
-            sendStyled(sender, "§4§lSIMPLESMP §8» §cLIMITADOR DE TOTEM");
-            sendStyled(sender, "§c/totemlimit on|off §8— §fAtivar ou desativar o controle.");
-            sendStyled(sender, "§c/totemlimit status §8— §fVer estado e limites.");
-            sendStyled(sender, "§c/totemlimit set <n> §8— §fDefinir limite padrão por jogador.");
-            sendStyled(sender, "§c/totemlimit player <nick> <n> §8— §fDefinir limite individual.");
-            sendStyled(sender, "§c/totemlimit clear <nick> §8— §fRemover limite individual.");
-            sendStyled(sender, "§c/totemlimit bypass on|off|status §8— §fControlar bypass exclusivo de OP.");
-            sendStyled(sender, "§7Este bypass afeta somente Totens; não libera Maces nem itens banidos.");
-            sendStyled(sender, "§7Bypass de Totem separado do bypass global. Limites: 0–64.");
-            return;
-        }
-        switch (args[1].toLowerCase(Locale.ROOT)) {
-            case "bypass" -> {
-                if (sender instanceof Player player && !player.isOp())
-                    throw new IllegalArgumentException("Somente OP pode alterar o bypass exclusivo do Totem.");
-                if (args.length < 3 || args[2].equalsIgnoreCase("status")) {
-                    sendStyled(sender, "§6Bypass OP do Totem: "
-                            + (plugin.getConfig().getBoolean("items.totem.operator-bypass.enabled", true) ? "§aATIVADO" : "§cDESATIVADO"));
-                    sendStyled(sender, "§7Use /totemlimit bypass on|off.");
-                    return;
-                }
-                boolean enabled = switch (args[2].toLowerCase(Locale.ROOT)) {
-                    case "on", "ligar", "ativar" -> true;
-                    case "off", "desligar", "desativar" -> false;
-                    default -> throw new IllegalArgumentException("Use /totemlimit bypass on|off|status.");
-                };
-                plugin.getConfig().set("items.totem.operator-bypass.enabled", enabled);
-                plugin.saveConfig();
-                if (!enabled) for (Player online : Bukkit.getOnlinePlayers()) enforceTotems(online);
-                sendStyled(sender, "§6Bypass exclusivo do Totem para OP "
-                        + (enabled ? "§aATIVADO" : "§cDESATIVADO") + "§6.");
-                if (plugin.auditLog != null) plugin.auditLog.record("SECURITY", sender.getName(),
-                        "totem-op-bypass=" + (enabled ? "on" : "off"));
-            }
-            case "on", "off" -> {
-                boolean enabled = args[1].equalsIgnoreCase("on");
-                plugin.getConfig().set("items.totem.enabled", enabled);
-                plugin.saveConfig();
-                if (enabled) for (Player online : Bukkit.getOnlinePlayers()) enforceTotems(online);
-                sendStyled(sender, "§aLimitador de Totem " + (enabled ? "ativado." : "desativado."));
-            }
-            case "status" -> {
-                var section = plugin.getConfig().getConfigurationSection("items.totem.player-limits");
-                int overrides = section == null ? 0 : section.getKeys(false).size();
-                sendStyled(sender, "§6Totem: " + (plugin.getConfig().getBoolean("items.totem.enabled", true) ? "§aON" : "§cOFF")
-                        + " §7• padrão: " + plugin.getConfig().getInt("items.totem.default-limit", 2)
-                        + " §7• bypass OP: " + (plugin.getConfig().getBoolean("items.totem.operator-bypass.enabled", true) ? "§aON" : "§cOFF")
-                        + " §7• jogadores com limite individual: " + overrides);
-            }
-            case "set" -> {
-                requireArgs(args, 3, "/totemlimit set <quantidade>");
-                int limit = parseLimit(args[2], 0, 64);
-                plugin.getConfig().set("items.totem.default-limit", limit);
-                plugin.saveConfig();
-                for (Player online : Bukkit.getOnlinePlayers()) enforceTotems(online);
-                sendStyled(sender, "§aLimite global de Totem: " + limit + " por jogador.");
-            }
-            case "player" -> {
-                requireArgs(args, 4, "/totemlimit player <jogador> <quantidade>");
-                Player target = Bukkit.getPlayerExact(args[2]);
-                if (target == null) throw new IllegalArgumentException("Jogador precisa estar online para receber um limite individual.");
-                int limit = parseLimit(args[3], 0, 64);
-                plugin.getConfig().set("items.totem.player-limits." + target.getUniqueId(), limit);
-                plugin.saveConfig();
-                enforceTotems(target);
-                sendStyled(sender, "§aLimite individual de " + target.getName() + ": " + limit + " Totem(s).");
-            }
-            case "clear" -> {
-                requireArgs(args, 3, "/totemlimit clear <jogador>");
-                Player target = Bukkit.getPlayerExact(args[2]);
-                if (target == null) throw new IllegalArgumentException("Jogador precisa estar online.");
-                plugin.getConfig().set("items.totem.player-limits." + target.getUniqueId(), null);
-                plugin.saveConfig();
-                enforceTotems(target);
-                sendStyled(sender, "§aLimite individual removido para " + target.getName() + ".");
-            }
-            default -> throw new IllegalArgumentException("Use on, off, status, set, player ou clear.");
-        }
+        totemLimiter.execute(sender, java.util.Arrays.copyOfRange(args, 1, args.length));
     }
 
     private void maceCommand(CommandSender sender, String[] args) {
@@ -250,11 +171,7 @@ final class ServerSystems implements Listener {
         }
     }
 
-    private int totemLimit(Player player) {
-        String path = "items.totem.player-limits." + player.getUniqueId();
-        return Math.max(0, plugin.getConfig().getInt(path,
-                plugin.getConfig().getInt("items.totem.default-limit", 2)));
-    }
+    private int totemLimit(Player player) { return totemLimiter.limit(player); }
 
     private int count(Player player, Material material) {
         int count = 0;
@@ -271,20 +188,7 @@ final class ServerSystems implements Listener {
         }
     }
 
-    private void enforceTotems(Player player) {
-        if (totemBypass(player) || !plugin.getConfig().getBoolean("items.totem.enabled", true)) return;
-        int excess = count(player, Material.TOTEM_OF_UNDYING) - totemLimit(player);
-        if (excess <= 0) return;
-        for (int slot = player.getInventory().getSize() - 1; slot >= 0 && excess > 0; slot--) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (stack == null || stack.getType() != Material.TOTEM_OF_UNDYING) continue;
-            int remove = Math.min(excess, stack.getAmount());
-            if (remove == stack.getAmount()) player.getInventory().setItem(slot, null);
-            else stack.setAmount(stack.getAmount() - remove);
-            excess -= remove;
-        }
-        sendStyled(player, "§cSeu limite de Totem é " + totemLimit(player) + ".");
-    }
+    private void enforceTotems(Player player) { totemLimiter.enforce(player); }
 
     private Set<String> owners() {
         return new HashSet<>(plugin.getConfig().getStringList(OWNER_PATH));
@@ -463,6 +367,12 @@ final class ServerSystems implements Listener {
             }
         }
         return removed;
+    }
+
+    void shutdown() {
+        totemLimiter.shutdown();
+        if (cleanupTask != null) cleanupTask.cancel();
+        if (chunkEngine != null) chunkEngine.stop();
     }
 
     private void scheduleCleanup() {
