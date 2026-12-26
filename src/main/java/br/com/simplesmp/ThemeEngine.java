@@ -86,7 +86,7 @@ final class ThemeEngine {
         String raw = value.replace('&', '§');
         if (!raw.matches("(?i)§x(§[0-9a-f]){6}")) return fallback;
         StringBuilder hex = new StringBuilder(6);
-        for (int i = 2; i < raw.length(); i += 2) hex.append(raw.charAt(i));
+        for (int i = 2; i < raw.length(); i += 2) hex.append(raw.charAt(i + 1));
         try {
             int color = Integer.parseInt(hex.toString(), 16);
             return new int[]{(color >> 16) & 255, (color >> 8) & 255, color & 255};
