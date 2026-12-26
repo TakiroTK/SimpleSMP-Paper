@@ -214,7 +214,7 @@ final class ServerSystems implements Listener {
     }
 
     private boolean ownsMace(Player player) {
-        return owners().contains(player.getUniqueId().toString()) || count(player, Material.MACE) > 0;
+        return owners().contains(player.getUniqueId().toString());
     }
 
     private void reserveMace(Player player) {
