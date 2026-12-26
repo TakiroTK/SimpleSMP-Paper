@@ -204,7 +204,7 @@ final class SkinManager {
     }
 
     private void styled(CommandSender sender, String message) {
-        sender.sendMessage(plugin.visuals.component(plugin.stylizeLegacy(message)));
+        plugin.sendStyled(sender, message);
     }
 
     private static String safeMessage(Throwable error) {
