@@ -21,6 +21,7 @@ commands:
   log: {aliases: [logs, auditlog], description: Consultar logs por categoria e página, permission: simplesmp.staff}
   opbypass: {aliases: [opb], description: Ativar ou desativar bypass global de operador, permission: simplesmp.staff}
   nightvision: {aliases: [nv], description: Alternar visão noturna própria ou de jogador}
+  enchant: {aliases: [encantar], description: Aplicar qualquer encantamento e nível em qualquer item, permission: simplesmp.staff}
   skin: {aliases: [skins], description: Gerenciar skins oficiais do Minecraft}
   anticheat: {description: Ver estado do anti-cheat SimpleSMP, permission: simplesmp.staff}
   passe: {aliases: [convite], description: Gerar passe de evento, permission: simplesmp.staff}
