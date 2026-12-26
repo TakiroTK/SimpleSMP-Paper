@@ -27,6 +27,7 @@ performance:
       minimum-tps: 19.0
       maximum-memory-ratio: 0.86
       skip-player-radius-chunks: 8
+      online-interval-ms: 1500
   mobs:
     # Ajusta o spawn sem remover entidades já existentes.
     pressured-cap-scale: 0.75
