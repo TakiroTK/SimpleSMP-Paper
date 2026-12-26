@@ -11,9 +11,9 @@ commands:
   gmc: {description: Atalho para modo criativo}
   gma: {description: Atalho para modo aventura}
   gmsp: {description: Atalho para modo espectador}
-  give: {aliases: [i, itemgive], description: Comando nativo give com a sintaxe completa}
-  effect: {aliases: [eff, potion], description: Comando nativo effect}
-  clear: {aliases: [ci, clearinv], description: Comando nativo clear}
+  give: {aliases: [i, itemgive, g], description: Comando nativo give com a sintaxe completa}
+  effect: {aliases: [eff, potion, pe], description: Comando nativo effect}
+  clear: {aliases: [ci, clearinv, clearinventory], description: Comando nativo clear}
   kill: {aliases: [matar], description: Comando nativo kill}
   time: {aliases: [tempo], description: Comando nativo time}
   weather: {aliases: [clima], description: Comando nativo weather}
@@ -130,22 +130,22 @@ commands:
   som: {aliases: [sounds], description: Alternar sons de evento, permission: simplesmp.staff}
   setspawn: {description: Definir spawn, permission: simplesmp.staff}
   spawn: {description: Ir ao spawn}
-  sethome: {description: Definir uma home}
-  home: {description: Ir para uma home}
-  delhome: {description: Remover uma home}
+  sethome: {aliases: [sh], description: Definir uma home}
+  home: {aliases: [h], description: Ir para uma home}
+  delhome: {aliases: [dh], description: Remover uma home}
   homes: {description: Listar homes}
   setwarp: {description: Definir warp, permission: simplesmp.staff}
   warp: {description: Ir para warp}
   delwarp: {description: Remover warp, permission: simplesmp.staff}
   warps: {description: Listar warps}
-  tpa: {description: Pedir teleporte}
+  tpa: {aliases: [call], description: Pedir teleporte}
   tpahere: {description: Convidar jogador até você}
-  tpaccept: {aliases: [tpyes], description: Aceitar teleporte}
-  tpdeny: {aliases: [tpno], description: Recusar teleporte}
+  tpaccept: {aliases: [tpyes, tpac], description: Aceitar teleporte}
+  tpdeny: {aliases: [tpno, tpd], description: Recusar teleporte}
   back: {description: Voltar ao local anterior}
   msg: {aliases: [tell, w], description: Enviar mensagem privada}
   reply: {aliases: [r], description: Responder mensagem privada}
-  afk: {description: Ativar proteção AFK até se mover}
+  afk: {aliases: [away], description: Ativar proteção AFK até se mover}
   bounty: {aliases: [recompensa, bountyhunt], description: Colocar e aceitar recompensas em Rubis}
   ping: {description: Ver latência}
   fastping: {description: Testar latência TCP de destinos configurados, permission: simplesmp.staff}
@@ -154,22 +154,22 @@ commands:
   coords: {aliases: [compass], description: Ver coordenadas}
   stats: {aliases: [perfil], description: Ver estatísticas}
   report: {aliases: [denunciar], description: Denunciar jogador}
-  bal: {aliases: [money, saldo], description: Ver saldo}
-  pay: {aliases: [pagar], description: Transferir rubis}
+  bal: {aliases: [money, saldo, balance], description: Ver saldo}
+  pay: {aliases: [pagar, send], description: Transferir rubis}
   baltop: {description: Ranking de saldo}
   eco: {description: Administrar saldo, permission: simplesmp.staff}
-  shop: {aliases: [loja], description: Abrir loja}
+  shop: {aliases: [loja, market], description: Abrir loja}
   itemban: {aliases: [banitem], description: Banir ou liberar materiais, permission: simplesmp.staff}
   itemlimit: {description: Definir limite de totens e maças, permission: simplesmp.staff}
-  totemlimit: {aliases: [totems], description: Gerenciar limite global e individual de totens, permission: simplesmp.staff}
-  macelimit: {aliases: [macectrl], description: Gerenciar limite global de Maces por jogador, permission: simplesmp.staff}
+  totemlimit: {aliases: [totems, tl], description: Gerenciar limite global e individual de totens, permission: simplesmp.staff}
+  macelimit: {aliases: [macectrl, ml], description: Gerenciar limite global de Maces por jogador, permission: simplesmp.staff}
   mobclean: {description: Limpar mobs hostis, permission: simplesmp.staff}
   groundclean: {description: Limpar itens e projéteis do chão, permission: simplesmp.staff}
   entityclean: {description: Limpar mobs e entidades descartáveis, permission: simplesmp.staff}
   sell: {aliases: [vender], description: Vender item na mão}
-  sellall: {aliases: [vendertudo], description: Vender itens catalogados}
+  sellall: {aliases: [vendertudo, sa], description: Vender itens catalogados}
   rank: {aliases: [ranks], description: Ver rank}
-  rankup: {description: Evoluir rank}
+  rankup: {aliases: [ru], description: Evoluir rank}
   setrank: {description: Definir rank, permission: simplesmp.staff}
   nick: {aliases: [nickname], description: Personalizar seu nick no chat e TAB}
   tag: {aliases: [settag], description: Personalizar sua tag no chat e TAB}
