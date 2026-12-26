@@ -462,14 +462,14 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setFont(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/font <auto|smallcaps|serif|runic|clean>");
+        need(args, 1, "/font <auto|smallcaps|serif|runic|clean|bold|italic|double|mono>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (value.equals("auto")) {
             plugin.fontMode = "auto";
             plugin.updateAutomaticAppearance();
         } else {
-            if (!Set.of("smallcaps", "serif", "runic", "clean").contains(value))
-                throw new UserError("Fonte desconhecida. Use smallcaps, serif, runic, clean ou auto.");
+            if (!Set.of("smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono").contains(value))
+                throw new UserError("Fonte desconhecida. Use smallcaps, serif, runic, clean, bold, italic, double, mono ou auto.");
             plugin.font = value;
             plugin.fontMode = "manual";
         }
@@ -1512,7 +1512,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                         ? players : args[0].equalsIgnoreCase("banco") && args.length == 2 ? List.of("depositar", "sacar") : List.of();
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
             case "theme", "themes" -> List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice");
-            case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean");
+            case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             case "opbypass" -> List.of("on", "off", "status");
