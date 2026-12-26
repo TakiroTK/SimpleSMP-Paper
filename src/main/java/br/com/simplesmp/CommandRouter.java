@@ -363,8 +363,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.fontMode = "manual";
         }
         plugin.saveData();
-        Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
-        plugin.refreshOpenMenus();
+        plugin.refreshAppearance();
         sendStyled(sender, value.equals("auto")
             ? "§aTipografia automática PumpkinMC ativada."
             : "§aFonte Unicode SimpleSMP: §c" + plugin.font + "§a.");
@@ -917,8 +916,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             plugin.themeMode = "auto";
             plugin.updateAutomaticAppearance();
             plugin.saveData();
-            Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
-            plugin.refreshOpenMenus();
+            plugin.refreshAppearance();
             sendStyled(sender, "§aTema automático ativado; clima, dimensão e horário controlam a aparência.");
             return;
         }
