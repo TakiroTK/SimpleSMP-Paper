@@ -6,6 +6,79 @@ description: Suite SimpleSMP portada para Paper
 author: SimpleSMP
 commands:
   simplesmp: {aliases: [ss], description: Informações do SimpleSMP}
+  mc: {aliases: [vanilla, mcv, minecraft], description: Executar e consultar comandos nativos do Minecraft}
+  gms: {description: Atalho para modo sobrevivência}
+  gmc: {description: Atalho para modo criativo}
+  gma: {description: Atalho para modo aventura}
+  gmsp: {description: Atalho para modo espectador}
+  give: {aliases: [i, itemgive, g], description: Comando nativo give com a sintaxe completa}
+  effect: {aliases: [eff, potion, pe], description: Comando nativo effect}
+  clear: {aliases: [ci, clearinv, clearinventory], description: Comando nativo clear}
+  kill: {aliases: [matar], description: Comando nativo kill}
+  time: {aliases: [tempo], description: Comando nativo time}
+  weather: {aliases: [clima], description: Comando nativo weather}
+  gamerule: {aliases: [gr], description: Comando nativo gamerule}
+  summon: {aliases: [spawnmob], description: Comando nativo summon}
+  fill: {aliases: [preencher], description: Comando nativo fill}
+  clone: {aliases: [copiarblocos], description: Comando nativo clone}
+  setblock: {aliases: [setbloco], description: Comando nativo setblock}
+  locate: {aliases: [localizar], description: Comando nativo locate}
+  particle: {aliases: [particula], description: Comando nativo particle}
+  playsound: {aliases: [ps], description: Comando nativo playsound}
+  title: {aliases: [titulo], description: Comando nativo title}
+  tellraw: {aliases: [rawmsg], description: Comando nativo tellraw}
+  advancement: {description: Comando nativo advancement}
+  attribute: {description: Comando nativo attribute}
+  bossbar: {description: Comando nativo bossbar}
+  damage: {description: Comando nativo damage}
+  item: {description: Comando nativo item}
+  loot: {description: Comando nativo loot}
+  scoreboard: {aliases: [score], description: Comando nativo scoreboard}
+  team: {description: Comando nativo team}
+  worldborder: {aliases: [wb], description: Comando nativo worldborder}
+  experience: {aliases: [xp], description: Comando nativo experience}
+  forceload: {description: Comando nativo forceload}
+  recipe: {description: Comando nativo recipe}
+  ride: {description: Comando nativo ride}
+  spreadplayers: {description: Comando nativo spreadplayers}
+  spectate: {description: Comando nativo spectate}
+  spawnpoint: {description: Comando nativo spawnpoint}
+  setworldspawn: {description: Comando nativo setworldspawn}
+  difficulty: {aliases: [dif], description: Comando nativo difficulty}
+  seed: {description: Comando nativo seed}
+  list: {aliases: [online], description: Comando nativo list}
+  whitelist: {aliases: [wl], description: Comando nativo whitelist}
+  trigger: {description: Comando nativo trigger}
+  execute: {description: Comando nativo execute}
+  function: {description: Comando nativo function}
+  datapack: {description: Comando nativo datapack}
+  stopsound: {description: Comando nativo stopsound}
+  random: {description: Comando nativo random}
+  place: {description: Comando nativo place}
+  schedule: {description: Comando nativo schedule}
+  return: {description: Comando nativo return}
+  debug: {description: Comando nativo debug}
+  perf: {description: Comando nativo perf}
+  jfr: {description: Comando nativo jfr}
+  setidletimeout: {description: Comando nativo setidletimeout}
+  say: {aliases: [broadcastmsg], description: Comando nativo say}
+  me: {aliases: [action], description: Comando nativo me}
+  teammsg: {aliases: [tm], description: Comando nativo teammsg}
+  op: {aliases: [operator], description: Comando nativo op}
+  deop: {aliases: [deoperator], description: Comando nativo deop}
+  ban-ip: {aliases: [ipban], description: Comando nativo ban-ip}
+  pardon-ip: {aliases: [unbanip], description: Comando nativo pardon-ip}
+  save-all: {aliases: [save], description: Comando nativo save-all}
+  reload: {aliases: [rl], description: Comando nativo reload}
+  stop: {aliases: [shutdown], description: Comando nativo stop}
+  tick: {aliases: [ticks], description: Comando nativo tick}
+  transfer: {aliases: [connect], description: Comando nativo transfer}
+  rotate: {aliases: [rotation], description: Comando nativo rotate}
+  test: {aliases: [testcmd], description: Comando nativo test}
+  gm0: {description: Atalho para modo sobrevivência}
+  gm1: {description: Atalho para modo criativo}
+  gm2: {description: Atalho para modo aventura}
+  gm3: {description: Atalho para modo espectador}
   ajuda: {aliases: [help, cmds], description: Ajuda do servidor}
   staffajuda: {aliases: [ahelp], description: Ajuda da equipe, permission: simplesmp.staff}
   menu: {aliases: [hub], description: Central SimpleSMP}
@@ -18,6 +91,11 @@ commands:
   logout: {description: Bloquear sua sessão}
   opguard: {description: Gerenciar a lista de operadores confiáveis, permission: simplesmp.staff}
   seclog: {aliases: [securitylog], description: Ver auditoria, permission: simplesmp.staff}
+  log: {aliases: [logs, auditlog], description: Consultar logs por categoria e página, permission: simplesmp.staff}
+  opbypass: {aliases: [opb], description: Ativar ou desativar bypass global de operador, permission: simplesmp.staff}
+  nightvision: {aliases: [nv], description: Alternar visão noturna própria ou de jogador}
+  enchant: {aliases: [encantar], description: Aplicar qualquer encantamento e nível em qualquer item, permission: simplesmp.staff}
+  skin: {aliases: [skins], description: Gerenciar skins oficiais do Minecraft}
   anticheat: {description: Ver estado do anti-cheat SimpleSMP, permission: simplesmp.staff}
   passe: {aliases: [convite], description: Gerar passe de evento, permission: simplesmp.staff}
   evento: {aliases: [event], description: Gerenciar eventos}
@@ -52,43 +130,51 @@ commands:
   som: {aliases: [sounds], description: Alternar sons de evento, permission: simplesmp.staff}
   setspawn: {description: Definir spawn, permission: simplesmp.staff}
   spawn: {description: Ir ao spawn}
-  sethome: {description: Definir uma home}
-  home: {description: Ir para uma home}
-  delhome: {description: Remover uma home}
+  sethome: {aliases: [sh], description: Definir uma home}
+  home: {aliases: [h], description: Ir para uma home}
+  delhome: {aliases: [dh], description: Remover uma home}
   homes: {description: Listar homes}
   setwarp: {description: Definir warp, permission: simplesmp.staff}
   warp: {description: Ir para warp}
   delwarp: {description: Remover warp, permission: simplesmp.staff}
   warps: {description: Listar warps}
-  tpa: {description: Pedir teleporte}
+  tpa: {aliases: [call], description: Pedir teleporte}
   tpahere: {description: Convidar jogador até você}
-  tpaccept: {aliases: [tpyes], description: Aceitar teleporte}
-  tpdeny: {aliases: [tpno], description: Recusar teleporte}
+  tpaccept: {aliases: [tpyes, tpac], description: Aceitar teleporte}
+  tpdeny: {aliases: [tpno, tpd], description: Recusar teleporte}
   back: {description: Voltar ao local anterior}
   msg: {aliases: [tell, w], description: Enviar mensagem privada}
   reply: {aliases: [r], description: Responder mensagem privada}
-  afk: {description: Alternar status AFK}
+  afk: {aliases: [away], description: Ativar proteção AFK até se mover}
+  bounty: {aliases: [recompensa, bountyhunt], description: Colocar e aceitar recompensas em Rubis}
   ping: {description: Ver latência}
-  fastping: {description: Testar latência TCP de destinos configurados, permission: simplesmp.staff}
   resources: {description: Ver perfil adaptativo e consumo de recursos, permission: simplesmp.staff}
-  fastpingstatus: {description: Ver monitoramento FastPing contínuo, permission: simplesmp.staff}
   coords: {aliases: [compass], description: Ver coordenadas}
   stats: {aliases: [perfil], description: Ver estatísticas}
   report: {aliases: [denunciar], description: Denunciar jogador}
-  bal: {aliases: [money, saldo], description: Ver saldo}
-  pay: {aliases: [pagar], description: Transferir rubis}
+  bal: {aliases: [money, saldo, balance], description: Ver saldo}
+  pay: {aliases: [pagar, send], description: Transferir rubis}
   baltop: {description: Ranking de saldo}
   eco: {description: Administrar saldo, permission: simplesmp.staff}
-  shop: {aliases: [loja], description: Abrir loja}
+  shop: {aliases: [loja, market], description: Abrir loja}
+  itemban: {aliases: [banitem], description: Banir ou liberar materiais, permission: simplesmp.staff}
+  itemlimit: {description: Definir limite de totens e maças, permission: simplesmp.staff}
+  totemlimit: {aliases: [totemlimiter, totems, tl], description: Gerenciar TotemLimiter avançado, permission: simplesmp.staff}
+  macelimit: {aliases: [macectrl, ml], description: Gerenciar limite global de Maces por jogador, permission: simplesmp.staff}
+  mobclean: {description: Limpar mobs hostis, permission: simplesmp.staff}
+  groundclean: {description: Limpar itens e projéteis do chão, permission: simplesmp.staff}
+  entityclean: {description: Limpar mobs e entidades descartáveis, permission: simplesmp.staff}
   sell: {aliases: [vender], description: Vender item na mão}
-  sellall: {aliases: [vendertudo], description: Vender itens catalogados}
+  sellall: {aliases: [vendertudo, sa], description: Vender itens catalogados}
   rank: {aliases: [ranks], description: Ver rank}
-  rankup: {description: Evoluir rank}
+  rankup: {aliases: [ru], description: Evoluir rank}
   setrank: {description: Definir rank, permission: simplesmp.staff}
+  nick: {aliases: [nickname], description: Personalizar seu nick no chat e TAB}
+  tag: {aliases: [settag], description: Personalizar sua tag no chat e TAB}
   kit: {aliases: [kits], description: Usar kit}
-  theme: {aliases: [tema], description: Definir tema visual automático ou manual, permission: simplesmp.staff}
+  theme: {aliases: [tema], description: Definir paleta RGB SimpleSMP automática ou manual, permission: simplesmp.staff}
   themes: {aliases: [temas], description: Selecionar tema, permission: simplesmp.staff}
-  font: {aliases: [fonte], description: Definir fonte automática ou manual, permission: simplesmp.staff}
+  font: {aliases: [fonte], description: Selecionar tipografia Unicode SimpleSMP, permission: simplesmp.staff}
   logo: {aliases: [tablogo], description: Definir logo da lista, permission: simplesmp.staff}
   hud: {description: Alternar HUD}
   day: {description: Definir dia em todos os mundos, permission: simplesmp.staff}
@@ -122,3 +208,7 @@ permissions:
   simplesmp.staff:
     description: Acesso aos comandos de equipe do SimpleSMP
     default: op
+
+  simplesmp.totem.bypass:
+    description: Ignorar exclusivamente o limite de Totem
+    default: false

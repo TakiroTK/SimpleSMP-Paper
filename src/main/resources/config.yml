@@ -1,68 +1,102 @@
-network:
-  fastping:
+commands:
+  enchant:
+    # Níveis inseguros são limitados pela configuração, pela API e pelo cliente.
+    max-level: 32767
+
+items:
+  totem:
     enabled: true
-    timeout-ms: 1000
-    interval-seconds: 60
-    # Formato: Nome|host|porta. Configure apenas servidores sob sua administração.
-    targets: []
+    default-limit: 1
+    # Bypass exclusivo de operadores para o limitador de Totem; não altera o limite de Mace.
+    operator-bypass:
+      enabled: true
+    mode: remove
+    creative-bypass: false
+    fx-enabled: true
+    check-period-ticks: 10
+    total-removed: 0
+    player-limits: {}
+  mace:
+    enabled: true
+    server-limit: 3
+  limits:
+    mace: 1
+  banned: []
+
 performance:
   adaptive:
     enabled: true
-  # Usado somente quando o modo adaptativo estiver desativado.
-  hud-refresh-ms: 2000
+  hud-refresh-ms: 500
+  chunks:
+    # Distâncias caem temporariamente durante picos e retornam ao normal depois.
+    minimum-view-distance: 5
+    minimum-simulation-distance: 3
+    # SimpleSMP Frontier: preparação gradual e retomável dos mundos.
+    frontier:
+      enabled: true
+      radius: 64
+      safe-distance: 8
+      minimum-tps: 19.2
+      maximum-memory: 0.82
+      online-delay-ms: 5000
+  mobs:
+    # Ajusta o spawn sem remover entidades já existentes.
+    pressured-cap-scale: 0.75
+    critical-cap-scale: 0.50
+    pressured-interval-scale: 1.5
+    critical-interval-scale: 2.5
 
-# Núcleo visual central do SimpleSMP 1.2.0-1.
+
+# Identidade visual nativa e original SimpleSMP.
+# Não usa resource pack, textura, download externo ou fonte bitmap.
 visual:
   custom:
-    primary: "&5"
-    accent: "&d"
+    primary: "&4"
+    accent: "&c"
     highlight: "&6"
     text: "&f"
     muted: "&8"
 
-  fonts:
-    # Fontes bitmap reais exigem resource pack aceito pelo cliente.
-    resource-pack-url: ""
-    # Configure com HTTPS público apontando para o proxy reverso do servidor interno.
-    # Rotas geradas: /simplesmp/resourcepack/26.1.zip até 26.4.zip
-    server:
-      enabled: true
-      bind-address: "0.0.0.0"
-      port: 8765
-      public-base-url: "auto"
-    required: true
-    pack-format: 84
+  # Temas customizados adicionais podem ser declarados aqui.
+  # Temas nativos SimpleSMP usam paletas RGB e gradientes próprios:
+  # obsidian, scarlet, gold, amethyst, ash.
+  themes: {}
 
-  # Cada chave é um tema selecionável com /theme <nome>.
-  # Os SVGs de referência correspondentes ficam empacotados em /simplesmp/assets/.
-  themes:
-    pumpkin:
-      primary: "&5"
-      accent: "&d"
-      highlight: "&c"
-      text: "&f"
-      muted: "&8"
-    scarlet:
-      primary: "&4"
-      accent: "&c"
-      highlight: "&d"
-      text: "&f"
-      muted: "&8"
-    royal:
-      primary: "&5"
-      accent: "&d"
-      highlight: "&6"
-      text: "&f"
-      muted: "&8"
-    cyber:
-      primary: "&1"
-      accent: "&b"
-      highlight: "&d"
-      text: "&f"
-      muted: "&8"
-    fantasy:
-      primary: "&6"
-      accent: "&e"
-      highlight: "&d"
-      text: "&f"
-      muted: "&8"
+  icons:
+    enabled: true
+
+# Progressão de combate: recompensas por eliminações legítimas.
+progression:
+  rewards:
+    pvp:
+      rubis: 80
+      xp: 250
+      anti-farm-cooldown-seconds: 1800
+    mobs:
+      ender_dragon: { rubis: 350, xp: 1200 }
+      warden: { rubis: 180, xp: 650 }
+      wither: { rubis: 150, xp: 500 }
+      elder_guardian: { rubis: 65, xp: 220 }
+      ravager: { rubis: 35, xp: 120 }
+      evoker: { rubis: 25, xp: 90 }
+      piglin_brute: { rubis: 15, xp: 55 }
+      vindicator: { rubis: 12, xp: 45 }
+      breeze: { rubis: 12, xp: 40 }
+      guardian: { rubis: 6, xp: 20 }
+      hoglin: { rubis: 8, xp: 28 }
+      zoglin: { rubis: 8, xp: 28 }
+
+# SimpleSMP AFK: ativação automática após cinco minutos sem atividade real.
+afk:
+  auto-after-seconds: 300
+
+
+# XrayGuard: telemetria conservadora, sem punições automáticas.
+anticheat:
+  xray:
+    enabled: true
+    minimum-stone-blocks: 64
+    minimum-ores: 10
+    concealed-ratio: 0.85
+    alert-cooldown-seconds: 600
+    window-seconds: 600

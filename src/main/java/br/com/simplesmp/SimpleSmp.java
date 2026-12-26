@@ -4,12 +4,14 @@ import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.BanList;
+import org.bukkit.attribute.Attribute;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -17,8 +19,13 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.SpawnCategory;
+import java.lang.management.ManagementFactory;
+import java.util.EnumMap;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -27,28 +34,39 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.Particle;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryMoveItemEvent;
+import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerResourcePackStatusEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 import java.io.File;
 import java.io.IOException;
@@ -67,6 +85,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import javax.crypto.Mac;
@@ -80,36 +99,48 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     static final int PASSWORD_ITERATIONS = 210_000;
     static final int MAX_PASSWORD_ITERATIONS = 500_000;
     static final String[] RANKS = {"Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real"};
-    static final long[] RANK_XP = {0, 180, 550, 1_300, 2_800, 5_500, 11_000};
-    static final long[] RANK_COST = {0, 1_200, 3_500, 8_000, 15_000, 28_000, 50_000};
-    static final long[] RANK_BONUS = {0, 250, 600, 1_200, 2_200, 4_000, 7_500};
-    static final double[] RANK_MULTIPLIER = {1, 1.15, 1.35, 1.6, 2, 2.5, 3};
+    // XP acumulado necessário para cada patente: o último rank é uma meta de longo prazo.
+    static final long[] RANK_XP = {0, 10_000, 35_000, 90_000, 200_000, 450_000, 900_000};
+    static final long[] RANK_COST = {0, 8_000, 25_000, 65_000, 150_000, 320_000, 650_000};
+    static final long[] RANK_BONUS = {0, 100, 250, 500, 900, 1_500, 2_500};
+    // Multiplicador de venda moderado; evita inflação de Rubis nos ranks altos.
+    static final double[] RANK_MULTIPLIER = {1.00, 1.03, 1.06, 1.10, 1.15, 1.20, 1.25};
+    // Bônus cumulativo de vida: Coroa Real chega exatamente a 40 HP (duas barras).
+    static final double[] RANK_EXTRA_HEALTH = {0, 2, 4, 6, 8, 10, 20};
     static final int[] RANK_HOMES = {2, 3, 5, 7, 10, 14, 20};
     static final String[][] OFFERS = {
-            {"COOKED_BEEF", "32", "150", "75", "Bife Assado (32x)"},
-            {"GOLDEN_APPLE", "4", "600", "280", "Maçã Dourada (4x)"},
-            {"ENCHANTED_GOLDEN_APPLE", "1", "3500", "1600", "Maçã Encantada"},
-            {"WHEAT", "32", "120", "75", "Trigo (32x)"},
-            {"CARROT", "32", "120", "75", "Cenoura (32x)"},
-            {"NETHER_WART", "32", "320", "180", "Fungo do Nether (32x)"},
-            {"OAK_LOG", "64", "200", "100", "Carvalho (64x)"},
-            {"IRON_INGOT", "16", "400", "220", "Ferro (16x)"},
-            {"GOLD_INGOT", "16", "550", "300", "Ouro (16x)"},
-            {"DIAMOND_BLOCK", "2", "3200", "1700", "Bloco Diamante (2x)"},
-            {"NETHERITE_INGOT", "2", "5500", "2800", "Netherite (2x)"},
-            {"EMERALD", "16", "1200", "650", "Esmeralda (16x)"},
-            {"ENDER_PEARL", "16", "750", "320", "Pérola do Fim (16x)"},
-            {"OBSIDIAN", "32", "600", "280", "Obsidiana (32x)"},
-            {"NETHERITE_SWORD", "1", "6500", "3000", "Espada de Netherite"},
-            {"NETHERITE_PICKAXE", "1", "6800", "3200", "Picareta de Netherite"},
-            {"TRIDENT", "1", "7500", "3400", "Tridente"},
-            {"ELYTRA", "1", "12000", "5500", "Élitros"},
-            {"FIREWORK_ROCKET", "32", "450", "180", "Foguetes (32x)"},
-            {"SHULKER_BOX", "1", "4000", "1800", "Shulker Box"},
-            {"TOTEM_OF_UNDYING", "1", "3800", "1600", "Totem"},
-            {"BEACON", "1", "15000", "7000", "Beacon"},
-            {"EXPERIENCE_BOTTLE", "32", "900", "350", "Frascos XP (32x)"}
+            {"COOKED_BEEF", "32", "240", "75", "Bife Assado (32x)"},
+            {"GOLDEN_APPLE", "4", "960", "280", "Maçã Dourada (4x)"},
+            {"ENCHANTED_GOLDEN_APPLE", "1", "5600", "1600", "Maçã Encantada"},
+            {"WHEAT", "32", "200", "75", "Trigo (32x)"},
+            {"CARROT", "32", "200", "75", "Cenoura (32x)"},
+            {"NETHER_WART", "32", "520", "180", "Fungo do Nether (32x)"},
+            {"OAK_LOG", "64", "320", "100", "Carvalho (64x)"},
+            {"IRON_INGOT", "16", "640", "220", "Ferro (16x)"},
+            {"GOLD_INGOT", "16", "880", "300", "Ouro (16x)"},
+            {"DIAMOND_BLOCK", "2", "5200", "1700", "Bloco Diamante (2x)"},
+            {"NETHERITE_INGOT", "2", "8800", "2800", "Netherite (2x)"},
+            {"EMERALD", "16", "1900", "650", "Esmeralda (16x)"},
+            {"ENDER_PEARL", "16", "1200", "320", "Pérola do Fim (16x)"},
+            {"OBSIDIAN", "32", "960", "280", "Obsidiana (32x)"},
+            {"NETHERITE_SWORD", "1", "10400", "3000", "Espada de Netherite"},
+            {"NETHERITE_PICKAXE", "1", "10900", "3200", "Picareta de Netherite"},
+            {"TRIDENT", "1", "12000", "3400", "Tridente"},
+            {"ELYTRA", "1", "19200", "5500", "Élitros"},
+            {"FIREWORK_ROCKET", "32", "720", "180", "Foguetes (32x)"},
+            {"SHULKER_BOX", "1", "6400", "1800", "Shulker Box"},
+            {"TOTEM_OF_UNDYING", "1", "6100", "1600", "Totem"},
+            {"BEACON", "1", "24000", "7000", "Beacon"},
+            {"EXPERIENCE_BOTTLE", "32", "1450", "350", "Frascos XP (32x)"}
     };
+    static {
+        // Economy rebalance: higher purchase prices and a smaller sell-price increase.
+        for (String[] offer : OFFERS) {
+            offer[2] = Long.toString(Math.round(Long.parseLong(offer[2]) * 1.60));
+            offer[3] = Long.toString(Math.round(Long.parseLong(offer[3]) * 1.15));
+        }
+    }
+
     static final int[] OFFER_SLOTS = {
             10, 11, 12, 13, 14, 15, 16,
             19, 20, 21, 22, 23, 24, 25,
@@ -133,9 +164,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     );
 
     final VisualEngine visuals = new VisualEngine(this);
+    XrayGuard xrayGuard;
     final AuthFlow authFlow = new AuthFlow(this);
+    AuditLog auditLog;
+    SkinManager skinManager;
+    ServerSystems serverSystems;
     ConfigCache configCache;
-    ResourcePackServer resourcePackServer;
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
     final Set<UUID> passwordVerified = new HashSet<>();
@@ -166,19 +200,22 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String passSecret;
     Location spawn;
     Location eventSpawn;
-    String theme = "crimson";
-    String font = "bitmap";
+    String theme = "obsidian";
+    String font = "smallcaps";
     String themeMode = "auto";
     String fontMode = "auto";
     long nextThemeCheck;
     long nextHudRefresh;
     long nextAdaptiveCheck;
     long nextTransientCleanup;
-    volatile String fastPingBestTarget = "";
-    volatile long fastPingBestMs = -1L;
-    volatile long fastPingLastCheck;
     long hudRefreshIntervalMs = 2_000L;
     String performanceProfile = "balanced";
+    double performanceCpuLoad = -1.0;
+    double performanceMemoryRatio;
+    final Map<UUID, WorldPerformanceBaseline> performanceWorldDefaults = new HashMap<>();
+    final Map<UUID, Long> lastActivityAt = new HashMap<>();
+    final Map<String, Long> pvpRewardCooldowns = new HashMap<>();
+    final Map<UUID, BountyContract> bounties = new HashMap<>();
     String logo = "simple";
     boolean maintenance;
     boolean chatLocked;
@@ -195,6 +232,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String eventPhase;
     long eventMultiplier;
     BukkitTask ticker;
+    BukkitTask hudTicker;
 
     @Override
     public void onEnable() {
@@ -202,50 +240,76 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         dataFile = new File(getDataFolder(), "data.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
         loadData();
+        auditLog = new AuditLog(this);
+        skinManager = new SkinManager(this);
         getServer().getPluginManager().registerEvents(this, this);
+        serverSystems = new ServerSystems(this);
         CommandRouter router = new CommandRouter(this);
         for (String name : getDescription().getCommands().keySet()) {
-            if (getCommand(name) != null) {
-                getCommand(name).setExecutor(router);
-                getCommand(name).setTabCompleter(router);
+            var command = getCommand(name);
+            if (command != null) {
+                command.setExecutor(router);
+                command.setTabCompleter(router);
             }
         }
         saveDefaultConfig();
-        migrateResourcePackConfig();
+        configureXrayDefaults();
+        xrayGuard = new XrayGuard(this);
+        getServer().getPluginManager().registerEvents(xrayGuard, this);
+        PaperAntiXrayInstaller.apply(this);
+        migrateProgressionConfig();
         configCache = new ConfigCache(this);
-        resourcePackServer = new ResourcePackServer(this);
-        resourcePackServer.start();
-        startFastPingMonitor();
+        captureAdaptiveDefaults();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
+        hudTicker = Bukkit.getScheduler().runTaskTimer(this, this::refreshHudFrame, 10L, 10L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
     }
 
-    private void migrateResourcePackConfig() {
-        var config = getConfig();
-        boolean changed = false;
-        String bind = config.getString("visual.fonts.server.bind-address", "");
-        if (bind.isBlank() || bind.equals("127.0.0.1") || bind.equalsIgnoreCase("localhost")) {
-            config.set("visual.fonts.server.bind-address", "0.0.0.0");
-            changed = true;
-        }
-        String publicUrl = config.getString("visual.fonts.server.public-base-url", "");
-        if (publicUrl.isBlank() || publicUrl.startsWith("http://127.0.0.1") || publicUrl.startsWith("https://127.0.0.1")) {
-            config.set("visual.fonts.server.public-base-url", "auto");
-            changed = true;
-        }
-        config.set("visual.fonts.server.enabled", true);
-        config.set("visual.fonts.required", true);
-        if (changed) {
-            saveConfig();
-            getLogger().info("Configuração do resource pack migrada automaticamente para hospedagem pública.");
-        }
+    /** Adds recommended Xray defaults to existing installations without overriding administrator choices. */
+    private void configureXrayDefaults() {
+        getConfig().addDefault("anticheat.xray.enabled", true);
+        getConfig().addDefault("anticheat.xray.minimum-stone-blocks", 64);
+        getConfig().addDefault("anticheat.xray.minimum-ores", 10);
+        getConfig().addDefault("anticheat.xray.concealed-ratio", 0.85);
+        getConfig().addDefault("anticheat.xray.alert-cooldown-seconds", 600);
+        getConfig().addDefault("anticheat.xray.window-seconds", 600);
+        getConfig().options().copyDefaults(true);
+        saveConfig();
     }
+
+    /** One-time migration so existing servers receive the rebalance instead of retaining old payout values. */
+    private void migrateProgressionConfig() {
+        int version = getConfig().getInt("progression.balance-version", 0);
+        if (version >= 2) return;
+        getConfig().set("progression.balance-version", 2);
+        getConfig().set("progression.rewards.pvp.rubis", 80);
+        getConfig().set("progression.rewards.pvp.xp", 250);
+        getConfig().set("progression.rewards.pvp.anti-farm-cooldown-seconds", 1800);
+        String[][] rewards = {
+                {"ender_dragon", "350", "1200"}, {"warden", "180", "650"},
+                {"wither", "150", "500"}, {"elder_guardian", "65", "220"},
+                {"ravager", "35", "120"}, {"evoker", "25", "90"},
+                {"piglin_brute", "15", "55"}, {"vindicator", "12", "45"},
+                {"breeze", "12", "40"}, {"guardian", "6", "20"},
+                {"hoglin", "8", "28"}, {"zoglin", "8", "28"}
+        };
+        for (String[] reward : rewards) {
+            String root = "progression.rewards.mobs." + reward[0];
+            getConfig().set(root + ".rubis", Long.parseLong(reward[1]));
+            getConfig().set(root + ".xp", Long.parseLong(reward[2]));
+        }
+        saveConfig();
+        getLogger().info("Progressão econômica migrada para o balanceamento v2.");
+    }
+
     @Override
     public void onDisable() {
         if (ticker != null) ticker.cancel();
-        if (resourcePackServer != null) resourcePackServer.close();
+        if (hudTicker != null) hudTicker.cancel();
+        restoreAdaptiveDefaults();
         saveData();
+        if (serverSystems != null) serverSystems.shutdown();
     }
 
     private void loadData() {
@@ -269,6 +333,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     PlayerProfile p = new PlayerProfile();
                     p.balance = s.getLong("balance", 500);
                     p.rank = s.getString("rank", "Viajante");
+                    p.customNick = s.getString("custom-nick");
+                    p.customTag = s.getString("custom-tag");
+                    p.skinSource = s.getString("skin-source");
                     p.xp = s.getLong("xp");
                     p.kills = s.getInt("kills");
                     p.deaths = s.getInt("deaths");
@@ -322,6 +389,29 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             Location loc = readLocation(ws.getConfigurationSection(key));
             if (loc != null) warps.put(key.toLowerCase(Locale.ROOT), loc);
         }
+        ConfigurationSection bs = data.getConfigurationSection("bounties");
+        if (bs != null) for (String key : bs.getKeys(false)) {
+            try {
+                UUID target = UUID.fromString(key);
+                ConfigurationSection section = bs.getConfigurationSection(key);
+                if (section == null) continue;
+                long amount = section.getLong("amount", 0L);
+                if (amount <= 0L) continue;
+                String hunterRaw = section.getString("hunter");
+                UUID hunter = hunterRaw == null || hunterRaw.isBlank() ? null : UUID.fromString(hunterRaw);
+                bounties.put(target, new BountyContract(amount, hunter));
+            } catch (IllegalArgumentException ex) {
+                getLogger().warning("Ignorando recompensa com UUID inválido: " + key);
+            }
+        }
+        ConfigurationSection pvpCooldowns = data.getConfigurationSection("pvp-reward-cooldowns");
+        if (pvpCooldowns != null) {
+            long now = System.currentTimeMillis();
+            for (String key : pvpCooldowns.getKeys(false)) {
+                long expires = pvpCooldowns.getLong(key, 0L);
+                if (expires > now) pvpRewardCooldowns.put(key, expires);
+            }
+        }
         ConfigurationSection gs = data.getConfigurationSection("guilds");
         if (gs != null) for (String key : gs.getKeys(false)) {
             ConfigurationSection sec = gs.getConfigurationSection(key);
@@ -342,14 +432,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             g.rivals.addAll(sec.getStringList("rivals"));
             guilds.put(key, g);
         }
-        theme = data.getString("settings.theme", "crimson");
+        theme = data.getString("settings.theme", "obsidian");
         themeMode = data.getString("settings.theme-mode", "auto");
         if (!Set.of("auto", "manual").contains(themeMode)) themeMode = "auto";
-        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "crimson";
-        font = data.getString("settings.font", "pixel");
+        if (theme == null || !theme.matches("[a-z0-9_-]{1,24}")) theme = "obsidian";
+        font = data.getString("settings.font", "smallcaps");
         fontMode = data.getString("settings.font-mode", "auto");
         if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";
-        if (!Set.of("pixel", "custom", "elegant", "techno", "mono", "clean", "normal", "smallcaps", "bold", "italic", "runic", "monospace", "serif").contains(font)) font = "pixel";
+        if (!Set.of("smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono").contains(font)) font = "smallcaps";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
         chatLocked = data.getBoolean("settings.chat-locked");
@@ -368,11 +458,15 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         out.set("security.pass-secret", passSecret);
         out.set("security.auth-version", 2);
         out.set("security.trusted-ops", trustedOperators.stream().map(UUID::toString).toList());
+        pvpRewardCooldowns.forEach((key, expires) -> out.set("pvp-reward-cooldowns." + key, expires));
         for (Map.Entry<UUID, PlayerProfile> entry : profiles.entrySet()) {
             String root = "profiles." + entry.getKey();
             PlayerProfile p = entry.getValue();
             out.set(root + ".balance", p.balance);
             out.set(root + ".rank", p.rank);
+            out.set(root + ".custom-nick", p.customNick);
+            out.set(root + ".custom-tag", p.customTag);
+            out.set(root + ".skin-source", p.skinSource);
             out.set(root + ".xp", p.xp);
             out.set(root + ".kills", p.kills);
             out.set(root + ".deaths", p.deaths);
@@ -401,6 +495,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         writeLocation(out, "spawn", spawn);
         writeLocation(out, "event-spawn", eventSpawn);
         warps.forEach((name, loc) -> writeLocation(out, "warps." + name, loc));
+        bounties.forEach((target, bounty) -> {
+            String root = "bounties." + target;
+            out.set(root + ".amount", bounty.amount);
+            out.set(root + ".hunter", bounty.hunter == null ? null : bounty.hunter.toString());
+        });
         guilds.forEach((key, g) -> {
             String root = "guilds." + key;
             out.set(root + ".name", g.name);
@@ -474,16 +573,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (Bukkit.getWorlds().isEmpty()) return false;
             World world = Bukkit.getWorlds().get(0);
             long time = Math.floorMod(world.getTime(), 24_000L);
-            if (world.getEnvironment() == World.Environment.NETHER) theme = "crimson";
+            if (world.getEnvironment() == World.Environment.NETHER) theme = "scarlet";
             else if (world.getEnvironment() == World.Environment.THE_END) theme = "amethyst";
-            else if (world.isThundering()) theme = "midnight";
-            else if (world.hasStorm()) theme = "ocean";
+            else if (world.isThundering()) theme = "ash";
+            else if (world.hasStorm()) theme = "scarlet";
             else if (time >= 13_000L && time < 23_000L) theme = "obsidian";
             else if (time >= 23_000L || time < 1_000L || (time >= 11_000L && time < 13_000L)) theme = "gold";
-            else theme = "forest";
+            else theme = "obsidian";
         }
         if ("auto".equals(fontMode)) {
-            font = "bitmap";
+            font = "smallcaps";
         }
         return !previousTheme.equals(theme) || !previousFont.equals(font);
     }
@@ -491,12 +590,39 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     String prefix() { return visuals.palette().muted() + visuals.symbol(0) + " " + gradientLegacy(stylize("SimpleSMP", font), theme) + " " + visuals.symbol(1) + " §f"; }
 
     PlayerProfile profile(Player player) { return profiles.computeIfAbsent(player.getUniqueId(), ignored -> new PlayerProfile()); }
+    String displayNick(Player player) {
+        String nick = profile(player).customNick;
+        return nick == null || nick.isBlank() ? player.getName() : nick;
+    }
+    String displayTag(Player player) {
+        String tag = profile(player).customTag;
+        if (tag == null || tag.isBlank()) return "";
+        VisualEngine.Palette palette = visuals.palette();
+        return palette.muted() + "[" + palette.accent() + stylize(tag, font) + palette.muted() + "] ";
+    }
+    String tabName(Player player) {
+        if (!isAuthed(player) || profile(player).vanished) return "";
+        String role = player.hasPermission("simplesmp.staff") ? "§c✦ " : "";
+        return rankTagLegacy(profile(player).rank) + " §8│ " + displayTag(player) + role
+                + (player.hasPermission("simplesmp.staff") ? "§6" : "§f") + stylize(displayNick(player), font);
+    }
+    void refreshPlayerListName(Player player) {
+        // playerListName sends a player-info update; never send it for a vanished player,
+        // because it can re-add the player (and its ping icon) after unlistPlayer().
+        if (profile(player).vanished) return;
+        if (!isAuthed(player)) { player.playerListName(visuals.component(" ")); return; }
+        player.playerListName(visuals.component(tabName(player)));
+    }
     PlayerProfile profile(UUID id) { return profiles.computeIfAbsent(id, ignored -> new PlayerProfile()); }
-    boolean isAuthed(Player p) { return authFlow.authenticated(p) && (resourcePackServer == null || resourcePackServer.isReady(p)); }
-    boolean staffVerified(Player p) { return p.hasPermission("simplesmp.staff") && verifiedStaff.contains(p.getUniqueId()); }
+    boolean isAuthed(Player p) { return authFlow.authenticated(p); }
+    boolean staffVerified(Player p) { return (p.isOp() || p.hasPermission("simplesmp.staff")) && verifiedStaff.contains(p.getUniqueId()); }
+
+    boolean operatorBypass(Player p) {
+        return p != null && p.isOp() && getConfig().getBoolean("security.operator-bypass.enabled", true);
+    }
 
     void lock(Player p) {
-        p.setPlayerListName(" ");
+        p.playerListName(visuals.component(" "));
         p.setPlayerListHeader(themeFrameColor() + "\n✦ ◈ ❖  " + gradientLegacy(stylize("SIMPLESMP", font), theme) + "  ❖ ◈ ✦\n"
                 + themeFrameColor() + stylize("ACESSO PROTEGIDO • AUTENTICAÇÃO", font));
         p.setPlayerListFooter(themeFrameColor() + "\n" + stylize("Sua conta está protegida", font) + "\n§7Conclua o login para jogar.");
@@ -504,32 +630,60 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.setGameMode(GameMode.ADVENTURE);
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 1_000_000, 1, false, false, false));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 1_000_000, 127, false, false, false));
-        String stageTheme = p.hasPermission("simplesmp.staff") ? "§c" : themeFrameColor();
-        p.sendTitle(stageTheme + "✦ " + gradientLegacy(stylize("SIMPLESMP", font), theme) + " ✦", stageTheme + stylize(authPrompt(p), font), 0, 40, 0);
-        p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7• AUTENTICAÇÃO OBRIGATÓRIA");
+        p.sendTitle(stylizeLegacy("§6✦ SIMPLESMP ✦"), stylizeLegacy("§6" + authPrompt(p)), 0, 40, 0);
+        p.sendActionBar(stylizeLegacy("§6🔒 §8› " + authPrompt(p) + " §7• AUTENTICAÇÃO OBRIGATÓRIA"));
     }
 
     String authPrompt(Player p) { return authFlow.prompt(p); }
 
     void unlock(Player p) {
         authenticated.add(p.getUniqueId());
-        p.setPlayerListName(null);
+        refreshPlayerListName(p);
         loginStarted.remove(p.getUniqueId());
         lockedLocations.remove(p.getUniqueId());
         p.removePotionEffect(PotionEffectType.BLINDNESS);
         p.removePotionEffect(PotionEffectType.SLOWNESS);
         GameMode previous = savedGameModes.remove(p.getUniqueId());
         if (previous != null) p.setGameMode(previous);
-        p.sendTitle(gradientLegacy("BEM-VINDO", theme), "§aSessão autenticada com sucesso!", 5, 45, 15);
-        p.sendMessage(prefix() + "Bem-vindo de volta!");
-        p.sendMessage(prefix() + "Abra a Central com /menu ou veja /ajuda.");
+        p.sendTitle(gradientLegacy("BEM-VINDO", theme), stylizeLegacy("§aSessão autenticada com sucesso!"), 5, 45, 15);
+        sendStyled(p, prefix() + "Bem-vindo de volta!");
+        sendStyled(p, prefix() + "Abra a Central com /menu ou veja /ajuda.");
     }
 
     boolean isBlocked(Player p) { return authFlow.blocked(p); }
 
+    /** Applies the active palette and Unicode font consistently to command feedback. */
+    String styleCommandText(String message) { return stylizeLegacy(message); }
+
+    void sendStyled(CommandSender recipient, String message) {
+        // Preserve precomputed RGB gradients; the legacy remapper only handles classic color codes.
+        String rendered = message.indexOf("§x") >= 0 ? message : styleCommandText(message);
+        recipient.sendMessage(visuals.component(rendered));
+    }
+
+    void broadcastStyled(String message) {
+        for (Player online : Bukkit.getOnlinePlayers()) sendStyled(online, message);
+    }
+
     void record(String text) {
         audit.add(text);
         while (audit.size() > 200) audit.removeFirst();
+        if (auditLog != null) auditLog.record("SECURITY", "SimpleSMP", text);
+    }
+
+    private void refreshHudFrame() {
+        long now = System.currentTimeMillis();
+        String profile = performanceProfile == null ? "" : performanceProfile.toLowerCase(Locale.ROOT);
+        long base = configCache == null ? 500L : configCache.manualHudRefreshMs;
+        long interval = profile.contains("emergency") || profile.contains("critical") ? base * 2L
+                : profile.contains("protected") || profile.contains("pressure") ? base * 3L / 2L : base;
+        interval = Math.max(500L, Math.min(1_000L, interval));
+        if (now < nextHudRefresh) return;
+        nextHudRefresh = now + interval;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (!isAuthed(player)) visuals.renderLogin(player);
+            else renderHud(player);
+        }
     }
 
     private void tick() {
@@ -538,32 +692,29 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             nextAdaptiveCheck = now + 5_000L;
             updateAdaptivePerformance(now);
         }
-        boolean refreshHud = now >= nextHudRefresh;
-        if (refreshHud) nextHudRefresh = now + hudRefreshIntervalMs;
         if (now >= nextTransientCleanup) {
             nextTransientCleanup = now + 30_000L;
             tpaRequests.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
             guildInvites.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
             antiCheatStates.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+            pvpRewardCooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
             lastChat.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
             lastMessage.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
             lastReply.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         }
         if (now >= nextThemeCheck) {
             nextThemeCheck = now + 15_000L;
-            if (updateAutomaticAppearance()) {
-                Bukkit.getOnlinePlayers().forEach(this::renderHud);
-                refreshOpenMenus();
-            }
+            if (updateAutomaticAppearance()) refreshAppearance();
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
-            if (!isAuthed(p)) {
-                visuals.renderLogin(p);
-                if (now % 2_000L < 1_000L) visuals.ambient3d(p, now / 50L);
-            } else if (refreshHud) {
-                renderHud(p);
+            if (isAuthed(p) && !profile(p).afk) {
+                long idleMs = Math.max(0L, getConfig().getLong("afk.auto-after-seconds", 300L)) * 1_000L;
+                long last = lastActivityAt.getOrDefault(id, now);
+                if (idleMs > 0L && now - last >= idleMs) setAfk(p, true, true);
             }
+            if (rankIndex(profile(p).rank) == RANKS.length - 1) ensureCrownRoyalEffects(p);
+            if (!isAuthed(p) && now % 2_000L < 1_000L) visuals.ambient3d(p, now / 50L);
             if (profile(p).vanished) {
                 PotionEffect invisibility = p.getPotionEffect(PotionEffectType.INVISIBILITY);
                 if (invisibility == null || invisibility.getAmplifier() != 1 || invisibility.getDuration() < 1_000_000)
@@ -573,73 +724,122 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (!eventNameIsEmpty()) {
             if (--eventSeconds <= 0) advanceEvent();
             else if (eventSeconds <= 5 || eventSeconds == 10 || eventSeconds == 15 || eventSeconds == 30 || eventSeconds == 60) {
-                Bukkit.broadcastMessage(prefix() + "§e" + eventName + ": restam " + eventSeconds + "s!");
+                broadcastStyled(prefix() + "§e" + eventName + ": restam " + eventSeconds + "s!");
                 if (sounds && eventSeconds <= 5) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, .5f, 1.3f));
             }
         }
         if (clearLagSeconds > 0 && !Bukkit.getOnlinePlayers().isEmpty() && --clearLagCountdown <= 0) {
             clearLagCountdown = clearLagSeconds;
             clearDroppedItems();
-            Bukkit.broadcastMessage(prefix() + "§eClearLag: itens do chão limpos!");
+            broadcastStyled(prefix() + "§eClearLag: itens do chão limpos!");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 30) {
-            Bukkit.broadcastMessage(prefix() + "§eClearLag em 30 segundos.");
+            broadcastStyled(prefix() + "§eClearLag em 30 segundos.");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 10) {
-            Bukkit.broadcastMessage(prefix() + "§eClearLag em 10 segundos.");
+            broadcastStyled(prefix() + "§eClearLag em 10 segundos.");
         }
     }
 
 
-    private void startFastPingMonitor() {
-        if (configCache == null || !configCache.fastPingEnabled) return;
-        long period = configCache.fastPingIntervalSeconds;
-        Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
-            List<String> targets = configCache.fastPingTargets;
-            int timeout = configCache.fastPingTimeoutMs;
-            long best = Long.MAX_VALUE;
-            String bestName = "";
-            for (String entry : targets) {
-                String[] parts = entry.split("\\|", 3);
-                if (parts.length != 3) continue;
-                try {
-                    String name = parts[0].trim();
-                    String host = parts[1].trim();
-                    int port = Integer.parseInt(parts[2].trim());
-                    if (host.isEmpty() || port < 1 || port > 65535) continue;
-                    long start = System.nanoTime();
-                    try (java.net.Socket socket = new java.net.Socket()) {
-                        socket.connect(new java.net.InetSocketAddress(host, port), timeout);
-                    }
-                    long ms = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
-                    if (ms < best) { best = ms; bestName = name; }
-                } catch (Exception ignored) { }
+    private void captureWorldBaseline(World world) {
+        EnumMap<SpawnCategory, Integer> limits = new EnumMap<>(SpawnCategory.class);
+        EnumMap<SpawnCategory, Long> intervals = new EnumMap<>(SpawnCategory.class);
+        for (SpawnCategory category : SpawnCategory.values()) {
+            if (category.name().equals("MISC")) continue;
+            limits.put(category, world.getSpawnLimit(category));
+            intervals.put(category, world.getTicksPerSpawns(category));
+        }
+        performanceWorldDefaults.put(world.getUID(), new WorldPerformanceBaseline(
+                world.getViewDistance(), world.getSimulationDistance(), world.getSendViewDistance(), limits, intervals));
+    }
+
+    private void captureAdaptiveDefaults() {
+        performanceWorldDefaults.clear();
+        for (World world : Bukkit.getWorlds()) captureWorldBaseline(world);
+    }
+
+    private void restoreAdaptiveDefaults() {
+        for (World world : Bukkit.getWorlds()) {
+            WorldPerformanceBaseline base = performanceWorldDefaults.get(world.getUID());
+            if (base == null) continue;
+            if (world.getViewDistance() != base.viewDistance) world.setViewDistance(base.viewDistance);
+            if (world.getSimulationDistance() != base.simulationDistance) world.setSimulationDistance(base.simulationDistance);
+            if (base.sendViewDistance >= 2) world.setSendViewDistance(base.sendViewDistance);
+            base.spawnLimits.forEach(world::setSpawnLimit);
+            base.spawnIntervals.forEach((category, ticks) -> world.setTicksPerSpawns(category, (int) Math.min(Integer.MAX_VALUE, ticks)));
+        }
+    }
+
+    private void applyWorldPerformance(int pressureLevel) {
+        boolean pressured = pressureLevel >= 2;
+        boolean critical = pressureLevel >= 3;
+        for (World world : Bukkit.getWorlds()) {
+            WorldPerformanceBaseline base = performanceWorldDefaults.get(world.getUID());
+            if (base == null) {
+                captureWorldBaseline(world);
+                base = performanceWorldDefaults.get(world.getUID());
+                if (base == null) continue;
             }
-            fastPingBestMs = best == Long.MAX_VALUE ? -1L : best;
-            fastPingBestTarget = bestName;
-            fastPingLastCheck = System.currentTimeMillis();
-        }, 20L, period * 20L);
+            int minView = Math.max(2, Math.min(base.viewDistance, configCache.minimumViewDistance));
+            int minSimulation = Math.max(2, Math.min(base.simulationDistance, configCache.minimumSimulationDistance));
+            int targetView = pressureLevel >= 2 ? minView
+                    : pressureLevel == 1 ? Math.max(minView, base.viewDistance - 1) : base.viewDistance;
+            int targetSimulation = pressureLevel >= 2 ? minSimulation
+                    : pressureLevel == 1 ? Math.max(minSimulation, base.simulationDistance - 1) : base.simulationDistance;
+            int targetSend = base.sendViewDistance < 2 ? base.sendViewDistance
+                    : pressureLevel >= 2 ? Math.max(2, Math.min(base.sendViewDistance, minView))
+                    : pressureLevel == 1 ? Math.max(2, Math.min(base.sendViewDistance, targetView))
+                    : base.sendViewDistance;
+            if (world.getViewDistance() != targetView) world.setViewDistance(targetView);
+            if (world.getSimulationDistance() != targetSimulation) world.setSimulationDistance(targetSimulation);
+            if (base.sendViewDistance >= 2 && world.getSendViewDistance() != targetSend) world.setSendViewDistance(targetSend);
+            for (SpawnCategory category : base.spawnLimits.keySet()) {
+                int originalLimit = base.spawnLimits.get(category);
+                long originalTicks = base.spawnIntervals.getOrDefault(category, 1L);
+                double capScale = critical ? configCache.criticalMobCapScale
+                        : pressured ? configCache.pressuredMobCapScale : 1.0;
+                double tickScale = critical ? configCache.criticalMobIntervalScale
+                        : pressured ? configCache.pressuredMobIntervalScale : 1.0;
+                int limit = originalLimit <= 0 ? originalLimit : Math.max(1, (int) Math.floor(originalLimit * capScale));
+                int ticks = originalTicks <= 0 ? (int) originalTicks
+                        : (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(originalTicks * tickScale)));
+                int targetLimit = pressured ? limit : originalLimit;
+                int targetTicks = pressured ? ticks : (int) Math.min(Integer.MAX_VALUE, originalTicks);
+                if (world.getSpawnLimit(category) != targetLimit) world.setSpawnLimit(category, targetLimit);
+                if (world.getTicksPerSpawns(category) != targetTicks) world.setTicksPerSpawns(category, targetTicks);
+            }
+        }
     }
 
     private void updateAdaptivePerformance(long now) {
         if (configCache == null || !configCache.adaptivePerformance) {
+            if (!"manual".equals(performanceProfile)) restoreAdaptiveDefaults();
             performanceProfile = "manual";
-            hudRefreshIntervalMs = configCache == null ? 2_000L : configCache.manualHudRefreshMs;
+            long configured = configCache == null ? 1_000L : configCache.manualHudRefreshMs;
+            hudRefreshIntervalMs = Math.max(500L, Math.min(750L, configured));
             return;
         }
         double tps = Bukkit.getTPS()[0];
-        int online = Bukkit.getOnlinePlayers().size();
         long maxMemory = Runtime.getRuntime().maxMemory();
         long usedMemory = Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
-        double memoryRatio = maxMemory <= 0 ? 0 : (double) usedMemory / maxMemory;
-        if (tps >= 19.5 && memoryRatio < 0.78 && online < 80) {
-            performanceProfile = "high-performance";
-            hudRefreshIntervalMs = 2_000L;
-        } else if (tps >= 18.0 && memoryRatio < 0.88) {
-            performanceProfile = "balanced";
-            hudRefreshIntervalMs = 4_000L;
-        } else {
-            performanceProfile = "conservative";
-            hudRefreshIntervalMs = 8_000L;
+        performanceMemoryRatio = maxMemory <= 0 ? 0 : (double) usedMemory / maxMemory;
+        performanceCpuLoad = -1.0;
+        var osBean = ManagementFactory.getOperatingSystemMXBean();
+        if (osBean instanceof com.sun.management.OperatingSystemMXBean extended) {
+            double load = extended.getCpuLoad();
+            if (Double.isFinite(load) && load >= 0.0) performanceCpuLoad = Math.min(1.0, load);
         }
+        if (performanceCpuLoad < 0.0 && osBean.getSystemLoadAverage() >= 0.0) {
+            performanceCpuLoad = Math.min(1.0, osBean.getSystemLoadAverage() / Math.max(1, osBean.getAvailableProcessors()));
+        }
+        boolean critical = tps < 16.5 || performanceMemoryRatio >= 0.92 || performanceCpuLoad >= 0.92;
+        boolean pressured = critical || tps < 18.5 || performanceMemoryRatio >= 0.84 || performanceCpuLoad >= 0.80;
+        boolean lightlyPressured = pressured || tps < 19.2 || performanceMemoryRatio >= 0.78 || performanceCpuLoad >= 0.75;
+        int pressureLevel = critical ? 3 : pressured ? 2 : lightlyPressured ? 1 : 0;
+        performanceProfile = critical ? "emergency" : pressured ? "protected"
+                : lightlyPressured ? "light" : tps >= 19.5 && performanceMemoryRatio < 0.75
+                && (performanceCpuLoad < 0 || performanceCpuLoad < 0.70) ? "boost" : "balanced";
+        hudRefreshIntervalMs = pressured ? 750L : 500L;
+        applyWorldPerformance(pressureLevel);
     }
 
     String resourceStatus() {
@@ -649,32 +849,71 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         double tps = Bukkit.getTPS()[0];
         double usedMb = used / 1024.0 / 1024.0;
         double maxMb = max / 1024.0 / 1024.0;
+        String cpu = performanceCpuLoad < 0 ? "N/D" : String.format(Locale.ROOT, "%.0f%%", performanceCpuLoad * 100.0);
+        String view = Bukkit.getWorlds().isEmpty() ? "N/D" : Integer.toString(Bukkit.getWorlds().get(0).getViewDistance());
         return String.format(Locale.ROOT,
-                "Perfil: %s | TPS: %.2f | RAM: %.0f/%.0f MiB | Online: %d | HUD: %dms",
-                performanceProfile, tps, usedMb, maxMb, Bukkit.getOnlinePlayers().size(), hudRefreshIntervalMs);
+                "Perfil: %s | TPS: %.2f | RAM: %.0f/%.0f MiB (%.0f%%) | CPU: %s | Chunks: %s | Online: %d | HUD: %dms",
+                performanceProfile, tps, usedMb, maxMb, performanceMemoryRatio * 100.0, cpu, view,
+                Bukkit.getOnlinePlayers().size(), hudRefreshIntervalMs);
     }
 
     void applyVanish(Player p, boolean enabled) {
-        if (enabled) {
-            p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
-            p.setPlayerListName("");
-            for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (viewer != p) viewer.hidePlayer(this, p);
-                if (viewer != p && profile(viewer).vanished) p.hidePlayer(this, viewer);
-            }
-        } else {
-            p.removePotionEffect(PotionEffectType.INVISIBILITY);
-            p.setPlayerListName(null);
-            for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (viewer != p) {
-                    viewer.showPlayer(this, p);
-                    if (profile(viewer).vanished) p.hidePlayer(this, viewer);
+        profile(p).vanished = enabled;
+        if (enabled) p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+        else p.removePotionEffect(PotionEffectType.INVISIBILITY);
+
+        // Remove the entire player-info entry for every viewer, including the
+        // vanished operator's own client, so no latency bars/icon remain visible.
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            for (Player target : Bukkit.getOnlinePlayers()) {
+                if (profile(target).vanished) {
+                    if (viewer != target) {
+                        viewer.hidePlayer(this, target);
+                        viewer.sendEquipmentChange(target, EquipmentSlot.HAND, null);
+                        viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, null);
+                    }
+                    try { viewer.unlistPlayer(target); } catch (IllegalStateException ignored) { }
+                } else {
+                    if (viewer != target) {
+                        viewer.showPlayer(this, target);
+                        viewer.sendEquipmentChange(target, EquipmentSlot.HAND, target.getInventory().getItemInMainHand());
+                        viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, target.getInventory().getItemInOffHand());
+                    }
+                    try { viewer.listPlayer(target); } catch (IllegalStateException ignored) { }
                 }
             }
         }
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!profile(online).vanished) refreshPlayerListName(online);
+            renderHud(online);
+        }
+        // Final unlist after HUD/name refresh, in case a player-info update recreated the row.
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (!isEnabled()) return;
+            for (Player target : Bukkit.getOnlinePlayers()) {
+                if (!profile(target).vanished) continue;
+                for (Player viewer : Bukkit.getOnlinePlayers()) {
+                    if (viewer != target) viewer.hidePlayer(this, target);
+                    try { viewer.unlistPlayer(target); } catch (IllegalStateException ignored) { }
+                }
+            }
+        }, 1L);
     }
 
     void renderHud(Player p) { visuals.render(p); }
+
+    /** Rebuild every client-facing surface after a live font/theme/config change. */
+    void refreshAppearance() {
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (isAuthed(online)) {
+                refreshPlayerListName(online);
+                renderHud(online); // action bar + header/footer + TAB name
+            } else {
+                visuals.renderLogin(online);
+            }
+        }
+        refreshOpenMenus();
+    }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onJoin(PlayerJoinEvent event) {
@@ -682,25 +921,31 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         UUID id = p.getUniqueId();
         PlayerProfile pr = profile(p);
         authFlow.begin(p);
+        pr.afk = false;
+        lastActivityAt.put(id, System.currentTimeMillis());
+        // OPs with an existing account skip password entry, but never the staff 2FA stage.
+        if (p.isOp() && pr.passwordHash != null) passwordVerified.add(id);
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
         if (pr.vanished) event.joinMessage(null);
-        else event.joinMessage(LegacyComponentSerializer.legacySection().deserialize(prefix() + p.getName() + " entrou no servidor."));
+        else {
+            String joinAnnouncement = stylizeLegacy(prefix() + p.getName() + " entrou no servidor.");
+            event.joinMessage(visuals.component(joinAnnouncement));
+        }
         if (maintenance && !p.hasPermission("simplesmp.staff")) {
             p.kickPlayer("Servidor em manutenção.");
             return;
         }
-        if (resourcePackServer != null) resourcePackServer.offerPack(p);
         String currentHash = currentIpHash(p);
-        boolean remembered = !p.hasPermission("simplesmp.staff") && pr.autoLogin
+        boolean remembered = !(p.isOp() || p.hasPermission("simplesmp.staff")) && pr.autoLogin
                 && pr.lastIpHash != null && currentHash != null
                 && constantEquals(pr.lastIpHash, currentHash)
                 && pr.lastAuth > 0 && System.currentTimeMillis() - pr.lastAuth <= AUTH_TTL_MS;
         if (pr.passwordHash == null) {
             lock(p);
-        } else if (p.hasPermission("simplesmp.staff")) {
-            // Staff never bypass password or 2FA through AutoLogin.
+        } else if (p.isOp() || p.hasPermission("simplesmp.staff")) {
+            // OP and staff accounts always require the 2FA stage; AutoLogin never applies.
             lock(p);
         } else if (remembered) {
             authenticated.add(id);
@@ -708,27 +953,32 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         } else {
             lock(p);
         }
-        if (pr.vanished) applyVanish(p, true);
-        for (Player other : Bukkit.getOnlinePlayers()) if (other != p && profile(other).vanished) p.hidePlayer(this, other);
-    }
-
-    @EventHandler
-    public void onResourcePackStatus(PlayerResourcePackStatusEvent event) {
-        if (resourcePackServer == null) return;
-        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
-            resourcePackServer.markAccepted(event.getPlayer());
-            renderHud(event.getPlayer());
-        } else if (configCache != null && configCache.resourcePackRequired
-                && (event.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED
-                || event.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD)) {
-            event.getPlayer().kickPlayer("O pacote visual SimpleSMP é obrigatório para entrar.");
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (p.isOnline()) {
+                enforceItemRules(p);
+                applyRankPerks(p);
+            }
+        });
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (p.isOnline() && skinManager != null) skinManager.applySaved(p);
+        }, 20L);
+        if (pr.vanished) {
+            applyVanish(p, true);
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (p.isOnline() && profile(p).vanished) applyVanish(p, true);
+            });
+        }
+        for (Player other : Bukkit.getOnlinePlayers()) {
+            if (other == p || !profile(other).vanished) continue;
+            p.hidePlayer(this, other);
+            try { p.unlistPlayer(other); } catch (IllegalStateException ignored) { }
+            p.sendEquipmentChange(other, EquipmentSlot.HAND, null);
+            p.sendEquipmentChange(other, EquipmentSlot.OFF_HAND, null);
         }
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        if (resourcePackServer != null) resourcePackServer.forget(event.getPlayer());
-        visuals.forget(event.getPlayer());
         UUID id = event.getPlayer().getUniqueId();
         authenticated.remove(id);
         passwordVerified.remove(id);
@@ -747,12 +997,48 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         guiTargets.remove(id);
         savedVanish.remove(id);
         antiCheatStates.remove(id);
+        lastActivityAt.remove(id);
+        for (BountyContract bounty : bounties.values()) {
+            if (id.equals(bounty.hunter)) bounty.hunter = null;
+        }
+        saveData();
+    }
+
+    void markActivity(Player player) {
+        if (player == null || !player.isOnline()) return;
+        lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+        if (profile(player).afk) setAfk(player, false, false);
+    }
+
+    void setAfk(Player player, boolean enabled, boolean automatic) {
+        PlayerProfile state = profile(player);
+        if (state.afk == enabled) return;
+        state.afk = enabled;
+        if (enabled) {
+            player.setVelocity(new Vector(0, 0, 0));
+            player.setFallDistance(0.0f);
+            sendStyled(player, "§6☾ MODO AFK ATIVADO §8» §fProteção contra dano e bloqueio de ações ativos.");
+            if (!automatic) broadcastStyled("§8[AFK] §6" + player.getName() + " está ausente.");
+        } else {
+            lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+            sendStyled(player, automatic ? "§aAtividade detectada. Você saiu do modo AFK." : "§aVocê saiu do modo AFK.");
+            broadcastStyled("§8[AFK] §f" + player.getName() + " voltou.");
+        }
         saveData();
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMove(PlayerMoveEvent event) {
         Player p = event.getPlayer();
+        Location to = event.getTo();
+        boolean moved = to != null && (event.getFrom().getWorld() != to.getWorld()
+                || event.getFrom().getX() != to.getX() || event.getFrom().getY() != to.getY()
+                || event.getFrom().getZ() != to.getZ());
+        if (profile(p).afk) {
+            if (moved) setAfk(p, false, true);
+            else return;
+        }
+        if (moved) lastActivityAt.put(p.getUniqueId(), System.currentTimeMillis());
         if (isBlocked(p)) {
             if (event.getTo() != null && (event.getFrom().getX() != event.getTo().getX()
                     || event.getFrom().getY() != event.getTo().getY() || event.getFrom().getZ() != event.getTo().getZ())) {
@@ -768,7 +1054,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
         // OP bypass applies only to SimpleSMP movement checks, never to account authentication.
-        if (p.isOp()) {
+        if (p.isOp() || !isAuthed(p) || operatorBypass(p)) {
             antiCheatStates.remove(p.getUniqueId());
             return;
         }
@@ -776,7 +1062,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void checkMovementIntegrity(Player p, Location to) {
-        if (to == null || !isAuthed(p) || p.isFlying() || p.getAllowFlight() || p.isInsideVehicle()
+        if (to == null || p.isOp() || !isAuthed(p) || p.isFlying() || p.getAllowFlight() || p.isInsideVehicle()
                 || p.isGliding() || p.isRiptiding() || p.isInWater()
                 || p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) {
             antiCheatStates.remove(p.getUniqueId());
@@ -792,8 +1078,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
 
+        int ping = Math.max(0, p.getPing());
+        long sampleWindow = ping >= 450 ? 1_800L : ping >= 280 ? 1_550L : ping >= 150 ? 1_150L : 900L;
         long elapsed = now - state.sampleAt;
-        if (elapsed >= 900L) {
+        if (elapsed >= sampleWindow) {
             double distance = state.sample.distance(to);
             state.reset(to, now);
             // Large discontinuities are teleports or knockback, not speed hacks.
@@ -803,7 +1091,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
             double speed = distance * 1000.0 / Math.max(1L, elapsed);
             PotionEffect speedEffect = p.getPotionEffect(PotionEffectType.SPEED);
-            double allowed = 9.0 + (speedEffect == null ? 0.0 : (speedEffect.getAmplifier() + 1) * 1.5);
+            double latencyAllowance = ping >= 450 ? 7.0 : ping >= 280 ? 5.5 : ping >= 150 ? 2.5 : ping >= 100 ? 1.0 : 0.0;
+            double allowed = 9.0 + latencyAllowance + (speedEffect == null ? 0.0 : (speedEffect.getAmplifier() + 1) * 1.5);
             // Knockback can create a legitimate short burst; leave it to vanilla movement handling.
             if (speed > allowed && p.getVelocity().length() < 1.2)
                 flagMovement(p, state, "SPEED", String.format(Locale.ROOT, "%.1f blocks/s", speed));
@@ -824,6 +1113,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void flagMovement(Player p, AntiCheatState state, String check, String detail) {
+        if (p.isOp() || !isAuthed(p)) { antiCheatStates.remove(p.getUniqueId()); return; }
         long now = System.currentTimeMillis();
         if (now - state.lastAlertAt < 3_000L) return;
         state.lastAlertAt = now;
@@ -833,34 +1123,57 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         getLogger().warning(message);
         for (Player staff : Bukkit.getOnlinePlayers()) {
             if (staff.hasPermission("simplesmp.staff") || staff.isOp())
-                staff.sendMessage("§c⚠ §f" + message);
+                sendStyled(staff, "§c⚠ §f" + message);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedDrop(PlayerDropItemEvent event) {
-        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+        if (isBlocked(player) || profile(player).afk) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedConsume(PlayerItemConsumeEvent event) {
-        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+        if (isBlocked(player) || profile(player).afk) { event.setCancelled(true); return; }
+        if (!operatorBypass(player) && isBannedItem(event.getItem().getType())) {
+            event.setCancelled(true);
+            sendStyled(player, "§cEste item está banido neste servidor.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedPickup(EntityPickupItemEvent event) {
-        if (event.getEntity() instanceof Player player && isBlocked(player)) event.setCancelled(true);
+        if (!(event.getEntity() instanceof Player player)) return;
+        if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+        if (isBlocked(player) || profile(player).afk) { event.setCancelled(true); return; }
+        ItemStack stack = event.getItem().getItemStack();
+        if ((!operatorBypass(player) && isBannedItem(stack.getType())) || wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
+            event.setCancelled(true);
+            sendStyled(player, "§cEste item está banido ou excede o limite permitido.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
-        if (isBlocked(event.getPlayer())) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+        if (isBlocked(player) || profile(player).afk) { event.setCancelled(true); return; }
+        ItemStack item = event.getItem();
+        if (item != null && !operatorBypass(player) && isBannedItem(item.getType())) {
+            event.setCancelled(true);
+            sendStyled(player, "§cEste item está banido neste servidor.");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent event) {
         Player p = event.getPlayer();
-        if (isBlocked(p)) { event.setCancelled(true); return; }
+        if (isBlocked(p) || profile(p).afk) { event.setCancelled(true); return; }
+        lastActivityAt.put(p.getUniqueId(), System.currentTimeMillis());
         PlayerProfile pr = profile(p);
         pr.blocksMined++;
         Material type = event.getBlock().getType();
@@ -884,7 +1197,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         Player p = event.getPlayer();
-        if (isBlocked(p)) { event.setCancelled(true); return; }
+        if (isBlocked(p) || profile(p).afk) { event.setCancelled(true); return; }
+        lastActivityAt.put(p.getUniqueId(), System.currentTimeMillis());
+        if (!operatorBypass(p) && isBannedItem(event.getItemInHand().getType())) {
+            event.setCancelled(true);
+            sendStyled(p, "§cEste item está banido neste servidor.");
+            return;
+        }
         Material m = event.getBlockPlaced().getType();
         String n = m.name().toLowerCase(Locale.ROOT);
         if (n.contains("wheat") || n.contains("carrot") || n.contains("potato") || n.contains("beetroot")
@@ -900,17 +1219,130 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         PlayerProfile victim = profile(p);
         victim.deaths++;
         victim.lastLocation = p.getLocation().clone();
-        if (p.getKiller() != null) profile(p.getKiller()).kills++;
+        Player killer = p.getKiller();
+        if (killer != null) {
+            profile(killer).kills++;
+            Guild killerGuild = guildOf(killer.getUniqueId());
+            Guild victimGuild = guildOf(p.getUniqueId());
+            String first = killer.getUniqueId().toString();
+            String second = p.getUniqueId().toString();
+            String pairKey = first.compareTo(second) <= 0 ? first + "-" + second : second + "-" + first;
+            long now = System.currentTimeMillis();
+            long cooldownUntil = pvpRewardCooldowns.getOrDefault(pairKey, 0L);
+            if ((killerGuild == null || victimGuild == null || killerGuild != victimGuild)
+                    && cooldownUntil <= now && isAuthed(killer) && !profile(killer).afk
+                    && (killer.getGameMode() == GameMode.SURVIVAL || killer.getGameMode() == GameMode.ADVENTURE)
+                    && (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE)) {
+                long rubis = getConfig().getLong("progression.rewards.pvp.rubis", 80L);
+                long xp = getConfig().getLong("progression.rewards.pvp.xp", 250L);
+                grant(killer, rubis, xp, eventMultiplier("combate"));
+                long cooldownMs = Math.max(60L, getConfig().getLong("progression.rewards.pvp.anti-farm-cooldown-seconds", 900L)) * 1_000L;
+                pvpRewardCooldowns.put(pairKey, now + cooldownMs);
+                sendStyled(killer, "§6⚔ VITÓRIA PvP §8» §e+" + rubis + " Rubis §8• §b+" + xp + " XP");
+            }
+            BountyContract contract = bounties.get(p.getUniqueId());
+            if (contract != null && contract.hunter != null && contract.hunter.equals(killer.getUniqueId())) {
+                bounties.remove(p.getUniqueId());
+                PlayerProfile hunterProfile = profile(killer);
+                hunterProfile.balance = saturatingAdd(hunterProfile.balance, contract.amount);
+                sendStyled(killer, "§6♛ RECOMPENSA CONCLUÍDA §8» §f+" + contract.amount + " Rubis por eliminar " + p.getName() + "§6.");
+                broadcastStyled(prefix() + "§6" + killer.getName() + " concluiu a recompensa por " + p.getName()
+                        + " e recebeu " + contract.amount + " Rubis!");
+                if (auditLog != null) auditLog.record("SECURITY", killer.getName(),
+                        "bounty-paid target=" + p.getUniqueId() + ";amount=" + contract.amount);
+            }
+        }
+        saveData();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void rewardEliteMobKill(EntityDeathEvent event) {
+        if (event.getEntity() instanceof Player) return;
+        Player killer = event.getEntity().getKiller();
+        if (killer == null || !isAuthed(killer) || profile(killer).afk) return;
+        EntityType type = event.getEntity().getType();
+        long[] reward = switch (type) {
+            case ENDER_DRAGON -> new long[]{350L, 1_200L};
+            case WARDEN -> new long[]{180L, 650L};
+            case WITHER -> new long[]{150L, 500L};
+            case ELDER_GUARDIAN -> new long[]{65L, 220L};
+            case RAVAGER -> new long[]{35L, 120L};
+            case EVOKER -> new long[]{25L, 90L};
+            case PIGLIN_BRUTE -> new long[]{15L, 55L};
+            case VINDICATOR -> new long[]{12L, 45L};
+            case BREEZE -> new long[]{12L, 40L};
+            case GUARDIAN -> new long[]{6L, 20L};
+            case HOGLIN, ZOGLIN -> new long[]{8L, 28L};
+            default -> null;
+        };
+        if (reward == null) return;
+        long rubis = getConfig().getLong("progression.rewards.mobs."
+                + type.name().toLowerCase(Locale.ROOT) + ".rubis", reward[0]);
+        long xp = getConfig().getLong("progression.rewards.mobs."
+                + type.name().toLowerCase(Locale.ROOT) + ".xp", reward[1]);
+        grant(killer, rubis, xp, eventMultiplier("combate"));
+        sendStyled(killer, "§6✦ CAÇADA CONCLUÍDA §8» §e+" + rubis + " Rubis §8• §b+" + xp + " XP"
+                + " §7(" + type.name() + ")");
+        if (auditLog != null) auditLog.record("PROGRESSION", killer.getName(),
+                "elite-mob=" + type.name() + ";rubis=" + rubis + ";xp=" + xp);
+        saveData();
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void blockAfkInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void blockAfkInventoryDrag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void blockAfkEntityInteract(PlayerInteractEntityEvent event) {
+        Player player = event.getPlayer();
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void blockAfkHandSwap(PlayerSwapHandItemsEvent event) {
+        Player player = event.getPlayer();
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void blockAfkHotbar(PlayerItemHeldEvent event) {
+        Player player = event.getPlayer();
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventHostileTargetingAfk(EntityTargetLivingEntityEvent event) {
+        if (event.getTarget() instanceof Player player && profile(player).afk) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedDamage(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player player && !isAuthed(player)) event.setCancelled(true);
+        if (event.getEntity() instanceof Player player && (!isAuthed(player) || profile(player).afk)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedAttack(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Player player && !isAuthed(player)) event.setCancelled(true);
+        Entity damager = event.getDamager();
+        if (event.getEntity() instanceof Player victim && profile(victim).afk) { event.setCancelled(true); return; }
+        if (damager instanceof Player player && (!isAuthed(player) || profile(player).afk)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player player
+                && (!isAuthed(player) || profile(player).afk)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -922,30 +1354,38 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void handleChat(Player p, String message) {
-        if (isBlocked(p)) { p.sendMessage("§cFaça login antes de falar."); return; }
+        markActivity(p);
+        if (isBlocked(p)) { sendStyled(p, "§cFaça login antes de falar."); return; }
         PlayerProfile pr = profile(p);
-        if (pr.muted) { p.sendMessage("§cVocê está silenciado."); return; }
-        if (chatLocked && !p.hasPermission("simplesmp.staff")) { p.sendMessage("§cChat travado pela equipe."); return; }
-        if (message.isBlank() || message.length() > 220) { p.sendMessage("§cMensagem vazia ou maior que 220 caracteres."); return; }
+        if (pr.muted) { sendStyled(p, "§cVocê está silenciado."); return; }
+        if (chatLocked && !p.hasPermission("simplesmp.staff")) { sendStyled(p, "§cChat travado pela equipe."); return; }
+        if (message.isBlank() || message.length() > 220) { sendStyled(p, "§cMensagem vazia ou maior que 220 caracteres."); return; }
         long now = System.currentTimeMillis();
         long gap = Math.max(0, slowChat) * 1_000L;
         if (gap > 0 && now - lastChat.getOrDefault(p.getUniqueId(), 0L) < gap) {
-            p.sendMessage("§cAguarde antes de falar novamente.");
+            sendStyled(p, "§cAguarde antes de falar novamente.");
             return;
         }
         if (message.trim().equalsIgnoreCase(lastMessage.get(p.getUniqueId())) && message.trim().length() >= 6) {
-            p.sendMessage("§cNão repita a mesma mensagem."); return;
+            sendStyled(p, "§cNão repita a mesma mensagem."); return;
         }
         long letters = message.chars().filter(Character::isLetter).count();
         long upper = message.chars().filter(Character::isUpperCase).count();
-        if (letters >= 10 && upper * 100 / letters >= 85) { p.sendMessage("§cEvite escrever tudo em maiúsculas."); return; }
+        if (letters >= 10 && upper * 100 / letters >= 85) { sendStyled(p, "§cEvite escrever tudo em maiúsculas."); return; }
         lastChat.put(p.getUniqueId(), now);
         lastMessage.put(p.getUniqueId(), message.trim());
         String prefix = (pr.rank == null ? "Viajante" : pr.rank);
-        String clan = pr.clan == null ? "" : "§6[" + pr.clan + "] ";
-        Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage(rankTagLegacy(prefix) + " §8│ " + clan
-                + (p.hasPermission("simplesmp.staff") ? "§6" : "§f") + p.getName() + " §6› §f" + message));
-        getLogger().info("[CHAT] [" + prefix + "] " + p.getName() + ": " + message);
+        String clan = pr.clan == null ? "" : visuals.palette().highlight() + "[" + stylize(pr.clan, font) + "] ";
+        String rankTag = rankTagLegacy(prefix);
+        String customTag = displayTag(p);
+        String nick = gradientLegacy(stylize(displayNick(p), font), theme);
+        VisualEngine.Palette chatPalette = visuals.palette();
+        String line = chatPalette.muted() + rankTag + " §8│ " + customTag + clan
+                + (p.hasPermission("simplesmp.staff") ? chatPalette.accent() : chatPalette.text())
+                + nick + " " + chatPalette.highlight() + "› " + chatPalette.text() + stylizeLegacy(message);
+        Bukkit.getOnlinePlayers().forEach(viewer -> sendStyled(viewer, line));
+        getLogger().info("[CHAT] [" + prefix + "] " + displayNick(p) + ": " + message);
+        if (auditLog != null) auditLog.record("CHAT", p.getName(), message);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -955,6 +1395,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (!trimmed.startsWith("/")) return;
         String[] parts = trimmed.substring(1).split("\\s+", 3);
         String label = parts[0].toLowerCase(Locale.ROOT);
+        int namespace = label.lastIndexOf(':');
+        if (namespace >= 0) label = label.substring(namespace + 1);
         boolean sensitive = Set.of("register", "reg", "login", "l", "2fa", "pin", "changepass").contains(label)
                 || (label.equals("autologin") && parts.length > 1
                 && Set.of("on", "ativar", "ligar").contains(parts[1].toLowerCase(Locale.ROOT)));
@@ -965,15 +1407,23 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTask(this, () -> Bukkit.dispatchCommand(player, trimmed.substring(1)));
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void auditPlayerCommands(PlayerCommandPreprocessEvent event) {
+        if (auditLog != null) auditLog.record("COMMAND", event.getPlayer().getName(), AuditLog.sanitizeCommand(event.getMessage()));
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         if (event.isCancelled()) return;
         Player p = event.getPlayer();
-        if (isAuthed(p)) return;
         String cmd = event.getMessage().split(" ", 2)[0].toLowerCase(Locale.ROOT);
+        if (isAuthed(p)) {
+            if (!cmd.equals("/afk")) markActivity(p);
+            return;
+        }
         if (!Set.of("/register", "/reg", "/login", "/l", "/2fa", "/pin", "/help", "/ajuda").contains(cmd)) {
             event.setCancelled(true);
-            p.sendMessage("§cAutentique-se antes de usar comandos.");
+            sendStyled(p, "§cAutentique-se antes de usar comandos.");
         }
     }
 
@@ -981,6 +1431,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         if (isBlocked(p)) { event.setCancelled(true); return; }
+        ItemStack current = event.getCurrentItem();
+        ItemStack cursor = event.getCursor();
+        if (!operatorBypass(p) && ((current != null && isBannedItem(current.getType())) || (cursor != null && isBannedItem(cursor.getType())))) {
+            event.setCancelled(true);
+            sendStyled(p, "§cEste item está banido neste servidor.");
+            return;
+        }
+        Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
         String menu = guiTypes.get(p.getUniqueId());
         if (menu == null || guiInventories.get(p.getUniqueId()) != event.getView().getTopInventory()) return;
         if (menu.equals("vault")) {
@@ -1004,6 +1462,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 case 14 -> teleport(p, eventSpawn != null ? eventSpawn : spawn);
                 case 15 -> p.performCommand("rankup");
                 case 16 -> p.performCommand("clan");
+                case 22 -> openBountyMenu(p);
                 default -> { }
             }
         } else if (menu.equals("shop")) {
@@ -1014,11 +1473,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 try { transactOffer(p, Integer.parseInt(itemKey), Boolean.parseBoolean(guiTargets.getOrDefault(p.getUniqueId(), "false"))); }
                 catch (NumberFormatException ignored) { }
             }
+        } else if (menu.equals("bounty")) {
+            handleBountyMenuClick(p, event, slot);
         } else if (menu.equals("kits")) {
             String kit = switch (slot) { case 10 -> "inicial"; case 12 -> "combate"; case 14 -> "minerador"; case 16 -> "fazendeiro"; default -> null; };
             if (kit != null) p.performCommand("kit " + kit);
         } else if (menu.equals("admin")) {
-            if (!staffVerified(p)) { p.closeInventory(); p.sendMessage("§cConclua /2fa antes."); return; }
+            if (!staffVerified(p)) { p.closeInventory(); sendStyled(p, "§cConclua /2fa antes."); return; }
             switch (slot) {
                 case 10 -> maintenance = !maintenance;
                 case 11 -> chatLocked = !chatLocked;
@@ -1032,22 +1493,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             saveData();
             if (slot != 15) openAdmin(p);
         } else if (menu.equals("themes")) {
-            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "crimson"; case 12 -> "gold"; case 13 -> "amethyst"; case 14 -> "ash"; case 15 -> "ocean"; case 16 -> "forest"; case 20 -> "rose"; case 22 -> "midnight"; case 24 -> "ice"; default -> null; };
+            String picked = switch (slot) { case 10 -> "obsidian"; case 11 -> "scarlet"; case 13 -> "gold"; case 15 -> "amethyst"; case 16 -> "ash"; default -> null; };
             if (picked != null) {
                 theme = picked;
                 themeMode = "manual";
                 updateAutomaticAppearance();
                 saveData();
-                Bukkit.getOnlinePlayers().forEach(this::renderHud);
-                refreshOpenMenus();
-                p.sendMessage(prefix() + "Tema manual: " + picked);
+                refreshAppearance();
+                sendStyled(p, prefix() + "Tema manual: " + picked);
             } else if (slot == 31) {
                 themeMode = "auto";
                 updateAutomaticAppearance();
                 saveData();
                 Bukkit.getOnlinePlayers().forEach(this::renderHud);
                 refreshOpenMenus();
-                p.sendMessage(prefix() + "Tema automático ativado.");
+                sendStyled(p, prefix() + "Tema automático ativado.");
             }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
@@ -1058,8 +1518,124 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         if (isBlocked(p)) { event.setCancelled(true); return; }
+        ItemStack cursor = event.getOldCursor();
+        if (!operatorBypass(p) && cursor != null && isBannedItem(cursor.getType())) {
+            event.setCancelled(true);
+            sendStyled(p, "§cEste item está banido neste servidor.");
+            return;
+        }
+        Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
         Inventory tracked = guiInventories.get(p.getUniqueId());
         if (tracked != null && tracked == event.getView().getTopInventory()) event.setCancelled(true);
+    }
+
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedCraft(CraftItemEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        ItemStack result = event.getCurrentItem();
+        if (result == null || result.getType().isAir()) return;
+        if ((!operatorBypass(player) && isBannedItem(result.getType())) || wouldExceedItemLimit(player, result.getType(), result.getAmount())) {
+            event.setCancelled(true);
+            sendStyled(player, "§cReceita bloqueada: item banido ou limite atingido.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedHopperMove(InventoryMoveItemEvent event) {
+        if (isBannedItem(event.getItem().getType())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedInventoryPickup(InventoryPickupItemEvent event) {
+        if (isBannedItem(event.getItem().getItemStack().getType())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerItemPickup(EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        ItemStack stack = event.getItem().getItemStack();
+        if (!operatorBypass(player) && isBannedItem(stack.getType())) {
+            event.setCancelled(true);
+            event.getItem().remove();
+            sendStyled(player, "§cEste item está banido neste servidor.");
+            return;
+        }
+        if (wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
+            event.setCancelled(true);
+            sendStyled(player, "§cLimite atingido para " + stack.getType().name() + ".");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedUse(PlayerInteractEvent event) {
+        Player player = event.getPlayer();
+        if (operatorBypass(player)) return;
+        ItemStack stack = event.getItem();
+        if (stack != null && isBannedItem(stack.getType())) {
+            event.setCancelled(true);
+            sendStyled(player, "§cEste item está banido neste servidor.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBannedDrop(PlayerDropItemEvent event) {
+        Player player = event.getPlayer();
+        if (!operatorBypass(player) && isBannedItem(event.getItemDrop().getItemStack().getType())) {
+            event.setCancelled(true);
+            sendStyled(player, "§cEste item está banido neste servidor.");
+        }
+    }
+
+    boolean isBannedItem(Material material) {
+        return material != null && getConfig().getStringList("items.banned").stream()
+                .anyMatch(name -> name.equalsIgnoreCase(material.name()));
+    }
+
+    int itemLimit(Material material) {
+        if (material == Material.MACE) return Math.max(0, getConfig().getInt("items.limits.mace", 1));
+        return Integer.MAX_VALUE;
+    }
+
+    int countItem(Player player, Material material) {
+        int total = 0;
+        for (ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && stack.getType() == material) total += stack.getAmount();
+        }
+        return total;
+    }
+
+    boolean wouldExceedItemLimit(Player player, Material material, int incoming) {
+        if (material == Material.MACE && operatorBypass(player)) return false;
+        int limit = itemLimit(material);
+        return limit != Integer.MAX_VALUE && countItem(player, material) + incoming > limit;
+    }
+
+    void enforceItemRules(Player player) {
+        if (player == null || !player.isOnline()) return;
+        org.bukkit.inventory.PlayerInventory inventory = player.getInventory();
+        Map<Material, Integer> counts = new EnumMap<>(Material.class);
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (stack == null || stack.getType().isAir()) continue;
+            Material material = stack.getType();
+            if (isBannedItem(material) && !operatorBypass(player)) {
+                inventory.setItem(slot, null);
+                continue;
+            }
+            if (material == Material.TOTEM_OF_UNDYING || (material == Material.MACE && operatorBypass(player))) continue;
+            int previous = counts.getOrDefault(material, 0);
+            int limit = itemLimit(material);
+            if (limit == Integer.MAX_VALUE) continue;
+            int allowed = Math.max(0, Math.min(stack.getAmount(), limit - previous));
+            int excess = stack.getAmount() - allowed;
+            if (excess > 0) {
+                if (allowed == 0) inventory.setItem(slot, null);
+                else stack.setAmount(allowed);
+                player.getWorld().dropItemNaturally(player.getLocation(), new ItemStack(material, excess));
+            }
+            counts.put(material, previous + allowed);
+        }
     }
 
     @EventHandler
@@ -1106,7 +1682,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         ItemStack item = viewer.getInventory().getItem(playerSlot);
         if (item == null || item.getType().isAir()) return;
         if (!VAULT_ITEMS.contains(item.getType().name())) {
-            viewer.sendMessage("§cItem não catalogado no Baú do Fim.");
+            sendStyled(viewer, "§cItem não catalogado no Baú do Fim.");
             return;
         }
         PlayerProfile ownerProfile = profile(owner);
@@ -1118,7 +1694,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         if (freeSlot < 0) {
-            viewer.sendMessage("§cBaú cheio (27/27)!");
+            sendStyled(viewer, "§cBaú cheio (27/27)!");
             return;
         }
         ownerProfile.vault[freeSlot] = new ItemStack(item.getType(), item.getAmount());
@@ -1132,24 +1708,52 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         int rank = rankIndex(pr.rank);
         long addedCoins = Math.round(coins * RANK_MULTIPLIER[rank] * Math.max(1, multiplier));
         pr.balance = saturatingAdd(pr.balance, addedCoins);
+        // XP nunca promove automaticamente: o jogador precisa comprar o próximo rank
+        // com Rubis usando /rankup, evitando saltos gratuitos por farms de mobs.
         pr.xp = saturatingAdd(pr.xp, xp * Math.max(1, multiplier));
-        String promoted = null;
-        long bonus = 0;
-        while (rank < RANKS.length - 1 && pr.xp >= RANK_XP[rank + 1]) {
-            rank++;
-            pr.rank = RANKS[rank];
-            pr.balance = saturatingAdd(pr.balance, RANK_BONUS[rank]);
-            bonus += RANK_BONUS[rank];
-            promoted = pr.rank;
+    }
+
+    void applyRankPerks(Player player) {
+        if (player == null || !player.isOnline()) return;
+        int rank = rankIndex(profile(player).rank);
+        var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth != null) {
+            double desired = 20.0 + RANK_EXTRA_HEALTH[rank];
+            if (Math.abs(maxHealth.getBaseValue() - desired) > 0.01) maxHealth.setBaseValue(desired);
+            if (player.getHealth() > desired) player.setHealth(desired);
         }
-        if (promoted != null) {
-            final String nextRank = promoted;
-            final long totalBonus = bonus;
-            Bukkit.getScheduler().runTask(this, () -> {
-                p.sendTitle("§6§l♛ " + nextRank, "§eBônus de evolução: +$" + totalBonus + " Rubis!", 5, 50, 15);
-                Bukkit.broadcastMessage(prefix() + p.getName() + " evoluiu para " + nextRank + "!");
-            });
+        if (rank == RANKS.length - 1) ensureCrownRoyalEffects(player);
+        else {
+            player.removePotionEffect(PotionEffectType.STRENGTH);
+            player.removePotionEffect(PotionEffectType.RESISTANCE);
         }
+    }
+
+    private void ensureCrownRoyalEffects(Player player) {
+        PotionEffect strength = player.getPotionEffect(PotionEffectType.STRENGTH);
+        if (strength == null || strength.getAmplifier() < 1 || strength.getDuration() < 40)
+            player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 1_200, 1, false, false, true), true);
+        PotionEffect resistance = player.getPotionEffect(PotionEffectType.RESISTANCE);
+        if (resistance == null || resistance.getAmplifier() < 1 || resistance.getDuration() < 40)
+            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 1_200, 1, false, false, true), true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void restoreRankPerksAfterRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (player.isOnline()) applyRankPerks(player);
+        });
+    }
+
+    static int requiredRankForOffer(int index) {
+        return switch (index) {
+            case 2, 9, 10, 14, 15, 21 -> 3; // Escarlate/Arcano e acima
+            case 16, 19, 20 -> 4;          // Soberano e acima
+            case 17, 18 -> 5;              // Imortal e acima
+            case 22 -> 2;                  // XP bottles: Escarlate e acima
+            default -> 0;
+        };
     }
 
     private long eventMultiplier(String category) {
@@ -1176,11 +1780,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             case "torneio", "arena" -> { eventName = "TORNEIO DA COROA"; eventSeconds = 30; eventGrace = 10; eventActive = Math.max(60, seconds); eventMultiplier = 1; eventKind = "torneio"; }
             default -> { eventName = preset.toUpperCase(Locale.ROOT); eventSeconds = 20; eventActive = Math.max(30, seconds); }
         }
-        Bukkit.broadcastMessage(prefix() + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
+        broadcastStyled(prefix() + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
         if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
         if ("eclipse".equals(preset) || "lua".equals(preset) || "bloodmoon".equals(preset)) {
             for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(gradientLegacy(eventName, "eclipse"),
-                    "§6" + eventPhase + " • " + eventSeconds + "s • " + eventMultiplier + "x XP/Rubis", 10, 65, 15);
+                    stylizeLegacy("§6" + eventPhase + " • " + eventSeconds + "s • " + eventMultiplier + "x XP/Rubis"), 10, 65, 15);
         }
     }
 
@@ -1194,8 +1798,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             stopEvent();
             return;
         }
-        Bukkit.broadcastMessage(prefix() + "§6" + eventName + " • Fase: " + eventPhase);
-        Bukkit.getOnlinePlayers().forEach(p -> p.sendTitle("§c" + eventName, "§6Fase: " + eventPhase, 8, 55, 15));
+        broadcastStyled(prefix() + "§6" + eventName + " • Fase: " + eventPhase);
+        Bukkit.getOnlinePlayers().forEach(p -> p.sendTitle(stylizeLegacy("§c" + eventName), stylizeLegacy("§6Fase: " + eventPhase), 8, 55, 15));
     }
 
     void stopEvent() {
@@ -1204,7 +1808,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         eventPhase = null;
         eventKind = null;
         eventSeconds = 0;
-        Bukkit.broadcastMessage(prefix() + "§6Evento encerrado: " + name);
+        broadcastStyled(prefix() + "§6Evento encerrado: " + name);
     }
 
     private void clearDroppedItems() {
@@ -1216,11 +1820,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void teleport(Player p, Location location) {
-        if (location == null || location.getWorld() == null) { p.sendMessage("§cDestino ainda não foi definido."); return; }
+        if (location == null || location.getWorld() == null) { sendStyled(p, "§cDestino ainda não foi definido."); return; }
         lastLocations.put(p.getUniqueId(), p.getLocation().clone());
         p.teleportAsync(location).thenAccept(ok -> {
-            if (ok) p.sendMessage(prefix() + "Teleportado.");
-            else p.sendMessage("§cFalha no teleporte.");
+            if (ok) sendStyled(p, prefix() + "Teleportado.");
+            else sendStyled(p, "§cFalha no teleporte.");
         });
     }
 
@@ -1236,13 +1840,208 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         put(inv, 15, Material.EXPERIENCE_BOTTLE, "§6♛ Subir Rank (/rankup)");
         Guild clan = guildOf(p.getUniqueId());
         put(inv, 16, Material.SHIELD, clan == null ? "§5🛡 /clan criar <TAG> <Nome>" : "§5🛡 Clã [" + clan.tag + "]");
+        put(inv, 22, Material.TARGET, "§c♛ Recompensas & Caçadas");
         p.openInventory(inv);
+    }
+
+    void openBountyMenu(Player player) {
+        Inventory inv = createMenu(player, "bounty", 54,
+                "§4♛ §lMERCADO DE RECOMPENSAS §8• §cCaçadas", "main");
+        decorate(inv);
+        PlayerProfile owner = profile(player);
+        put(inv, 4, Material.GOLD_INGOT, "§6Seu saldo: §f" + owner.balance + " Rubis");
+        put(inv, 49, Material.WRITABLE_BOOK, "§c♛ CONTRATOS ATIVOS §8• §7Clique para ver e aceitar");
+        put(inv, 50, Material.BARRIER, "§7Fechar menu");
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+        List<? extends Player> targets = Bukkit.getOnlinePlayers().stream()
+                .filter(target -> !target.getUniqueId().equals(player.getUniqueId()))
+                .filter(this::isAuthed)
+                .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        for (int i = 0; i < Math.min(slots.length, targets.size()); i++) {
+            Player target = targets.get(i);
+            BountyContract contract = bounties.get(target.getUniqueId());
+            String bountyText = contract == null ? "§7Sem recompensa ativa" : "§6Recompensa: §f" + contract.amount + " Rubis";
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            SkullMeta meta = (SkullMeta) head.getItemMeta();
+            meta.setOwningPlayer(target);
+            meta.displayName(visuals.component(stylizeLegacy("§c♛ §f" + target.getName())));
+            meta.lore(List.of(
+                    visuals.component(stylizeLegacy(bountyText)),
+                    visuals.component(stylizeLegacy("§7Clique para escolher o valor")),
+                    visuals.component(stylizeLegacy("§8Alvo: " + target.getName()))
+            ));
+            meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-target"),
+                    PersistentDataType.STRING, target.getUniqueId().toString());
+            head.setItemMeta(meta);
+            inv.setItem(slots[i], head);
+        }
+        if (targets.isEmpty()) put(inv, 22, Material.BARRIER, "§cNenhum jogador disponível no momento");
+        player.openInventory(inv);
+    }
+
+    private void openBountyAmountMenu(Player player, UUID targetId) {
+        Player target = Bukkit.getPlayer(targetId);
+        if (target == null || !isAuthed(target)) {
+            sendStyled(player, "§cEsse alvo não está mais disponível.");
+            openBountyMenu(player);
+            return;
+        }
+        Inventory inv = createMenu(player, "bounty", 27,
+                "§4♛ §lDEFINIR RECOMPENSA §8• §c" + target.getName(), "amount:" + targetId);
+        decorate(inv);
+        put(inv, 4, Material.PLAYER_HEAD, "§cAlvo: §f" + target.getName());
+        long[] amounts = {100, 500, 1_000, 5_000, 10_000};
+        int[] slots = {10, 11, 13, 15, 16};
+        Material[] icons = {Material.COPPER_INGOT, Material.IRON_INGOT, Material.GOLD_INGOT,
+                Material.DIAMOND, Material.EMERALD};
+        for (int i = 0; i < amounts.length; i++) {
+            ItemStack item = new ItemStack(icons[i]);
+            ItemMeta meta = item.getItemMeta();
+            meta.displayName(visuals.component(stylizeLegacy("§6+" + amounts[i] + " Rubis")));
+            meta.lore(List.of(
+                    visuals.component(stylizeLegacy("§7Adicionar este valor à recompensa")),
+                    visuals.component(stylizeLegacy("§8Seu saldo: " + profile(player).balance + " Rubis"))
+            ));
+            meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-amount"),
+                    PersistentDataType.LONG, amounts[i]);
+            item.setItemMeta(meta);
+            inv.setItem(slots[i], item);
+        }
+        put(inv, 22, Material.ARROW, "§7Voltar aos jogadores");
+        player.openInventory(inv);
+    }
+
+    private void openBountyContracts(Player player) {
+        Inventory inv = createMenu(player, "bounty", 54,
+                "§4♛ §lQUADRO DE CAÇADAS §8• §cContratos", "contracts");
+        decorate(inv);
+        put(inv, 4, Material.GOLD_INGOT, "§6Seu saldo: §f" + profile(player).balance + " Rubis");
+        put(inv, 49, Material.ARROW, "§7Voltar aos alvos");
+        put(inv, 50, Material.BARRIER, "§7Fechar menu");
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+        List<Map.Entry<UUID, BountyContract>> active = bounties.entrySet().stream()
+                .sorted(Map.Entry.<UUID, BountyContract>comparingByValue(
+                        Comparator.comparingLong((BountyContract bounty) -> bounty.amount).reversed()))
+                .toList();
+        int count = Math.min(slots.length, active.size());
+        for (int i = 0; i < count; i++) {
+            Map.Entry<UUID, BountyContract> entry = active.get(i);
+            OfflinePlayer target = Bukkit.getOfflinePlayer(entry.getKey());
+            BountyContract contract = entry.getValue();
+            String hunterName = contract.hunter == null ? "Livre" : Optional.ofNullable(Bukkit.getOfflinePlayer(contract.hunter).getName()).orElse("Caçador reservado");
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            SkullMeta meta = (SkullMeta) head.getItemMeta();
+            meta.setOwningPlayer(target);
+            meta.displayName(visuals.component(stylizeLegacy("§c♛ §f" + Optional.ofNullable(target.getName()).orElse("Jogador"))));
+            meta.lore(List.of(
+                    visuals.component(stylizeLegacy("§6Prêmio: §f" + contract.amount + " Rubis")),
+                    visuals.component(stylizeLegacy("§7Caçador: §f" + hunterName)),
+                    visuals.component(stylizeLegacy(contract.hunter == null ? "§aClique para aceitar a caçada" : "§8Contrato já reservado"))
+            ));
+            meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-contract"),
+                    PersistentDataType.STRING, entry.getKey().toString());
+            head.setItemMeta(meta);
+            inv.setItem(slots[i], head);
+        }
+        if (active.isEmpty()) put(inv, 22, Material.BARRIER, "§7Nenhum contrato ativo");
+        player.openInventory(inv);
+    }
+
+    private void handleBountyMenuClick(Player player, InventoryClickEvent event, int slot) {
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || clicked.getType().isAir()) return;
+        ItemMeta meta = clicked.getItemMeta();
+        if (meta == null) return;
+        var data = meta.getPersistentDataContainer();
+        String targetRaw = data.get(new NamespacedKey(this, "bounty-target"), PersistentDataType.STRING);
+        String contractRaw = data.get(new NamespacedKey(this, "bounty-contract"), PersistentDataType.STRING);
+        Long amount = data.get(new NamespacedKey(this, "bounty-amount"), PersistentDataType.LONG);
+        if (slot == 50) { player.closeInventory(); return; }
+        String page = guiTargets.getOrDefault(player.getUniqueId(), "main");
+        if (slot == 49) {
+            if ("contracts".equals(page)) openBountyMenu(player);
+            else if ("main".equals(page)) openBountyContracts(player);
+            return;
+        }
+        if (slot == 22 && page.startsWith("amount:")) {
+            openBountyMenu(player);
+            return;
+        }
+        if (targetRaw != null) {
+            try { openBountyAmountMenu(player, UUID.fromString(targetRaw)); }
+            catch (IllegalArgumentException ignored) { sendStyled(player, "§cAlvo inválido."); }
+            return;
+        }
+        if (amount != null) {
+            String rawTarget = guiTargets.get(player.getUniqueId());
+            if (rawTarget != null && rawTarget.startsWith("amount:")) rawTarget = rawTarget.substring("amount:".length());
+            UUID targetId;
+            try { targetId = UUID.fromString(rawTarget); }
+            catch (RuntimeException ex) { sendStyled(player, "§cSeleção expirada."); openBountyMenu(player); return; }
+            PlayerProfile payer = profile(player);
+            if (payer.balance < amount) {
+                sendStyled(player, "§cSaldo insuficiente para essa recompensa.");
+                return;
+            }
+            Player target = Bukkit.getPlayer(targetId);
+            if (target == null || !isAuthed(target) || targetId.equals(player.getUniqueId())) {
+                sendStyled(player, "§cO alvo não está mais disponível.");
+                openBountyMenu(player);
+                return;
+            }
+            payer.balance -= amount;
+            BountyContract existing = bounties.get(targetId);
+            if (existing == null) bounties.put(targetId, new BountyContract(amount, null));
+            else existing.amount = saturatingAdd(existing.amount, amount);
+            saveData();
+            broadcastStyled("§4♛ RECOMPENSA ATUALIZADA §8» §f" + target.getName()
+                    + " §cvale agora §f" + bounties.get(targetId).amount + " Rubis§c!");
+            sendStyled(player, "§aRecompensa adicionada. Saldo restante: " + payer.balance + " Rubis.");
+            openBountyMenu(player);
+            return;
+        }
+        if (contractRaw != null) {
+            UUID targetId;
+            try { targetId = UUID.fromString(contractRaw); }
+            catch (IllegalArgumentException ex) { return; }
+            BountyContract contract = bounties.get(targetId);
+            if (contract == null) { sendStyled(player, "§cEste contrato não está mais ativo."); openBountyContracts(player); return; }
+            if (contract.hunter != null && !contract.hunter.equals(player.getUniqueId())) {
+                sendStyled(player, "§cEsta caçada já foi aceita por outro jogador.");
+                return;
+            }
+            if (targetId.equals(player.getUniqueId())) {
+                sendStyled(player, "§cVocê não pode aceitar uma recompensa sobre si mesmo.");
+                return;
+            }
+            for (Map.Entry<UUID, BountyContract> entry : bounties.entrySet()) {
+                if (player.getUniqueId().equals(entry.getValue().hunter) && !entry.getKey().equals(targetId)) {
+                    sendStyled(player, "§cVocê já possui outra caçada ativa.");
+                    return;
+                }
+            }
+            if (contract.hunter != null) {
+                sendStyled(player, "§eVocê já aceitou esta caçada.");
+                return;
+            }
+            contract.hunter = player.getUniqueId();
+            saveData();
+            sendStyled(player, "§6Caçada aceita! Elimine o alvo para receber " + contract.amount + " Rubis.");
+            Player target = Bukkit.getPlayer(targetId);
+            if (target != null) sendStyled(target, "§cUm caçador aceitou sua recompensa.");
+            if (auditLog != null) auditLog.record("SECURITY", player.getName(),
+                    "bounty-accepted target=" + targetId + ";amount=" + contract.amount);
+            openBountyContracts(player);
+        }
     }
 
     void openShop(Player p, boolean sell) {
         Inventory inv = createMenu(p, "shop", 54, sell ? "§5❖ Loja SimpleSMP • VENDER ❖" : "§5❖ Loja SimpleSMP • COMPRAR ❖", Boolean.toString(sell));
         decorate(inv);
+        int playerRank = rankIndex(profile(p).rank);
         put(inv, 4, Material.SUNFLOWER, "§6✦ Saldo: $" + profile(p).balance + " Rubis");
+        put(inv, 46, Material.NETHER_STAR, "§cRank: §f" + profile(p).rank + " §8• §7Multiplicador de venda: " + RANK_MULTIPLIER[playerRank] + "x");
         put(inv, 48, Material.CRIMSON_SIGN, "§5◈ /sell • /sellall • /menu");
         put(inv, 49, sell ? Material.GOLD_INGOT : Material.EMERALD, sell ? "§6🔄 COMPRAR (Clique p/ VENDER)" : "§a🔄 VENDER (Clique p/ COMPRAR)");
         put(inv, 50, Material.NETHER_STAR, "§6✦ Entrega Imediata ✦");
@@ -1252,8 +2051,22 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             int amount = Integer.parseInt(OFFERS[i][1]);
             ItemStack item = new ItemStack(material, Math.min(amount, material.getMaxStackSize()));
             ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName(stylizeLegacy(sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
-                    : "§6🛒 " + OFFERS[i][4] + " — $" + OFFERS[i][2]));
+            int requiredRank = requiredRankForOffer(i);
+            boolean locked = !sell && playerRank < requiredRank;
+            long basePrice = Long.parseLong(OFFERS[i][2]);
+            long rankPrice = Math.max(1L, Math.round(basePrice * (1.0 - Math.min(0.10, playerRank * 0.02))));
+            long sellPrice = Math.round(Long.parseLong(OFFERS[i][3]) * RANK_MULTIPLIER[playerRank]);
+            meta.displayName(visuals.component(stylizeLegacy(locked
+                    ? "§c🔒 " + OFFERS[i][4] + " — BLOQUEADO"
+                    : sell ? "§a💰 " + OFFERS[i][4] + " — +$" + sellPrice
+                    : "§6🛒 " + OFFERS[i][4] + " — $" + rankPrice)));
+            if (requiredRank > 0) {
+                String rankName = RANKS[Math.min(requiredRank, RANKS.length - 1)];
+                meta.lore(List.of(visuals.component(locked ? "§cRequer rank: " + rankName : "§7Requisito: " + rankName + " ou superior"),
+                        visuals.component(sell ? "§7Venda disponível para todos os ranks" : "§7Desconto de rank aplicado no preço")));
+            } else if (!sell) {
+                meta.lore(List.of(visuals.component("§7Disponível para todos os ranks"), visuals.component("§7Desconto por rank: " + Math.min(10, playerRank * 2) + "%")));
+            }
             meta.getPersistentDataContainer().set(new NamespacedKey(this, "offer"), PersistentDataType.INTEGER, i);
             item.setItemMeta(meta);
             inv.setItem(OFFER_SLOTS[i], item);
@@ -1290,10 +2103,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     void openThemes(Player p) {
         Inventory inv = createMenu(p, "themes", 54, "§5🎨 Temas SimpleSMP " + ("auto".equals(themeMode) ? "§a[AUTO]" : "§e[MANUAL]") + " 🎨", null);
         decorate(inv);
-        String[] ids = {"obsidian", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice"};
-        String[] labels = {"Obsidiana Real", "Carmesim Imperial", "Sombra Dourada", "Ametista & Sangue", "Cinza & Carmesim", "Oceano Profundo", "Floresta Arcana", "Rosa Imperial", "Meia-noite", "Gelo Ártico"};
-        Material[] icons = {Material.NETHER_STAR, Material.RED_NETHER_BRICKS, Material.GOLD_BLOCK, Material.AMETHYST_SHARD, Material.REDSTONE_BLOCK, Material.PRISMARINE_CRYSTALS, Material.MOSS_BLOCK, Material.PINK_DYE, Material.OBSIDIAN, Material.PACKED_ICE};
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 20, 22, 24};
+        String[] ids = {"obsidian", "scarlet", "gold", "amethyst", "ash"};
+        String[] labels = {"Obsidiana Real", "Eclipse Escarlate", "Sombra Dourada", "Ametista & Sangue", "Cinza Carmesim"};
+        Material[] icons = {Material.NETHER_STAR, Material.RED_NETHER_BRICKS, Material.GOLD_BLOCK, Material.AMETHYST_SHARD, Material.REDSTONE_BLOCK};
+        int[] slots = {10, 11, 13, 15, 16};
         for (int i = 0; i < ids.length; i++) put(inv, slots[i], icons[i], "§f" + labels[i] + (ids[i].equals(theme) ? " §a✔ ATIVO" : ""));
         put(inv, 31, Material.COMPASS, "§a✦ Tema automático: " + ("auto".equals(themeMode) ? "§aATIVO" : "§cDESATIVADO"));
         p.openInventory(inv);
@@ -1310,7 +2123,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private Inventory createMenu(Player p, String type, int size, String title, String target) {
-        Inventory inventory = Bukkit.createInventory(p, size, stylizeLegacy(title));
+        Inventory inventory = Bukkit.createInventory(p, size, visuals.component(stylizeLegacy(title)));
         playThemeEffect(p);
         UUID id = p.getUniqueId();
         guiTypes.put(id, type);
@@ -1323,13 +2136,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void playThemeEffect(Player p) {
         if (!sounds) return;
         Sound sound = switch (theme) {
-            case "crimson", "rose" -> Sound.BLOCK_BEACON_POWER_SELECT;
-            case "obsidian", "midnight" -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
+            case "scarlet", "crimson", "eclipse" -> Sound.BLOCK_BEACON_POWER_SELECT;
+            case "obsidian", "royal" -> Sound.BLOCK_RESPAWN_ANCHOR_CHARGE;
             case "gold" -> Sound.BLOCK_NOTE_BLOCK_BELL;
             case "amethyst" -> Sound.BLOCK_AMETHYST_BLOCK_CHIME;
-            case "ocean" -> Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE;
-            case "forest" -> Sound.BLOCK_AZALEA_LEAVES_HIT;
-            case "ice" -> Sound.BLOCK_GLASS_BREAK;
+            case "ash" -> Sound.BLOCK_NOTE_BLOCK_BIT;
             default -> Sound.BLOCK_NOTE_BLOCK_BIT;
         };
         p.playSound(p.getLocation(), sound, 0.55f, 1.15f);
@@ -1340,44 +2151,29 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Material even;
         Material odd;
         switch (theme) {
-            case "crimson" -> {
-                corner = Material.REDSTONE_BLOCK;
+            case "scarlet", "crimson", "eclipse" -> {
+                corner = Material.MAGENTA_STAINED_GLASS_PANE;
                 even = Material.RED_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "eclipse", "amethyst" -> {
-                corner = Material.MAGENTA_STAINED_GLASS_PANE;
-                even = Material.PURPLE_STAINED_GLASS_PANE;
-                odd = Material.BLACK_STAINED_GLASS_PANE;
-            }
-            case "gold" -> {
+            case "gold", "gilded" -> {
                 corner = Material.YELLOW_STAINED_GLASS_PANE;
                 even = Material.ORANGE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "ash", "midnight", "obsidian" -> {
-                corner = Material.GRAY_STAINED_GLASS_PANE;
-                even = Material.RED_STAINED_GLASS_PANE;
+            case "amethyst", "purple" -> {
+                corner = Material.YELLOW_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
-            case "ocean", "ice" -> {
-                corner = Material.PRISMARINE_CRYSTALS;
-                even = Material.CYAN_STAINED_GLASS_PANE;
-                odd = Material.BLUE_STAINED_GLASS_PANE;
-            }
-            case "forest" -> {
-                corner = Material.MOSS_BLOCK;
-                even = Material.LIME_STAINED_GLASS_PANE;
-                odd = Material.GREEN_STAINED_GLASS_PANE;
-            }
-            case "rose" -> {
-                corner = Material.PINK_DYE;
-                even = Material.PINK_STAINED_GLASS_PANE;
-                odd = Material.RED_STAINED_GLASS_PANE;
+            case "ash", "crimsonash", "midnight" -> {
+                corner = Material.RED_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
+                odd = Material.GRAY_STAINED_GLASS_PANE;
             }
             default -> {
-                corner = Material.REDSTONE_BLOCK;
-                even = Material.RED_STAINED_GLASS_PANE;
+                corner = Material.YELLOW_STAINED_GLASS_PANE;
+                even = Material.PURPLE_STAINED_GLASS_PANE;
                 odd = Material.BLACK_STAINED_GLASS_PANE;
             }
         }
@@ -1394,7 +2190,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void put(Inventory inv, int slot, Material material, String name) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(stylizeLegacy(name));
+        meta.displayName(visuals.component(stylizeLegacy(name)));
         item.setItemMeta(meta);
         inv.setItem(slot, item);
     }
@@ -1406,17 +2202,27 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         int quantity = Integer.parseInt(offer[1]);
         long price = Long.parseLong(sell ? offer[3] : offer[2]);
         PlayerProfile pr = profile(p);
+        if (sell) price = Math.round(price * RANK_MULTIPLIER[rankIndex(pr.rank)]);
+        if (!sell) {
+            int requiredRank = requiredRankForOffer(index);
+            int currentRank = rankIndex(pr.rank);
+            if (currentRank < requiredRank) {
+                sendStyled(p, "§cEste item exige o rank " + RANKS[requiredRank] + " ou superior.");
+                return;
+            }
+            price = Math.max(1L, Math.round(price * (1.0 - Math.min(0.10, currentRank * 0.02))));
+        }
         if (sell) {
-            if (!removeItems(p, material, quantity)) { p.sendMessage("§cVocê não tem " + offer[4] + " suficiente."); return; }
+            if (!removeItems(p, material, quantity)) { sendStyled(p, "§cVocê não tem " + offer[4] + " suficiente."); return; }
             pr.balance = saturatingAdd(pr.balance, price);
         } else {
-            if (pr.balance < price) { p.sendMessage("§cSaldo insuficiente. Custa $" + price + "."); return; }
-            if (!canFit(p, material, quantity)) { p.sendMessage("§cInventário sem espaço suficiente."); return; }
+            if (pr.balance < price) { sendStyled(p, "§cSaldo insuficiente. Custa $" + price + "."); return; }
+            if (!canFit(p, material, quantity)) { sendStyled(p, "§cInventário sem espaço suficiente."); return; }
             p.getInventory().addItem(new ItemStack(material, quantity));
             pr.balance -= price;
         }
         saveData();
-        p.sendMessage(prefix() + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
+        sendStyled(p, prefix() + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
         openShop(p, sell);
     }
 
@@ -1448,7 +2254,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void handleInvseeClick(Player staff, InventoryClickEvent event, int slot) {
         String target = guiTargets.get(staff.getUniqueId());
         Player victim = target == null ? null : Bukkit.getPlayerExact(target);
-        if (victim == null) { staff.sendMessage("§cJogador desconectou."); staff.closeInventory(); return; }
+        if (victim == null) { sendStyled(staff, "§cJogador desconectou."); staff.closeInventory(); return; }
         if (slot == 44) {
             victim.getInventory().clear();
             victim.getInventory().setArmorContents(new ItemStack[4]);
@@ -1476,7 +2282,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private static int rankIndex(String rank) {
-        for (int i = 0; i < RANKS.length; i++) if (RANKS[i].equalsIgnoreCase(rank)) return i;
+        String normalized = rank == null ? "" : rank.trim().replaceAll("\\s+", " ");
+        for (int i = 0; i < RANKS.length; i++) if (RANKS[i].equalsIgnoreCase(normalized)) return i;
         return 0;
     }
 
@@ -1499,7 +2306,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         long span = Math.max(1, RANK_XP[i + 1] - RANK_XP[i]);
         long done = Math.max(0, Math.min(span, p.xp - RANK_XP[i]));
         int filled = (int) Math.min(5, done * 5 / span);
-        return "§5[" + "▪".repeat(filled) + "▫".repeat(5 - filled) + "]";
+        return visuals.palette().primary() + "[" + "▪".repeat(filled) + "▫".repeat(5 - filled) + "]";
     }
 
     String rankTagLegacy(String rank) {
@@ -1518,13 +2325,32 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     String stylize(String text, String fontName) { return visuals.font(text); }
 
+    private String applyThemePalette(String input) {
+        if (input == null || input.isEmpty()) return "";
+        if (input.indexOf("§x") >= 0) return input;
+        VisualEngine.Palette palette = visuals.palette();
+        return input.replace("§0", palette.muted()).replace("§1", palette.primary())
+                .replace("§2", palette.primary()).replace("§3", palette.accent())
+                .replace("§4", palette.primary()).replace("§5", palette.primary())
+                .replace("§6", palette.highlight()).replace("§7", palette.muted())
+                .replace("§8", palette.muted()).replace("§9", palette.accent())
+                .replace("§a", palette.accent()).replace("§b", palette.accent())
+                .replace("§c", palette.accent()).replace("§d", palette.accent())
+                .replace("§e", palette.highlight()).replace("§f", palette.text());
+    }
+
     String stylizeLegacy(String input) {
         if (input == null || input.isEmpty()) return "";
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < input.length(); i++) {
-            char c = input.charAt(i);
-            if (c == 167 && i + 1 < input.length()) { out.append(c).append(input.charAt(++i)); continue; }
-            out.append(stylize(String.valueOf(c), font));
+        String themed = applyThemePalette(input);
+        StringBuilder out = new StringBuilder(themed.length() + 24);
+        for (int i = 0; i < themed.length();) {
+            int cp = themed.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp == 167 && i < themed.length()) {
+                out.append('§').append(themed.charAt(i++));
+                continue;
+            }
+            out.append(stylize(new String(Character.toChars(cp)), font));
         }
         return out.toString();
     }
@@ -1643,6 +2469,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         config.set(root + ".pitch", loc.getPitch());
     }
 
+    private static final class WorldPerformanceBaseline {
+        final int viewDistance, simulationDistance, sendViewDistance;
+        final EnumMap<SpawnCategory, Integer> spawnLimits;
+        final EnumMap<SpawnCategory, Long> spawnIntervals;
+        WorldPerformanceBaseline(int viewDistance, int simulationDistance, int sendViewDistance,
+                EnumMap<SpawnCategory, Integer> spawnLimits, EnumMap<SpawnCategory, Long> spawnIntervals) {
+            this.viewDistance = viewDistance;
+            this.simulationDistance = simulationDistance;
+            this.sendViewDistance = sendViewDistance;
+            this.spawnLimits = spawnLimits;
+            this.spawnIntervals = spawnIntervals;
+        }
+    }
+
+
     private static final class AntiCheatState {
         Location sample;
         long sampleAt;
@@ -1666,6 +2507,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         final boolean here;
         final long expiresAt;
         TpaRequest(UUID from, boolean here, long expiresAt) { this.from = from; this.here = here; this.expiresAt = expiresAt; }
+    }
+
+    static final class BountyContract {
+        long amount;
+        UUID hunter;
+        BountyContract(long amount, UUID hunter) { this.amount = amount; this.hunter = hunter; }
     }
 
     static final class GuildInvite {

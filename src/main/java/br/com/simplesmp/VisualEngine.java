@@ -33,24 +33,21 @@ final class VisualEngine {
     String icon(String key) { return symbols.get(key); }
     net.kyori.adventure.text.Component component(String text) { return fonts.component(text); }
 
-    void prepareResourcePack() { fonts.generatePack(); }
 
     void render(Player player) {
         if (!plugin.isAuthed(player)) {
             core.run("login", () -> login.render(player),
-                () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
+                () -> player.sendTitle(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦"), plugin.stylizeLegacy("§eUse /login <senha>"), 0, 40, 0));
             return;
         }
         core.run("scorebar", () -> scorebar.render(player),
-            () -> player.sendActionBar(net.kyori.adventure.text.Component.text("SimpleSMP")));
+            () -> player.sendActionBar(plugin.stylizeLegacy("SimpleSMP")));
         core.run("tab", () -> tab.render(player),
-            () -> player.setPlayerListHeaderFooter("§5✦ SIMPLESMP ✦", "§7SMP • Clãs • Economia"));
+            () -> player.sendPlayerListHeaderAndFooter(component(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦")), component(plugin.stylizeLegacy("§7SMP • Clãs • Economia"))));
     }
 
-    void forget(Player player) { fonts.forget(player); }
 
     void renderLogin(Player player) {
-        fonts.offerPack(player);
         core.run("login", () -> login.render(player),
             () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
     }

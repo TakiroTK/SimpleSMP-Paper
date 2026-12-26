@@ -3,58 +3,121 @@ package br.com.simplesmp;
 import java.util.Locale;
 import java.util.Map;
 
-/** Palette resolver. Built-ins are stable; server owners can add unlimited named palettes in config.yml. */
+/** Native SimpleSMP color system: original palettes, gradients and presentation rules. */
 final class ThemeEngine {
-    private static final Map<String, VisualEngine.Palette> THEMES = Map.ofEntries(
-        Map.entry("crimson", p("§5","§c","§d","§f","§8")),
-        Map.entry("eclipse", p("§5","§c","§d","§f","§8")),
-        Map.entry("obsidian", p("§8","§7","§c","§f","§0")),
-        Map.entry("gold", p("§6","§e","§c","§f","§8")),
-        Map.entry("amethyst", p("§5","§d","§c","§f","§8")),
-        Map.entry("ocean", p("§3","§b","§f","§9","§8")),
-        Map.entry("forest", p("§2","§a","§e","§f","§8")),
-        Map.entry("rose", p("§5","§d","§c","§f","§8")),
-        Map.entry("midnight", p("§8","§7","§4","§f","§0")),
-        Map.entry("ash", p("§8","§7","§c","§f","§0")),
-        Map.entry("ice", p("§3","§b","§f","§9","§8"))
+    private static final Map<String, RgbPalette> THEMES = Map.ofEntries(
+        Map.entry("obsidian", new RgbPalette(126,18,38, 238,64,82, 244,190,96, 61,37,52)),
+        Map.entry("royal", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
+        Map.entry("simplesmp", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
+        Map.entry("crimson", new RgbPalette(174,22,45, 255,83,96, 255,195,118, 79,28,42)),
+        Map.entry("scarlet", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
+        Map.entry("eclipse", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
+        Map.entry("gold", new RgbPalette(177,119,35, 244,194,92, 255,229,161, 79,54,35)),
+        Map.entry("gilded", new RgbPalette(245,196,81, 225,29,72, 254,240,138, 92,66,48)),
+        Map.entry("amethyst", new RgbPalette(100,56,156, 191,105,224, 242,184,255, 57,37,79)),
+        Map.entry("purple", new RgbPalette(168,85,247, 225,29,72, 245,208,120, 88,42,128)),
+        Map.entry("ash", new RgbPalette(87,65,79, 205,68,80, 222,174,123, 45,43,53)),
+        Map.entry("crimsonash", new RgbPalette(239,68,68, 139,92,246, 251,191,36, 71,61,84)),
+        // Compatibility aliases resolve to the nearest native SimpleSMP palette.
+        Map.entry("ocean", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
+        Map.entry("forest", new RgbPalette(225,29,72, 157,78,221, 245,196,81, 88,60,114)),
+        Map.entry("rose", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62)),
+        Map.entry("midnight", new RgbPalette(239,68,68, 139,92,246, 251,191,36, 71,61,84)),
+        Map.entry("ice", new RgbPalette(255,36,76, 124,18,72, 255,209,102, 98,26,62))
     );
 
     private final SimpleSmp plugin;
     ThemeEngine(SimpleSmp plugin) { this.plugin = plugin; }
 
     VisualEngine.Palette palette() {
-        String id = plugin.theme == null ? "crimson" : plugin.theme.toLowerCase(Locale.ROOT);
+        String id = plugin.theme == null ? "obsidian" : plugin.theme.toLowerCase(Locale.ROOT);
         ConfigCache cache = plugin.configCache;
         if (cache != null && cache.customThemes.containsKey(id)) return cache.customThemes.get(id);
         if (id.equals("custom") && cache != null) {
-            VisualEngine.Palette base = THEMES.get("crimson");
-            return p(color(cache.customPrimary, base.primary()), color(cache.customAccent, base.accent()),
-                color(cache.customHighlight, base.highlight()), color(cache.customText, base.text()),
-                color(cache.customMuted, base.muted()));
+            VisualEngine.Palette base = THEMES.get("obsidian").legacy();
+            return new VisualEngine.Palette(color(cache.customPrimary, base.primary()),
+                color(cache.customAccent, base.accent()), color(cache.customHighlight, base.highlight()),
+                color(cache.customText, base.text()), color(cache.customMuted, base.muted()));
         }
-        return THEMES.getOrDefault(id, THEMES.get("crimson"));
+        return THEMES.getOrDefault(id, THEMES.get("obsidian")).legacy();
     }
 
     String gradient(String input) {
-        VisualEngine.Palette palette = palette();
-        String[] colors = {palette.primary(), palette.accent(), palette.highlight(), palette.accent()};
-        StringBuilder out = new StringBuilder();
-        int n = 0;
+        return shimmer(input, (int)(System.currentTimeMillis() / 1000L));
+    }
+
+    /** Original SimpleSMP moving gradient with a restrained highlight pulse. */
+    String shimmer(String input, int phase) {
+        if (input == null || input.isEmpty()) return "";
+        String id = plugin.theme == null ? "obsidian" : plugin.theme.toLowerCase(Locale.ROOT);
+        RgbPalette p = THEMES.getOrDefault(id, THEMES.get("obsidian"));
+        if (plugin.configCache != null && plugin.configCache.customThemes.containsKey(id)) {
+            VisualEngine.Palette custom = plugin.configCache.customThemes.get(id);
+            int[] a = parseRgb(custom.primary(), new int[]{225, 29, 72});
+            int[] b = parseRgb(custom.accent(), new int[]{157, 78, 221});
+            int[] g = parseRgb(custom.highlight(), new int[]{245, 196, 81});
+            int[] m = parseRgb(custom.muted(), new int[]{88, 60, 114});
+            p = new RgbPalette(a[0], a[1], a[2], b[0], b[1], b[2],
+                    g[0], g[1], g[2], m[0], m[1], m[2]);
+        }
+        StringBuilder out = new StringBuilder(input.length() * 14);
+        int total = (int) input.codePoints().filter(cp -> cp != '§' && !Character.isWhitespace(cp)).count();
+        int visible = 0;
+        double shift = Math.floorMod(phase, 14) / 14.0;
         for (int i = 0; i < input.length();) {
-            char c = input.charAt(i++);
-            if (c == '§' && i < input.length()) { out.append(c).append(input.charAt(i++)); continue; }
-            if (!Character.isWhitespace(c)) out.append(colors[n++ % colors.length]);
-            out.append(c);
+            int cp = input.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp == '§' && i < input.length()) { out.append('§').append(input.charAt(i++)); continue; }
+            if (Character.isWhitespace(cp)) { out.appendCodePoint(cp); continue; }
+            double pos = total <= 1 ? 0.0 : (double) visible / (total - 1);
+            double w = Math.abs(((pos + shift) % 1.0) - 0.5) * 2.0;
+            int red = blend(p.ar,p.br,w), green = blend(p.ag,p.bg,w), blue = blend(p.ab,p.bb,w);
+            if (phase > 0 && Math.floorMod(visible + phase, Math.max(1,total)) == 0) {
+                red = (red + p.gr) / 2; green = (green + p.gg) / 2; blue = (blue + p.gb) / 2;
+            }
+            out.append(hex(red,green,blue)).appendCodePoint(cp);
+            visible++;
         }
         return out.toString();
     }
 
-    private static VisualEngine.Palette p(String a, String b, String c, String d, String e) {
-        return new VisualEngine.Palette(a, b, c, d, e);
+    private static int[] parseRgb(String value, int[] fallback) {
+        if (value == null) return fallback;
+        String raw = value.replace('&', '§');
+        if (!raw.matches("(?i)§x(§[0-9a-f]){6}")) return fallback;
+        StringBuilder hex = new StringBuilder(6);
+        for (int i = 2; i < raw.length(); i += 2) hex.append(raw.charAt(i + 1));
+        try {
+            int color = Integer.parseInt(hex.toString(), 16);
+            return new int[]{(color >> 16) & 255, (color >> 8) & 255, color & 255};
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
-    private static String color(String value, String fallback) {
-        if (value == null || value.isBlank()) return fallback;
-        String v = value.replace('&', '§');
-        return v.matches("§[0-9a-fk-or]") ? v : fallback;
+
+    private static int blend(int a,int b,double w){return (int)Math.round(a+(b-a)*w);}
+    private static String hex(int r,int g,int b){return String.format(Locale.ROOT,"§x§%x§%x§%x§%x§%x§%x",(r>>4)&15,r&15,(g>>4)&15,g&15,(b>>4)&15,b&15);}
+    private static VisualEngine.Palette p(String a,String b,String c,String d,String e){return new VisualEngine.Palette(a,b,c,d,e);}
+    private static String color(String v, String fallback) {
+        if (v == null || v.isBlank()) return fallback;
+        String raw = v.trim();
+        if (raw.matches("#[0-9a-fA-F]{6}")) return rgb(raw.substring(1));
+        if (raw.matches("(?i)&#[0-9a-f]{6}")) return rgb(raw.substring(2));
+        String x = raw.replace('&', '§');
+        if (x.matches("(?i)§#[0-9a-f]{6}")) return rgb(x.substring(2));
+        if (x.matches("(?i)§[0-9a-fk-or]")) return x;
+        if (x.matches("(?i)§x(§[0-9a-f]){6}")) return x;
+        return fallback;
+    }
+
+    private static String rgb(String hex) {
+        String value = hex.toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder("§x");
+        for (int i = 0; i < value.length(); i++) out.append('§').append(value.charAt(i));
+        return out.toString();
+    }
+
+    private record RgbPalette(int ar,int ag,int ab,int br,int bg,int bb,int gr,int gg,int gb,int fr,int fg,int fb) {
+        VisualEngine.Palette legacy(){return p(hex(ar,ag,ab),hex(br,bg,bb),hex(gr,gg,gb),"§f",hex(fr,fg,fb));}
     }
 }

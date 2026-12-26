@@ -6,12 +6,14 @@ import org.bukkit.ChatColor;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -35,6 +37,10 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         plugin.commandCount++;
         String name = command.getName().toLowerCase(Locale.ROOT);
+        if (!(sender instanceof Player) && plugin.auditLog != null) {
+            String raw = "/" + name + (args.length == 0 ? "" : " " + String.join(" ", args));
+            plugin.auditLog.record("COMMAND", sender.getName(), AuditLog.sanitizeCommand(raw));
+        }
         try {
             switch (name) {
                 case "register" -> register(sender, args);
@@ -45,7 +51,30 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "logout" -> logout(sender);
                 case "opguard" -> opguard(sender, args);
                 case "seclog" -> { staff(sender); sendStyled(sender, plugin.audit.isEmpty() ? "§aSem incidentes." : String.join("\n", plugin.audit)); }
-                case "anticheat" -> { verifiedStaff(sender); sendStyled(sender, "§aAntiCheat SimpleSMP ativo: SPEED + FLY (detecção conservadora, sem punição automática). Operadores têm bypass apenas destas verificações. Alertas ficam em /seclog."); }
+                case "log" -> showLog(sender, args);
+                case "opbypass" -> operatorBypass(sender, args);
+                case "nightvision" -> nightVision(sender, args);
+                case "mc" -> vanilla(sender, args);
+                case "say", "me", "teammsg", "op", "deop", "ban-ip", "pardon-ip", "save-all", "reload", "stop", "tick", "transfer", "rotate", "test" -> nativeCommand(sender, name, args);
+                case "gm0" -> gamemodeShortcut(sender, "survival", args);
+                case "gm1" -> gamemodeShortcut(sender, "creative", args);
+                case "gm2" -> gamemodeShortcut(sender, "adventure", args);
+                case "gm3" -> gamemodeShortcut(sender, "spectator", args);
+                case "gmc" -> gamemodeShortcut(sender, "creative", args);
+                case "gms" -> gamemodeShortcut(sender, "survival", args);
+                case "gma" -> gamemodeShortcut(sender, "adventure", args);
+                case "gmsp" -> gamemodeShortcut(sender, "spectator", args);
+                case "give", "effect", "clear", "kill", "time", "weather", "gamerule", "summon", "fill", "clone", "setblock", "locate", "particle", "playsound", "title", "tellraw", "advancement", "attribute", "bossbar", "damage", "item", "loot", "scoreboard", "team", "worldborder", "experience", "forceload", "recipe", "ride", "spreadplayers", "spectate", "spawnpoint", "setworldspawn", "difficulty", "seed", "list", "whitelist", "trigger", "execute", "function", "datapack", "stopsound", "random", "place", "schedule", "return", "debug", "perf", "jfr", "setidletimeout" ->
+                        nativeCommand(sender, name, args);
+                case "enchant" -> enchant(sender, args);
+                case "skin" -> { if (sender instanceof Player) authed(sender); plugin.skinManager.command(sender, args); }
+                case "totemlimit", "totemlimiter", "totems", "tl", "macelimit", "macectrl", "mobclean", "groundclean", "entityclean" ->
+                        plugin.serverSystems.execute(sender, switch (name) {
+                            case "totemlimiter", "totems", "tl" -> "totemlimit";
+                            case "macectrl" -> "macelimit";
+                            default -> name;
+                        }, args);
+                case "anticheat" -> { verifiedStaff(sender); plugin.xrayGuard.report(sender, args); sendStyled(sender, "§7Movimento: SPEED + FLY • X-ray: Paper Anti-Xray + análise conservadora. Sem punição automática."); }
                 case "passe" -> pass(sender, args);
                 case "menu" -> plugin.openHub(authed(sender));
                 case "admin" -> { verifiedStaff(sender); plugin.openAdmin(player(sender)); }
@@ -74,11 +103,10 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "back" -> { Player p = authed(sender); Location loc = plugin.lastLocations.remove(p.getUniqueId()); if (loc == null) loc = plugin.profile(p).lastLocation; if (loc == null) throw new UserError("Sem ponto anterior."); plugin.teleport(p, loc); }
                 case "msg" -> message(sender, args);
                 case "reply" -> reply(sender, args);
-                case "afk" -> { PlayerProfile p = plugin.profile(authed(sender)); p.afk = !p.afk; sendStyled(sender, "§6AFK " + (p.afk ? "ON" : "OFF")); }
+                case "afk" -> toggleAfk(sender, args);
+                case "bounty" -> plugin.openBountyMenu(authed(sender));
                 case "ping" -> ping(sender, args);
-                case "fastping" -> fastPing(sender);
                 case "resources" -> { verifiedStaff(sender); sendStyled(sender, "§6[SimpleSMP Recursos] §f" + plugin.resourceStatus()); }
-                case "fastpingstatus" -> { verifiedStaff(sender); sendStyled(sender, "§6FastPing 24h: §f" + (plugin.fastPingBestTarget.isEmpty() ? "sem destino disponível" : plugin.fastPingBestTarget + " • " + plugin.fastPingBestMs + "ms") + " §7(última verificação: " + (plugin.fastPingLastCheck == 0 ? "aguardando" : new java.util.Date(plugin.fastPingLastCheck)) + ")"); }
                 case "coords" -> coords(sender);
                 case "stats" -> stats(sender, args);
                 case "report" -> report(sender, args);
@@ -86,12 +114,16 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "pay" -> pay(sender, args);
                 case "baltop" -> balanceTop(sender);
                 case "eco" -> eco(sender, args);
-                case "shop" -> plugin.openShop(player(authed(sender)), false);
+                case "shop" -> { plugin.openShop(player(authed(sender)), false); }
                 case "sell" -> sellHand(sender);
                 case "sellall" -> sellAll(sender);
                 case "rank" -> rank(sender);
                 case "rankup" -> rankUp(player(authed(sender)));
                 case "setrank" -> setRank(sender, args);
+                case "itemban" -> itemBan(sender, args);
+                case "itemlimit" -> itemLimit(sender, args);
+                case "nick" -> nick(sender, args);
+                case "tag" -> tag(sender, args);
                 case "theme" -> theme(sender, args);
                 case "themes" -> { verifiedStaff(sender); plugin.openThemes(player(sender)); }
                 case "font" -> setFont(sender, args);
@@ -102,8 +134,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "vanish" -> vanish(sender);
                 case "invsee" -> invsee(sender, args);
                 case "endersee" -> endersee(sender, args);
-                case "tp" -> { verifiedStaff(sender); need(args, 1, "/tp <jogador>"); Player target = online(args[0]); plugin.teleport(player(sender), target.getLocation()); }
-                case "tphere" -> { verifiedStaff(sender); need(args, 1, "/tphere <jogador>"); plugin.teleport(online(args[0]), player(sender).getLocation()); }
+                case "tp" -> teleportCommand(sender, args);
+                case "tphere" -> teleportHere(sender, args);
                 case "tpall" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) if (p != sender && plugin.isAuthed(p)) plugin.teleport(p, player(sender).getLocation()); }
                 case "heal" -> heal(sender, args);
                 case "feed" -> feed(sender, args);
@@ -119,7 +151,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "bc" -> broadcast(sender, args);
                 case "clearlag" -> { verifiedStaff(sender); clearLag(); sendStyled(sender, "§aClearLag executado."); }
                 case "lockchat" -> { verifiedStaff(sender); plugin.chatLocked = !plugin.chatLocked; plugin.saveData(); sendStyled(sender, "§6Chat " + (plugin.chatLocked ? "TRAVADO" : "ABERTO")); }
-                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) sendStyled(p, ""); Bukkit.broadcastMessage(plugin.prefix() + "§eChat limpo pela equipe."); }
+                case "clearchat" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) for (int i = 0; i < 100; i++) sendStyled(p, ""); plugin.broadcastStyled(plugin.prefix() + "§eChat limpo pela equipe."); }
                 case "slowchat" -> { verifiedStaff(sender); need(args, 1, "/slowchat <segundos>"); plugin.slowChat = Math.max(0, Integer.parseInt(args[0])); plugin.saveData(); sendStyled(sender, "§aSlowChat: " + plugin.slowChat + "s."); }
                 case "maintenance" -> { verifiedStaff(sender); plugin.maintenance = !plugin.maintenance; plugin.saveData(); sendStyled(sender, "§6Manutenção " + (plugin.maintenance ? "ATIVA" : "OFF")); }
                 case "salvar" -> { verifiedStaff(sender); plugin.saveData(); sendStyled(sender, "§aBanco salvo em disco."); }
@@ -168,6 +200,477 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    /** Executes commands from the active Minecraft version without copying vanilla command logic. */
+    private void nativeCommand(CommandSender sender, String root, String[] args) {
+        if (sender instanceof Player) authed(sender);
+        String command = root.toLowerCase(Locale.ROOT);
+        if (command.startsWith("minecraft:")) command = command.substring("minecraft:".length());
+        if (!command.matches("[a-z0-9_-]{1,64}")) throw new UserError("Nome de comando inválido.");
+        String line = "minecraft:" + command + (args.length == 0 ? "" : " " + String.join(" ", args));
+        boolean dispatched = Bukkit.getCommandMap().dispatch(sender, line);
+        if (!dispatched) throw new UserError("Comando nativo não disponível nesta versão: " + command);
+    }
+
+    private void vanilla(CommandSender sender, String[] args) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            sendStyled(sender, "§4§lSIMPLESMP §8» §cPONTE DE COMANDOS NATIVOS");
+            sendStyled(sender, "§c/mc <comando> [argumentos] §8— §fExecuta comandos vanilla disponíveis nesta versão.");
+            sendStyled(sender, "§c/mc list [página] §8— §fLista todos os comandos vanilla disponíveis, em páginas.");
+            sendStyled(sender, "§7Exemplos: /mc give @s diamond 64 • /mc effect give @s speed 999999 2");
+            sendStyled(sender, "§7Atalhos: /gms, /gmc, /gma, /gmsp, /gm0–/gm3, /i, /eff, /gr, /xp.");
+            sendStyled(sender, "§7A ponte mantém seletores, sintaxe, sugestões e permissões originais do Minecraft/Paper.");
+            return;
+        }
+        if (args[0].equalsIgnoreCase("list")) {
+            List<String> roots = Bukkit.getCommandMap().getKnownCommands().keySet().stream()
+                    .filter(key -> key.startsWith("minecraft:"))
+                    .map(key -> key.substring("minecraft:".length()))
+                    .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+            int pageSize = 18;
+            int pages = Math.max(1, (roots.size() + pageSize - 1) / pageSize);
+            int page = 1;
+            if (args.length > 1) {
+                try { page = Integer.parseInt(args[1]); }
+                catch (NumberFormatException ex) { throw new UserError("Página inválida. Use /mc list 1-" + pages + "."); }
+            }
+            if (page < 1 || page > pages) throw new UserError("Página inválida. Use /mc list 1-" + pages + ".");
+            int from = (page - 1) * pageSize;
+            int to = Math.min(roots.size(), from + pageSize);
+            sendStyled(sender, "§6Comandos Minecraft (" + roots.size() + ") §8• §fPágina " + page + "/" + pages);
+            for (int i = from; i < to; i += 3)
+                sendStyled(sender, "§7/" + String.join(" §8• §f/", roots.subList(i, Math.min(to, i + 3))));
+            sendStyled(sender, "§7Use /mc <comando> [argumentos] para executar qualquer comando nativo listado.");
+            return;
+        }
+        String root = args[0];
+        if (root.contains(":") && !root.toLowerCase(Locale.ROOT).startsWith("minecraft:"))
+            throw new UserError("A ponte /mc aceita apenas comandos do namespace minecraft:.");
+        nativeCommand(sender, root, Arrays.copyOfRange(args, 1, args.length));
+    }
+
+    private List<String> nativeTabComplete(CommandSender sender, String root, String[] args) {
+        if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
+        String normalized = root.toLowerCase(Locale.ROOT);
+        if (normalized.startsWith("minecraft:")) normalized = normalized.substring("minecraft:".length());
+        if (!normalized.matches("[a-z0-9_-]{1,64}")) return List.of();
+
+        // Ask the exact Brigadier dispatcher used by the running Minecraft server.
+        // This preserves argument-aware suggestions for every vanilla command and
+        // every registry-backed argument (items, blocks, entities, effects, etc.).
+        String line = normalized + (args.length == 0 ? " " : " " + String.join(" ", args));
+        List<String> brigadier = brigadierSuggestions(sender, line);
+        if (brigadier != null) return brigadier;
+
+        // Compatibility fallback for environments where Paper's internal dispatcher
+        // cannot be reached reflectively. Keep the give stages argument-aware.
+        if (normalized.equals("give")) {
+            if (args.length <= 1) {
+                ArrayList<String> targets = new ArrayList<>(List.of("@s", "@p", "@a", "@r", "@e"));
+                targets.addAll(onlinePlayerNames(sender));
+                return targets;
+            }
+            if (args.length == 2) return itemMaterialNames();
+            if (args.length == 3) return List.of("1", "16", "32", "64");
+            return List.of();
+        }
+
+        org.bukkit.command.Command nativeCommand = Bukkit.getCommandMap().getCommand("minecraft:" + normalized);
+        if (nativeCommand == null || !nativeCommand.testPermissionSilent(sender)) return List.of();
+        try {
+            List<String> values = nativeCommand.tabComplete(sender, normalized, args);
+            return values == null ? List.of() : values.stream().filter(java.util.Objects::nonNull).distinct()
+                    .sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        } catch (IllegalArgumentException | UnsupportedOperationException ignored) {
+            return List.of();
+        }
+    }
+
+    /**
+     * Uses the live server's Mojang Brigadier dispatcher through reflection so the
+     * plugin can compile against paper-api without linking CraftBukkit/NMS classes.
+     * Returns null only when the internal API is unavailable; an empty list is a
+     * valid Brigadier result and must not fall back to generic player-name guesses.
+     */
+    private List<String> brigadierSuggestions(CommandSender sender, String commandLine) {
+        try {
+            Object minecraftServer = invokeNoArgs(Bukkit.getServer(), "getServer");
+            if (minecraftServer == null) return null;
+
+            Object sourceStack;
+            if (sender instanceof Player player) {
+                Object handle = invokeNoArgs(player, "getHandle");
+                sourceStack = handle == null ? null : invokeNoArgs(handle, "createCommandSourceStack");
+            } else {
+                sourceStack = invokeNoArgs(minecraftServer, "createCommandSourceStack");
+            }
+            if (sourceStack == null) return null;
+
+            ClassLoader loader = minecraftServer.getClass().getClassLoader();
+            Class<?> readerClass = Class.forName("com.mojang.brigadier.StringReader", true, loader);
+            Object reader = readerClass.getConstructor(String.class).newInstance(commandLine);
+            Object commands = invokeNoArgs(minecraftServer, "getCommands");
+            Object dispatcher = commands == null ? null : invokeNoArgs(commands, "getDispatcher");
+            if (dispatcher == null) return null;
+
+            Object parse = null;
+            for (java.lang.reflect.Method method : dispatcher.getClass().getMethods()) {
+                if (!method.getName().equals("parse") || method.getParameterCount() != 2) continue;
+                if (!method.getParameterTypes()[0].isAssignableFrom(readerClass)
+                        || !method.getParameterTypes()[1].isInstance(sourceStack)) continue;
+                parse = method.invoke(dispatcher, reader, sourceStack);
+                break;
+            }
+            if (parse == null) return null;
+
+            Object futureObject = null;
+            for (java.lang.reflect.Method method : dispatcher.getClass().getMethods()) {
+                if (!method.getName().equals("getCompletionSuggestions") || method.getParameterCount() != 2) continue;
+                if (!method.getParameterTypes()[0].isInstance(parse)
+                        || method.getParameterTypes()[1] != int.class) continue;
+                futureObject = method.invoke(dispatcher, parse, commandLine.length());
+                break;
+            }
+            if (!(futureObject instanceof java.util.concurrent.CompletableFuture<?> future)) return null;
+            Object suggestions = future.get(150, java.util.concurrent.TimeUnit.MILLISECONDS);
+            Object listObject = suggestions.getClass().getMethod("getList").invoke(suggestions);
+            if (!(listObject instanceof Iterable<?> list)) return List.of();
+
+            ArrayList<String> values = new ArrayList<>();
+            for (Object suggestion : list) {
+                Object value = suggestion.getClass().getMethod("getText").invoke(suggestion);
+                if (value instanceof String text && !text.isBlank()) values.add(text);
+            }
+            return values.stream().distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        } catch (ReflectiveOperationException | java.util.concurrent.TimeoutException
+                | java.util.concurrent.ExecutionException | InterruptedException | RuntimeException ignored) {
+            if (ignored instanceof InterruptedException) Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    private Object invokeNoArgs(Object target, String methodName) throws ReflectiveOperationException {
+        if (target == null) return null;
+        for (java.lang.reflect.Method method : target.getClass().getMethods()) {
+            if (method.getName().equals(methodName) && method.getParameterCount() == 0) {
+                return method.invoke(target);
+            }
+        }
+        return null;
+    }
+
+    private List<String> nativeRoots(String prefix, CommandSender sender) {
+        if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
+        String filter = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
+        return Bukkit.getCommandMap().getKnownCommands().entrySet().stream()
+                .filter(entry -> entry.getKey().startsWith("minecraft:"))
+                .filter(entry -> entry.getValue() != null && entry.getValue().testPermissionSilent(sender))
+                .map(entry -> entry.getKey().substring("minecraft:".length()))
+                .filter(key -> key.startsWith(filter))
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        String name = command.getName().toLowerCase(Locale.ROOT);
+        String[] current = args == null ? new String[]{""} : args;
+        if (!command.testPermissionSilent(sender)) return List.of();
+        if (sender instanceof Player player && !plugin.isAuthed(player)
+                && !Set.of("register", "login", "2fa").contains(name)) return List.of();
+
+        List<String> values;
+        if (name.equals("give")) {
+            values = giveTabComplete(sender, current);
+        } else if (name.equals("mc")) {
+            values = current.length <= 1
+                    ? nativeRoots(current.length == 0 ? "" : current[0], sender)
+                    : nativeTabComplete(sender, current[0], Arrays.copyOfRange(current, 1, current.length));
+        } else if (Set.of("gm", "gamemode").contains(name)) {
+            values = current.length <= 1
+                    ? List.of("survival", "creative", "adventure", "spectator", "s", "c", "a", "sp")
+                    : onlinePlayerNames(sender);
+        } else if (Set.of("gms", "gmc", "gma", "gmsp", "gm0", "gm1", "gm2", "gm3").contains(name)) {
+            String mode = switch (name) {
+                case "gmc", "gm1" -> "creative";
+                case "gma", "gm2" -> "adventure";
+                case "gmsp", "gm3" -> "spectator";
+                default -> "survival";
+            };
+            String[] delegated = new String[current.length + 1];
+            delegated[0] = mode;
+            System.arraycopy(current, 0, delegated, 1, current.length);
+            values = nativeTabComplete(sender, "gamemode", delegated);
+        } else if (Bukkit.getCommandMap().getCommand("minecraft:" + name) != null) {
+            values = nativeTabComplete(sender, name, current);
+        } else {
+            values = customTabComplete(sender, name, current);
+        }
+        String prefix = current.length == 0 ? "" : current[current.length - 1];
+        if (name.equals("give") && current.length == 1 && isGiveTarget(current[0], sender)) prefix = "";
+        return filterCompletions(values, prefix);
+    }
+
+    private List<String> giveTabComplete(CommandSender sender, String[] args) {
+        if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
+        if (args.length == 0 || (args.length == 1 && !isGiveTarget(args[0], sender))) {
+            String prefix = args.length == 0 ? "" : args[0];
+            ArrayList<String> targets = new ArrayList<>(List.of("@s", "@p", "@a", "@r", "@e"));
+            targets.addAll(onlinePlayerNames(sender));
+            return filterCompletions(targets, prefix);
+        }
+        if (args.length == 1 || args.length == 2) {
+            String prefix = args.length == 1 ? "" : args[1];
+            boolean namespaced = prefix.toLowerCase(Locale.ROOT).startsWith("minecraft:");
+            return Arrays.stream(Material.values())
+                    .filter(Material::isItem)
+                    .filter(material -> !material.isAir())
+                    .map(material -> namespaced ? material.getKey().toString() : material.getKey().getKey())
+                    .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT)))
+                    .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        }
+        if (args.length == 3) return List.of("1", "16", "32", "64");
+        return List.of();
+    }
+
+    private boolean isGiveTarget(String value, CommandSender sender) {
+        if (value == null || value.isBlank()) return false;
+        if (Set.of("@s", "@p", "@a", "@r", "@e").contains(value.toLowerCase(Locale.ROOT))) return true;
+        return Bukkit.getOnlinePlayers().stream().anyMatch(player ->
+                (!(sender instanceof Player viewer) || viewer.canSee(player))
+                        && player.getName().equalsIgnoreCase(value));
+    }
+
+    private List<String> customTabComplete(CommandSender sender, String name, String[] args) {
+        int n = args.length;
+        String sub = n == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        List<String> players = onlinePlayerNames(sender);
+        List<String> onOff = List.of("on", "off");
+        List<String> ranks = List.of("Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real");
+        return switch (name) {
+            case "autologin" -> n == 1 ? List.of("on", "off", "status") : List.of();
+            case "opguard" -> n == 1 ? List.of("add", "remove", "list", "status")
+                    : n == 2 && Set.of("add", "remove").contains(sub) ? players : List.of();
+            case "opbypass" -> n == 1 ? List.of("on", "off", "status") : List.of();
+            case "nightvision" -> n == 1 ? List.of("on", "off", "toggle", "status") : n == 2 ? players : List.of();
+            case "enchant" -> n == 1 ? List.of("sharpness", "protection", "unbreaking", "efficiency", "fortune",
+                    "silk_touch", "fire_aspect", "looting", "mending", "power", "punch", "flame", "infinity",
+                    "feather_falling", "thorns", "sweeping_edge", "swift_sneak", "wind_burst", "density", "breach")
+                    : n == 2 ? List.of("1", "2", "3", "4", "5", "10", "255", "32767")
+                    : n == 3 ? players : List.of();
+            case "skin" -> n == 1 ? List.of("set", "reset", "update", "info", "help")
+                    : n == 2 && Set.of("reset", "update", "info").contains(sub) ? players
+                    : n == 3 && sub.equals("set") ? players : List.of();
+            case "evento" -> n == 1 ? List.of("status", "entrar", "join", "setlocal", "iniciar", "start",
+                    "parar", "stop", "avancar", "fase", "premio")
+                    : n == 2 && Set.of("start", "iniciar").contains(sub)
+                    ? List.of("eclipse", "lua", "bloodmoon", "guerra", "mineracao", "colheita", "torneio", "war", "mine", "farm", "arena")
+                    : n == 2 && sub.equals("premio") ? players : List.of();
+            case "clan" -> n == 1 ? List.of("criar", "convidar", "aceitar", "entrar", "sair", "desfazer",
+                    "expulsar", "promover", "setbase", "base", "top", "listar", "banco", "aliado", "guerra")
+                    : n == 2 && Set.of("convidar", "expulsar", "promover").contains(sub) ? players
+                    : n == 2 && Set.of("aceitar", "entrar", "aliado", "guerra").contains(sub)
+                    ? plugin.guilds.values().stream().map(g -> g.tag).distinct().toList()
+                    : n == 2 && sub.equals("banco") ? List.of("dep", "sacar")
+                    : n == 3 && sub.equals("banco") ? List.of("100", "500", "1000", "5000", "10000") : List.of();
+            case "kit" -> n == 1 ? List.of("inicial", "starter", "combate", "pvp", "minerador", "fazendeiro") : List.of();
+            case "totemlimit", "totems", "tl" -> n == 1
+                    ? List.of("help", "status", "toggle", "on", "off", "set", "res", "reset", "mode",
+                            "creative", "fx", "interval", "check", "player", "clear", "bypass")
+                    : n == 2 && Set.of("creative", "fx").contains(sub) ? onOff
+                    : n == 2 && sub.equals("bypass") ? List.of("on", "off", "status")
+                    : n == 2 && Set.of("check", "clear", "player").contains(sub) ? players
+                    : n == 2 && sub.equals("mode") ? List.of("remove", "drop")
+                    : n == 2 && Set.of("set", "interval").contains(sub) ? List.of("0", "1", "5", "10", "20", "40", "100")
+                    : n == 3 && sub.equals("player") ? List.of("0", "1", "2", "3", "5", "10", "64") : List.of();
+            case "macelimit" -> n == 1 ? List.of("on", "off", "status", "set")
+                    : n == 2 && sub.equals("set") ? List.of("0", "1", "2", "3", "5", "10", "50", "200") : List.of();
+            case "itemban" -> n == 1 ? List.of("add", "remove", "list", "help")
+                    : n == 2 && Set.of("add", "remove").contains(sub) ? itemMaterialNames() : List.of();
+            case "itemlimit" -> n == 1 ? List.of("totem", "mace")
+                    : n == 2 ? List.of("0", "1", "2", "3", "5", "10", "16", "32", "64") : List.of();
+            case "eco" -> n == 1 ? List.of("give", "take", "set")
+                    : n == 2 ? players : n == 3 ? List.of("100", "500", "1000", "5000", "10000") : List.of();
+            case "setrank" -> n == 1 ? players : n == 2 ? ranks : List.of();
+            case "theme" -> n == 1 ? combined(List.of("auto", "obsidian", "scarlet", "gold", "amethyst",
+                    "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice", "custom"),
+                    plugin.configCache == null ? List.of() : new ArrayList<>(plugin.configCache.customThemes.keySet())) : List.of();
+            case "themes" -> combined(List.of("obsidian", "scarlet", "gold", "amethyst", "ash", "auto"),
+                    plugin.configCache == null ? List.of() : new ArrayList<>(plugin.configCache.customThemes.keySet()));
+            case "font" -> n == 1 ? List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono") : List.of();
+            case "logo" -> n == 1 ? List.of("simple", "eclipse", "arcane") : List.of();
+            case "nick", "tag" -> n == 1 ? List.of("off") : List.of();
+            case "sethome" -> n == 1 ? List.of("principal", "base", "farm", "mina") : List.of();
+            case "home", "delhome" -> n == 1 && sender instanceof Player p
+                    ? new ArrayList<>(plugin.profile(p).homes.keySet()) : List.of();
+            case "warp", "delwarp" -> n == 1 ? new ArrayList<>(plugin.warps.keySet()) : List.of();
+            case "tp", "tphere", "tpa", "tpahere", "msg", "report", "whois", "stats",
+                    "bal", "invsee", "endersee", "heal", "feed", "freeze", "unfreeze", "kick",
+                    "ban", "unban", "mute", "unmute", "ext", "fly" -> n == 1 ? players : List.of();
+            case "pay" -> n == 1 ? players
+                    : n == 2 ? List.of("10", "50", "100", "250", "500", "1000", "5000", "10000") : List.of();
+            case "afk" -> n == 1 ? List.of("on", "off", "toggle", "status") : List.of();
+            case "anticheat" -> n == 1 ? List.of("status", "xray")
+                    : n == 2 && sub.equals("xray") ? players : List.of();
+            case "log" -> n == 1 ? List.of("security", "command", "chat", "transaction", "report", "economy", "login", "admin")
+                    : n == 2 ? List.of("1", "2", "3", "4", "5", "10", "20") : List.of();
+            case "slowchat" -> n == 1 ? List.of("0", "1", "2", "3", "5", "10", "15", "30", "60") : List.of();
+            case "speed" -> n == 1 ? List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
+                    : n == 2 ? players : List.of();
+            case "ptime" -> n == 1 ? List.of("day", "night", "reset") : List.of();
+            case "near" -> n == 1 ? List.of("10", "25", "50", "100", "250", "500") : List.of();
+            default -> contextualFallback(sender, name, args, players);
+        };
+    }
+
+    private List<String> onlinePlayerNames(CommandSender sender) {
+        return Bukkit.getOnlinePlayers().stream()
+                .filter(p -> !(sender instanceof Player viewer) || viewer.canSee(p))
+                .map(Player::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+    private List<String> itemMaterialNames() {
+        return Arrays.stream(Material.values()).filter(Material::isItem).filter(m -> !m.isAir())
+                .map(material -> material.getKey().toString()).toList();
+    }
+
+    private List<String> combined(List<String> first, List<String> second) {
+        ArrayList<String> values = new ArrayList<>(first);
+        values.addAll(second);
+        return values;
+    }
+
+    private List<String> filterCompletions(List<String> values, String prefix) {
+        if (values == null || values.isEmpty()) return List.of();
+        String normalized = prefix == null ? "" : prefix.toLowerCase(Locale.ROOT);
+        return values.stream().filter(java.util.Objects::nonNull)
+                .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(normalized))
+                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+    private List<String> contextualFallback(CommandSender sender, String name, String[] args, List<String> players) {
+        if (args.length == 0) return List.of();
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (Set.of("msg", "tell", "w", "reply", "r", "tpa", "tpahere", "tpaccept",
+                "tpdeny", "tp", "tphere", "heal", "feed", "freeze", "unfreeze", "kick",
+                "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats",
+                "nightvision").contains(name) && args.length == 1) return players;
+        return switch (name) {
+            case "register" -> args.length == 1 ? List.of() : List.of();
+            case "autologin" -> args.length == 1 ? List.of("on", "off", "status") : List.of();
+            case "rankup", "rank", "bounty", "menu", "shop", "sell", "sellall", "bal",
+                    "baltop", "spawn", "homes", "warps", "back", "coords", "ping", "hud" -> List.of();
+            case "nick", "tag" -> args.length == 1 ? List.of("off") : List.of();
+            case "sethome" -> args.length == 1 ? List.of("principal", "base", "farm", "mina") : List.of();
+            case "eco" -> args.length == 1 ? List.of("give", "take", "set")
+                    : args.length == 2 ? players : List.of("100", "500", "1000", "5000", "10000");
+            case "setrank" -> args.length == 1 ? players
+                    : List.of("Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real");
+            case "theme", "themes" -> args.length == 1
+                    ? List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash", "royal", "eclipse") : List.of();
+            case "font" -> args.length == 1
+                    ? List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono") : List.of();
+            default -> {
+                org.bukkit.command.Command nativeCommand = Bukkit.getCommandMap().getCommand("minecraft:" + name);
+                if (nativeCommand != null) yield nativeTabComplete(sender, name, args);
+                yield List.of();
+            }
+        };
+    }
+
+    private void enchant(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 2, "/enchant <encantamento> <nível> [jogador]");
+        Player target = args.length >= 3 ? online(args[2]) : player(sender);
+        int level = Integer.parseInt(args[1]);
+        int maxLevel = Math.max(1, Math.min(32_767, plugin.getConfig().getInt("commands.enchant.max-level", 32_767)));
+        if (level < 1 || level > maxLevel) throw new UserError("O nível precisa ficar entre 1 e " + maxLevel + ".");
+        String rawKey = args[0].toLowerCase(Locale.ROOT);
+        if (!rawKey.contains(":")) rawKey = "minecraft:" + rawKey;
+        NamespacedKey key = NamespacedKey.fromString(rawKey);
+        if (key == null) throw new UserError("ID de encantamento inválido.");
+        var enchantment = Registry.ENCHANTMENT.get(key);
+        if (enchantment == null) throw new UserError("Encantamento não encontrado: " + rawKey);
+        ItemStack item = target.getInventory().getItemInMainHand();
+        if (item.getType().isAir()) throw new UserError("O jogador precisa estar segurando um item.");
+        item.addUnsafeEnchantment(enchantment, level);
+        sendStyled(sender, "§6✦ Encantamento aplicado: §f" + key.getKey()
+                + " §6nível §f" + level + " §6em §f" + target.getName() + "§6.");
+        if (target != sender) sendStyled(target, "§6Sua mão principal recebeu §f" + key.getKey() + " " + level + "§6.");
+        if (plugin.auditLog != null) plugin.auditLog.record("SECURITY", sender.getName(),
+                "unsafe-enchant=" + key + ";level=" + level + ";target=" + target.getName()
+                        + ";item=" + item.getType().name());
+    }
+
+    private void operatorBypass(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        if (args.length == 0 || args[0].equalsIgnoreCase("status")) {
+            sendStyled(sender, "§6Bypass de operador: "
+                    + (plugin.getConfig().getBoolean("security.operator-bypass.enabled", true) ? "§aATIVADO" : "§cDESATIVADO"));
+            sendStyled(sender, "§7Use /opbypass on ou /opbypass off.");
+            return;
+        }
+        boolean enabled = switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "on", "ativar", "ligar" -> true;
+            case "off", "desativar", "desligar" -> false;
+            default -> throw new UserError("Use /opbypass <on|off|status>.");
+        };
+        plugin.getConfig().set("security.operator-bypass.enabled", enabled);
+        plugin.saveConfig();
+        for (Player online : Bukkit.getOnlinePlayers()) plugin.enforceItemRules(online);
+        if (plugin.serverSystems != null) plugin.serverSystems.refreshAll();
+        sendStyled(sender, "§6Bypass global de operador " + (enabled ? "§aATIVADO" : "§cDESATIVADO")
+                + "§6. As regras de itens e AntiCheat foram atualizadas.");
+        if (plugin.auditLog != null) plugin.auditLog.record("SECURITY", sender.getName(),
+                "operator-bypass=" + (enabled ? "on" : "off"));
+    }
+
+    private void nightVision(CommandSender sender, String[] args) {
+        Player target;
+        String action = args.length == 0 ? "toggle" : args[0].toLowerCase(Locale.ROOT);
+        if (Set.of("on", "off", "toggle", "ligar", "desligar").contains(action)) {
+            if (args.length > 1) {
+                verifiedStaff(sender);
+                target = online(args[1]);
+            } else {
+                target = player(sender);
+                authed(sender);
+            }
+        } else {
+            verifiedStaff(sender);
+            target = online(args[0]);
+            action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "toggle";
+        }
+        boolean enabled = switch (action) {
+            case "on", "ligar" -> true;
+            case "off", "desligar" -> false;
+            case "toggle" -> !target.hasPotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION);
+            default -> throw new UserError("Use /nightvision <on|off|toggle> [jogador].");
+        };
+        if (enabled) target.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                org.bukkit.potion.PotionEffectType.NIGHT_VISION, Integer.MAX_VALUE, 0, false, false, true));
+        else target.removePotionEffect(org.bukkit.potion.PotionEffectType.NIGHT_VISION);
+        sendStyled(sender, "§6Night Vision " + (enabled ? "§aativada" : "§cdesativada") + " §6para " + target.getName() + ".");
+        if (target != sender) sendStyled(target, "§6Sua visão noturna foi " + (enabled ? "§aativada" : "§cdesativada") + " pela equipe.");
+    }
+
+    private void showLog(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        String category = args.length > 0 ? args[0].toLowerCase(Locale.ROOT) : "all";
+        if (!Set.of("all", "commands", "comandos", "security", "seguranca", "chat").contains(category))
+            throw new UserError("Use /log <all|commands|security|chat> [página].");
+        int page = 1;
+        if (args.length > 1) {
+            try { page = Integer.parseInt(args[1]); }
+            catch (NumberFormatException ex) { throw new UserError("A página deve ser um número."); }
+        }
+        if (page < 1) throw new UserError("A página mínima é 1.");
+        if (plugin.auditLog == null) {
+            sendStyled(sender, "§cSistema de logs indisponível.");
+            return;
+        }
+        for (String line : plugin.auditLog.page(category, page)) sendStyled(sender, line);
+    }
+
     private void register(CommandSender sender, String[] args) throws GeneralSecurityException {
         Player p = player(sender);
         need(args, 2, "/register <senha> <confirmar>");
@@ -178,7 +681,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.passwordHash = plugin.hashSecret(args[0]);
         pr.lastAuth = System.currentTimeMillis();
         pr.lastIpHash = currentIpHash(p);
-        if (p.hasPermission("simplesmp.staff")) {
+        if (p.isOp() || p.hasPermission("simplesmp.staff")) {
             plugin.passwordVerified.add(p.getUniqueId());
             sendStyled(sender, plugin.prefix() + "Conta registrada. Defina seu PIN usando /2fa <novo_pin>.");
         } else {
@@ -190,7 +693,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void login(CommandSender sender, String[] args) throws GeneralSecurityException {
         Player p = player(sender);
         if (plugin.isAuthed(p)) throw new UserError("Você já está autenticado. Use /logout para bloquear sua sessão.");
-        if (p.hasPermission("simplesmp.staff") && plugin.passwordVerified.contains(p.getUniqueId()) && !plugin.staffVerified(p))
+        if ((p.isOp() || p.hasPermission("simplesmp.staff")) && plugin.passwordVerified.contains(p.getUniqueId()) && !plugin.staffVerified(p))
             throw new UserError("Sua senha já foi validada. Conclua o /2fa antes de tentar outro login.");
         need(args, 1, "/login <senha>");
         PlayerProfile pr = plugin.profile(p);
@@ -218,9 +721,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.lastAuth = System.currentTimeMillis();
         pr.lastIpHash = currentIpHash(p);
         plugin.passwordVerified.add(p.getUniqueId());
-        if (p.hasPermission("simplesmp.staff")) {
+        if (p.isOp() || p.hasPermission("simplesmp.staff")) {
             sendStyled(sender, plugin.prefix() + (pr.pinHash == null ? "Defina seu PIN com /2fa <novo_pin>." : "Confirme sua equipe com /2fa <pin>."));
-            p.sendTitle("§c§lVERIFICAÇÃO STAFF", "§6Use /2fa <pin>", 5, 70, 10);
+            p.sendTitle(plugin.stylizeLegacy("§c§lVERIFICAÇÃO STAFF"), plugin.stylizeLegacy("§6Use /2fa <pin>"), 5, 70, 10);
         } else {
             plugin.unlock(p);
         }
@@ -263,7 +766,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         }
         if (plugin.staffVerified(p)) throw new UserError("Seu 2FA já foi concluído nesta sessão. Use /2fa trocar <antigo> <novo> para alterar o PIN.");
         need(args, 1, "/2fa <pin>");
-        if (!p.hasPermission("simplesmp.staff")) throw new UserError("2FA disponível apenas para equipe.");
+        if (!p.isOp() && !p.hasPermission("simplesmp.staff")) throw new UserError("2FA disponível apenas para equipe.");
         PlayerProfile pr = plugin.profile(p);
         long authNow = System.currentTimeMillis();
         if (pr.loginLockedUntil > authNow) throw new UserError("Autenticação temporariamente bloqueada. Aguarde " + ((pr.loginLockedUntil - authNow + 999) / 1000) + "s.");
@@ -312,8 +815,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (!plugin.verifySecret(args[0], pr.passwordHash)) throw new UserError("Senha antiga incorreta.");
         validatePassword(p.getName(), args[1]);
         pr.passwordHash = plugin.hashSecret(args[1]);
+        pr.autoLogin = false;
+        pr.lastIpHash = null;
+        pr.lastAuth = 0L;
         plugin.saveData();
-        sendStyled(sender, "§aSenha alterada.");
+        sendStyled(sender, "§aSenha alterada. O AutoLogin foi revogado por segurança.");
     }
 
     private void autoLogin(CommandSender sender, String[] args) throws GeneralSecurityException {
@@ -324,7 +830,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "on", "ativar", "ligar" -> {
                 need(args, 2, "/autologin on <sua_senha>");
                 if (!plugin.verifySecret(args[1], pr.passwordHash)) throw new UserError("Senha incorreta. O AutoLogin não foi ativado.");
-                if (p.hasPermission("simplesmp.staff")) throw new UserError("Contas da equipe sempre exigem senha e 2FA.");
+                if (p.isOp() || p.hasPermission("simplesmp.staff")) throw new UserError("Contas da equipe sempre exigem senha e 2FA.");
                 String ip = currentIpHash(p);
                 if (ip == null) throw new UserError("Não foi possível validar seu dispositivo/rede.");
                 pr.autoLogin = true;
@@ -347,18 +853,22 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void setFont(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/font <auto|bitmap>");
+        need(args, 1, "/font <auto|smallcaps|serif|runic|clean|bold|italic|double|mono>");
         String value = args[0].toLowerCase(Locale.ROOT);
-        if (!value.equals("auto") && !value.equals("bitmap"))
-            throw new UserError("A tipografia agora usa a fonte bitmap oficial do pacote SimpleSMP. Use /font bitmap ou /font auto.");
-        plugin.font = "bitmap";
-        plugin.fontMode = value.equals("auto") ? "auto" : "manual";
+        if (value.equals("auto")) {
+            plugin.fontMode = "auto";
+            plugin.updateAutomaticAppearance();
+        } else {
+            if (!Set.of("smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono").contains(value))
+                throw new UserError("Fonte desconhecida. Use smallcaps, serif, runic, clean, bold, italic, double, mono ou auto.");
+            plugin.font = value;
+            plugin.fontMode = "manual";
+        }
         plugin.saveData();
-        Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
-        plugin.refreshOpenMenus();
+        plugin.refreshAppearance();
         sendStyled(sender, value.equals("auto")
-            ? "§aFonte bitmap automática ativada."
-            : "§aFonte bitmap SimpleSMP ativada.");
+            ? "§aTipografia automática PumpkinMC ativada."
+            : "§aFonte Unicode SimpleSMP: §c" + plugin.font + "§a.");
     }
 
     private void logout(CommandSender sender) {
@@ -406,7 +916,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 verifiedStaff(sender); need(args, 3, "/evento premio <jogador> <rubis>");
                 long amount = Long.parseLong(args[2]); if (amount < 1) throw new UserError("Valor deve ser positivo.");
                 Player target = online(args[1]); plugin.profile(target).balance = SimpleSmp.saturatingAdd(plugin.profile(target).balance, amount);
-                plugin.saveData(); Bukkit.broadcastMessage(plugin.prefix() + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
+                plugin.saveData(); plugin.broadcastStyled(plugin.prefix() + "§6" + target.getName() + " ganhou $" + amount + " Rubis!");
             }
             default -> { verifiedStaff(sender); int duration = args.length > 2 ? Integer.parseInt(args[2]) : 300; plugin.startEvent(action, duration); }
         }
@@ -455,7 +965,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.balance -= 1000;
         pr.clan = tag;
         plugin.saveData();
-        Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
+        plugin.broadcastStyled(plugin.prefix() + p.getName() + " fundou o clã [" + tag + "] " + guildName + "!");
     }
 
     private void inviteGuild(Player p, String[] args) {
@@ -466,7 +976,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[1]);
         if (plugin.guildOf(target.getUniqueId()) != null) throw new UserError("Esse jogador já está em um clã.");
         plugin.guildInvites.put(target.getUniqueId(), new SimpleSmp.GuildInvite(g.tag.toLowerCase(Locale.ROOT), System.currentTimeMillis() + 90_000));
-        target.sendMessage(plugin.prefix() + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
+        plugin.sendStyled(target, plugin.prefix() + p.getName() + " convidou você para [" + g.tag + "]. Use /clan aceitar " + g.tag);
         sendStyled(p, "§aConvite enviado para " + target.getName() + ".");
     }
 
@@ -521,7 +1031,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (g.leader.equalsIgnoreCase(target.getUniqueId().toString())) throw new UserError("Não pode expulsar o líder.");
         removeGuildMember(g, target.getUniqueId());
         plugin.saveData();
-        target.sendMessage("§cVocê foi removido do clã [" + g.tag + "].");
+        plugin.sendStyled(target, "§cVocê foi removido do clã [" + g.tag + "].");
     }
 
     private void promoteGuild(Player p, String[] args) {
@@ -599,7 +1109,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         String line = "§6[" + g.tag + "] §d" + p.getName() + " §5› §f" + String.join(" ", args);
         for (UUID id : g.members) {
             Player member = Bukkit.getPlayer(id);
-            if (member != null) member.sendMessage(line);
+            if (member != null) plugin.sendStyled(member, line);
         }
     }
 
@@ -636,7 +1146,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target = online(args[0]);
         if (target == p) throw new UserError("Destino inválido.");
         plugin.tpaRequests.put(target.getUniqueId(), new SimpleSmp.TpaRequest(p.getUniqueId(), here, System.currentTimeMillis() + 60_000));
-        target.sendMessage(plugin.prefix() + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
+        plugin.sendStyled(target, plugin.prefix() + p.getName() + (here ? " convidou você até ele" : " quer ir até você") + ". Use /tpaccept ou /tpdeny.");
         sendStyled(p, "§aPedido de teleporte enviado.");
     }
 
@@ -658,11 +1168,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (plugin.profile(p).muted) throw new UserError("Você está silenciado.");
         String msg = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
         if (msg.isBlank() || msg.length() > 220) throw new UserError("Mensagem vazia ou maior que 220 caracteres.");
-        target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
+        plugin.sendStyled(target, "§5[PM de " + p.getName() + "] §d› §f" + msg);
         sendStyled(p, "§5[PM p/ " + target.getName() + "] §d› §f" + msg);
         plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
         for (Player viewer : Bukkit.getOnlinePlayers()) if (viewer != p && viewer != target && plugin.profile(viewer).spy)
-            viewer.sendMessage("§7[SPY " + p.getName() + "→" + target.getName() + "] " + msg);
+            plugin.sendStyled(viewer, "§7[SPY " + p.getName() + "→" + target.getName() + "] " + msg);
     }
 
     private void reply(CommandSender sender, String[] args) {
@@ -674,7 +1184,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (target == null) throw new UserError("Sem mensagem privada recente.");
         String msg = String.join(" ", args);
         if (msg.isBlank() || msg.length() > 220) throw new UserError("Mensagem vazia ou maior que 220 caracteres.");
-        target.sendMessage("§5[PM de " + p.getName() + "] §d› §f" + msg);
+        plugin.sendStyled(target, "§5[PM de " + p.getName() + "] §d› §f" + msg);
         sendStyled(p, "§5[PM p/ " + target.getName() + "] §d› §f" + msg);
         plugin.lastReply.put(target.getUniqueId(), p.getUniqueId());
     }
@@ -685,56 +1195,6 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§6" + target.getName() + ": §f" + target.getPing() + "ms");
     }
 
-
-    private void fastPing(CommandSender sender) {
-        verifiedStaff(sender);
-        if (plugin.configCache == null || !plugin.configCache.fastPingEnabled)
-            throw new UserError("FastPing está desativado em config.yml.");
-        List<String> targets = plugin.configCache.fastPingTargets;
-        if (targets.isEmpty()) {
-            sendStyled(sender, "§eFastPing: configure destinos em config.yml (network.fastping.targets).");
-            sendStyled(sender, "§7O teste mede latência TCP do host do servidor; não altera nem redireciona conexões de jogadores.");
-            return;
-        }
-        int timeout = plugin.configCache.fastPingTimeoutMs;
-        sendStyled(sender, "§6FastPing: testando " + targets.size() + " destino(s) em segundo plano...");
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            List<String> results = new ArrayList<>();
-            long best = Long.MAX_VALUE;
-            String bestName = null;
-            for (String entry : targets) {
-                String[] parts = entry.split("\\|", 3);
-                if (parts.length != 3) {
-                    results.add("§cEntrada inválida: " + entry);
-                    continue;
-                }
-                String name = parts[0].trim();
-                String host = parts[1].trim();
-                try {
-                    int port = Integer.parseInt(parts[2].trim());
-                    if (host.isEmpty() || port < 1 || port > 65535) throw new IllegalArgumentException("host/porta inválidos");
-                    long start = System.nanoTime();
-                    try (java.net.Socket socket = new java.net.Socket()) {
-                        socket.connect(new java.net.InetSocketAddress(host, port), timeout);
-                    }
-                    long ms = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
-                    results.add("§a" + name + "§7: §f" + ms + " ms");
-                    if (ms < best) { best = ms; bestName = name; }
-                } catch (Exception ex) {
-                    results.add("§c" + name + "§7: indisponível/timeout");
-                }
-            }
-            final String recommendation = bestName;
-            final long latency = best;
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (sender instanceof Player player && !player.isOnline()) return;
-                results.forEach(sender::sendMessage);
-                if (recommendation != null)
-                    sendStyled(sender, "§6Menor latência observada pelo servidor: §a" + recommendation + " §7(" + latency + " ms).");
-                sendStyled(sender, "§7Resultado é diagnóstico TCP do servidor, não ping real do cliente nem troca automática de backend.");
-            });
-        });
-    }
 
     private void coords(CommandSender sender) {
         Player p = authed(sender);
@@ -757,8 +1217,25 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         String reason = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
         plugin.record("REPORT " + p.getName() + " -> " + args[0] + ": " + reason);
         for (Player staff : Bukkit.getOnlinePlayers()) if (staff.hasPermission("simplesmp.staff"))
-            staff.sendMessage("§c[DENÚNCIA] " + p.getName() + " → " + args[0] + ": " + reason);
+            plugin.sendStyled(staff, "§c[DENÚNCIA] " + p.getName() + " → " + args[0] + ": " + reason);
         sendStyled(sender, "§aDenúncia enviada à equipe.");
+    }
+
+    private void toggleAfk(CommandSender sender, String[] args) {
+        Player player = authed(sender);
+        String action = args.length == 0 ? "toggle" : args[0].toLowerCase(Locale.ROOT);
+        switch (action) {
+            case "on", "ativar", "ligar" -> plugin.setAfk(player, true, false);
+            case "off", "desativar", "desligar" -> plugin.setAfk(player, false, false);
+            case "toggle", "alternar" -> plugin.setAfk(player, !plugin.profile(player).afk, false);
+            case "status", "info" -> {
+                long idleSeconds = Math.max(0L, plugin.getConfig().getLong("afk.auto-after-seconds", 300L));
+                sendStyled(player, "§6Modo AFK: "
+                        + (plugin.profile(player).afk ? "§aATIVO" : "§cINATIVO")
+                        + " §8• §7AFK automático: " + (idleSeconds == 0 ? "desativado" : idleSeconds + "s"));
+            }
+            default -> throw new UserError("Use /afk [on|off|toggle|status].");
+        }
     }
 
     private void balance(CommandSender sender, String[] args) {
@@ -781,7 +1258,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         from.balance -= amount;
         to.balance = SimpleSmp.saturatingAdd(to.balance, amount);
         plugin.saveData();
-        target.sendMessage("§aVocê recebeu $" + amount + " de " + p.getName() + ".");
+        plugin.sendStyled(target, "§aVocê recebeu $" + amount + " de " + p.getName() + ".");
         sendStyled(p, "§aTransferiu $" + amount + " para " + target.getName() + ".");
     }
 
@@ -847,41 +1324,84 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player p = authed(sender);
         PlayerProfile pr = plugin.profile(p);
         int i = rankIndex(pr.rank);
-        if (i == SimpleSmp.RANKS.length - 1) sendStyled(sender, "§6Rank " + pr.rank + " • nível máximo • " + pr.xp + " XP");
-        else sendStyled(sender, "§6" + pr.rank + " → " + SimpleSmp.RANKS[i + 1] + " • " + pr.xp + "/" + SimpleSmp.RANK_XP[i + 1] + " XP • $" + SimpleSmp.RANK_COST[i + 1]);
+        if (i == SimpleSmp.RANKS.length - 1) {
+            sendStyled(sender, "§6♛ " + pr.rank + " • RANK MÁXIMO • " + pr.xp + " XP");
+            sendStyled(sender, "§cBônus: 40 HP (2 barras), Força II e Resistência II.");
+        } else {
+            sendStyled(sender, "§6♛ " + pr.rank + " → " + SimpleSmp.RANKS[i + 1]);
+            sendStyled(sender, "§bXP: " + pr.xp + "/" + SimpleSmp.RANK_XP[i + 1] + " • §eCusto: " + SimpleSmp.RANK_COST[i + 1] + " Rubis");
+            sendStyled(sender, "§7Use /rankup para evoluir. A evolução não é automática.");
+        }
+        sendStyled(sender, "§aVida extra do rank atual: +" + (int) SimpleSmp.RANK_EXTRA_HEALTH[i] + " HP • Multiplicador de venda: " + SimpleSmp.RANK_MULTIPLIER[i] + "x");
     }
 
     private void setRank(CommandSender sender, String[] args) {
         verifiedStaff(sender);
         need(args, 2, "/setrank <jogador> <rank>");
         OfflinePlayer target = Bukkit.getOfflinePlayer(args[0]);
+        String requestedRank = String.join(" ", Arrays.copyOfRange(args, 1, args.length)).trim().replaceAll("\\s+", " ");
         int index = -1;
-        for (int i = 0; i < SimpleSmp.RANKS.length; i++) if (SimpleSmp.RANKS[i].equalsIgnoreCase(args[1])) { index = i; break; }
+        for (int i = 0; i < SimpleSmp.RANKS.length; i++) if (SimpleSmp.RANKS[i].equalsIgnoreCase(requestedRank)) { index = i; break; }
         if (index < 0) throw new UserError("Rank inválido. Use: " + String.join(", ", SimpleSmp.RANKS));
         PlayerProfile pr = plugin.profile(target.getUniqueId());
         pr.rank = SimpleSmp.RANKS[index];
         plugin.saveData();
+        Player onlineTarget = Bukkit.getPlayer(target.getUniqueId());
+        if (onlineTarget != null) { plugin.applyRankPerks(onlineTarget); plugin.refreshPlayerListName(onlineTarget); }
         sendStyled(sender, "§a" + args[0] + " → " + pr.rank);
+    }
+
+    private void nick(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 1, "/nick <nome|off>");
+        String value = args[0];
+        PlayerProfile profile = plugin.profile(p);
+        if (value.equalsIgnoreCase("off") || value.equalsIgnoreCase("reset")) {
+            profile.customNick = null;
+        } else {
+            if (!value.matches("[A-Za-z0-9_]{3,16}"))
+                throw new UserError("Nick deve ter de 3 a 16 caracteres: letras, números ou _.");
+            profile.customNick = value;
+        }
+        plugin.saveData();
+        plugin.refreshPlayerListName(p);
+        sendStyled(p, profile.customNick == null ? "§aNick original restaurado." : "§aNick do TAB: §f" + profile.customNick);
+    }
+
+    private void tag(CommandSender sender, String[] args) {
+        Player p = authed(sender);
+        need(args, 1, "/tag <texto|off>");
+        String value = args[0];
+        PlayerProfile profile = plugin.profile(p);
+        if (value.equalsIgnoreCase("off") || value.equalsIgnoreCase("reset")) {
+            profile.customTag = null;
+        } else {
+            if (!value.matches("[A-Za-z0-9_]{1,12}"))
+                throw new UserError("Tag deve ter de 1 a 12 caracteres: letras, números ou _.");
+            profile.customTag = value;
+        }
+        plugin.saveData();
+        plugin.refreshPlayerListName(p);
+        sendStyled(p, profile.customTag == null ? "§aTag personalizada removida." : "§aTag aplicada no chat e TAB: §d[" + profile.customTag + "]");
     }
 
     private void theme(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/theme <auto|custom|tema-configurado>");
+        need(args, 1, "/theme <auto|obsidian|scarlet|gold|amethyst|ash|custom>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (value.equals("auto")) {
             plugin.themeMode = "auto";
             plugin.updateAutomaticAppearance();
             plugin.saveData();
-            Bukkit.getOnlinePlayers().forEach(plugin::renderHud);
-            plugin.refreshOpenMenus();
+            plugin.refreshAppearance();
             sendStyled(sender, "§aTema automático ativado; clima, dimensão e horário controlam a aparência.");
             return;
         }
-        boolean builtIn = Set.of("custom", "obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value);
+        boolean builtIn = Set.of("custom", "obsidian", "royal", "simplesmp", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimsonash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value);
         boolean configured = plugin.configCache != null && plugin.configCache.customThemes.containsKey(value);
         if (!builtIn && !configured)
             throw new UserError("Tema desconhecido. Use um tema padrão ou adicione uma paleta em visual.themes no config.yml.");
-        plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
+        plugin.theme = switch (value) { case "royal", "simplesmp" -> "obsidian"; case "eclipse", "crimson" -> "scarlet"; case "gilded" -> "gold"; case "purple" -> "amethyst"; case "crimsonash" -> "ash"; default -> value; };
         plugin.themeMode = "manual";
         plugin.updateAutomaticAppearance();
         plugin.saveData();
@@ -892,17 +1412,55 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void gamemode(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/gm <survival|creative|adventure|spectator> [jogador]");
-        Player target = args.length > 1 ? online(args[1]) : player(sender);
+        need(args, 1, "/gm <survival|creative|adventure|spectator> [jogador|@a|@p|@s]");
         GameMode mode = switch (args[0].toLowerCase(Locale.ROOT)) {
             case "s", "survival", "0" -> GameMode.SURVIVAL;
             case "c", "creative", "1" -> GameMode.CREATIVE;
             case "a", "adventure", "2" -> GameMode.ADVENTURE;
             case "sp", "spectator", "3" -> GameMode.SPECTATOR;
-            default -> throw new UserError("Modo inválido.");
+            default -> throw new UserError("Modo inválido. Use s, c, a ou sp.");
         };
-        target.setGameMode(mode);
-        sendStyled(sender, "§aModo de " + target.getName() + ": " + mode.name());
+        List<Player> targets = args.length > 1 ? selectPlayers(sender, args[1]) : List.of(player(sender));
+        for (Player target : targets) target.setGameMode(mode);
+        sendStyled(sender, "§aModo " + mode.name() + " aplicado a " + targets.size() + " jogador(es).");
+    }
+
+    private void gamemodeShortcut(CommandSender sender, String mode, String[] args) {
+        String[] forwarded = new String[args.length + 1];
+        forwarded[0] = mode;
+        System.arraycopy(args, 0, forwarded, 1, args.length);
+        gamemode(sender, forwarded);
+    }
+
+    private List<Player> selectPlayers(CommandSender sender, String selector) {
+        try {
+            List<Player> selected = Bukkit.selectEntities(sender, selector).stream()
+                    .filter(Player.class::isInstance).map(Player.class::cast)
+                    .filter(Player::isOnline).distinct().toList();
+            if (!selected.isEmpty()) return selected;
+        } catch (IllegalArgumentException ignored) { }
+        Player exact = Bukkit.getPlayerExact(selector);
+        if (exact != null) return List.of(exact);
+        throw new UserError("Nenhum jogador encontrado para: " + selector);
+    }
+
+    private void teleportCommand(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/tp <jogador|seletor|coordenadas> [destino|y z]");
+        if (args.length == 1 && sender instanceof Player source) {
+            Player target = Bukkit.getPlayerExact(args[0]);
+            if (target != null) { plugin.teleport(source, target.getLocation()); return; }
+        }
+        nativeCommand(sender, "teleport", args);
+    }
+
+    private void teleportHere(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/tphere <jogador|seletor>");
+        Player source = player(sender);
+        List<Player> targets = selectPlayers(sender, args[0]);
+        for (Player target : targets) plugin.teleport(target, source.getLocation());
+        sendStyled(sender, "§a" + targets.size() + " jogador(es) teleportado(s) até você.");
     }
 
     private void vanish(CommandSender sender) {
@@ -928,18 +1486,22 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void heal(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        Player target = args.length > 0 ? online(args[0]) : player(sender);
-        target.setHealth(target.getMaxHealth());
-        target.setFireTicks(0);
-        sendStyled(sender, "§a" + target.getName() + " curado.");
+        List<Player> targets = args.length > 0 ? selectPlayers(sender, args[0]) : List.of(player(sender));
+        for (Player target : targets) {
+            target.setHealth(target.getMaxHealth());
+            target.setFireTicks(0);
+        }
+        sendStyled(sender, "§a" + targets.size() + " jogador(es) curado(s).");
     }
 
     private void feed(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        Player target = args.length > 0 ? online(args[0]) : player(sender);
-        target.setFoodLevel(20);
-        target.setSaturation(20);
-        sendStyled(sender, "§a" + target.getName() + " alimentado.");
+        List<Player> targets = args.length > 0 ? selectPlayers(sender, args[0]) : List.of(player(sender));
+        for (Player target : targets) {
+            target.setFoodLevel(20);
+            target.setSaturation(20);
+        }
+        sendStyled(sender, "§a" + targets.size() + " jogador(es) alimentado(s).");
     }
 
     private void freeze(CommandSender sender, String[] args, boolean frozen) {
@@ -1001,9 +1563,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void broadcast(CommandSender sender, String[] args) {
         verifiedStaff(sender);
         need(args, 1, "/bc <mensagem>");
-        Bukkit.broadcastMessage("§8§m──── §c§lAVISO §8§m────");
-        Bukkit.broadcastMessage("§6" + String.join(" ", args));
-        Bukkit.broadcastMessage("§8§m─────────────────");
+        plugin.broadcastStyled("§8§m──── §c§lAVISO §8§m────");
+        plugin.broadcastStyled("§6" + String.join(" ", args));
+        plugin.broadcastStyled("§8§m─────────────────");
     }
 
     private void clearLag() {
@@ -1038,19 +1600,101 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         PlayerProfile pr = plugin.profile(p);
         int i = rankIndex(pr.rank);
         if (i >= SimpleSmp.RANKS.length - 1) { sendStyled(p, "§6Você já está no rank máximo."); return; }
-        if (pr.balance < SimpleSmp.RANK_COST[i + 1]) { sendStyled(p, "§cVocê precisa de $" + SimpleSmp.RANK_COST[i + 1] + "."); return; }
+        if (pr.xp < SimpleSmp.RANK_XP[i + 1]) {
+            sendStyled(p, "§cXP insuficiente: " + pr.xp + "/" + SimpleSmp.RANK_XP[i + 1] + " XP.");
+            return;
+        }
+        if (pr.balance < SimpleSmp.RANK_COST[i + 1]) {
+            sendStyled(p, "§cSaldo insuficiente: $" + pr.balance + "/$" + SimpleSmp.RANK_COST[i + 1] + ".");
+            return;
+        }
+        String previousRank = pr.rank;
         pr.balance -= SimpleSmp.RANK_COST[i + 1];
+        long rankBonus = SimpleSmp.RANK_BONUS[i + 1];
+        pr.balance = SimpleSmp.saturatingAdd(pr.balance, rankBonus);
         pr.rank = SimpleSmp.RANKS[i + 1];
-        pr.xp = Math.max(pr.xp, SimpleSmp.RANK_XP[i + 1]);
+        plugin.applyRankPerks(p);
         plugin.saveData();
-        Bukkit.broadcastMessage(plugin.prefix() + p.getName() + " evoluiu para " + pr.rank + "!");
+        p.sendTitle(plugin.stylizeLegacy("§6§l♛ " + pr.rank), plugin.stylizeLegacy("§eBônus: +" + rankBonus + " Rubis • Vida e vantagens atualizadas!"), 5, 50, 15);
+        plugin.broadcastStyled(plugin.prefix() + p.getName() + " evoluiu de " + previousRank + " para " + pr.rank + "!");
+    }
+
+
+    private void itemBan(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            sendStyled(sender, "§4§lSIMPLESMP §8» §cBANIMENTO DE ITENS");
+            sendStyled(sender, "§c/itemban add <material> §8— §fBanir um item e bloquear seu uso.");
+            sendStyled(sender, "§c/itemban remove <material> §8— §fLiberar um item banido.");
+            sendStyled(sender, "§c/itemban list §8— §fListar todos os materiais banidos.");
+            sendStyled(sender, "§7Exemplo: §f/itemban add ELYTRA");
+            return;
+        }
+        List<String> banned = new ArrayList<>(plugin.getConfig().getStringList("items.banned"));
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "list" -> sendStyled(sender, banned.isEmpty()
+                    ? "§aNenhum item banido."
+                    : "§cItens banidos: §f" + String.join(", ", banned));
+            case "add", "remove" -> {
+                need(args, 2, "/itemban <add|remove> <material>");
+                Material material = Material.matchMaterial(args[1].toUpperCase(Locale.ROOT));
+                if (material == null || material.isAir()) throw new UserError("Material inválido. Use o ID Bukkit, ex.: ELYTRA.");
+                boolean changed;
+                if (args[0].equalsIgnoreCase("add")) {
+                    changed = banned.stream().noneMatch(value -> value.equalsIgnoreCase(material.name()));
+                    if (changed) banned.add(material.name());
+                } else {
+                    changed = banned.removeIf(value -> value.equalsIgnoreCase(material.name()));
+                }
+                if (!changed) throw new UserError("O item já estava nesse estado.");
+                plugin.getConfig().set("items.banned", banned);
+                plugin.saveConfig();
+                if (args[0].equalsIgnoreCase("add")) {
+                    for (Player online : Bukkit.getOnlinePlayers()) plugin.enforceItemRules(online);
+                }
+                sendStyled(sender, args[0].equalsIgnoreCase("add")
+                        ? "§cItem banido: " + material.name()
+                        : "§aBanimento removido: " + material.name());
+            }
+            default -> throw new UserError("Use add, remove ou list.");
+        }
+    }
+
+    private void itemLimit(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 2, "/itemlimit <totem|mace> <quantidade>");
+        String key = switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "totem", "totem_of_undying" -> "totem";
+            case "mace" -> "mace";
+            default -> throw new UserError("Tipo inválido. Use totem ou mace.");
+        };
+        int amount = Integer.parseInt(args[1]);
+        if (amount < 0 || amount > 64) throw new UserError("O limite deve ficar entre 0 e 64.");
+        plugin.getConfig().set("items.limits." + key, amount);
+        plugin.saveConfig();
+        for (Player online : Bukkit.getOnlinePlayers()) plugin.enforceItemRules(online);
+        sendStyled(sender, "§aLimite de " + key + " definido para " + amount + " por jogador.");
     }
 
     private void setWorldTime(CommandSender sender, long time) {
         verifiedStaff(sender);
         int changed = 0;
-        for (var world : Bukkit.getWorlds()) { world.setTime(time); changed++; }
-        sendStyled(sender, "§aHorário alterado em " + changed + " mundos.");
+        int skipped = 0;
+        for (var world : Bukkit.getWorlds()) {
+            // Nether, End and some custom dimensions do not expose a world clock.
+            if (world.getEnvironment() != org.bukkit.World.Environment.NORMAL) {
+                skipped++;
+                continue;
+            }
+            try {
+                world.setTime(time);
+                changed++;
+            } catch (IllegalStateException | UnsupportedOperationException ignored) {
+                skipped++;
+            }
+        }
+        sendStyled(sender, "§aHorário alterado em " + changed + " mundo(s)."
+                + (skipped > 0 ? " §7(" + skipped + " dimensão(ões) sem relógio ignorada(s))" : ""));
     }
 
     private void setWeather(CommandSender sender, boolean storm, boolean thunder) {
@@ -1143,24 +1787,28 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void help(CommandSender sender) {
-        sendStyled(sender, "§6§lComandos SimpleSMP");
-        sendStyled(sender, "§fGeral: /menu /ajuda /simplesmp /hud /tps");
-        sendStyled(sender, "§fConta: /register /login /2fa /changepass /autologin /logout");
-        sendStyled(sender, "§fEconomia: /shop /sell /sellall /kit /bal /pay /baltop /rank /rankup");
-        sendStyled(sender, "§fClãs: /clan /c <mensagem> • Teleporte: /spawn /home /warp /tpa /back");
-        sendStyled(sender, "§fSocial: /msg /reply /afk /report /near • Eventos: /evento status|entrar");
-        sendStyled(sender, "§fUtilidades: /day /night /sun /rain /thunder /fly /speed /ptime /hat /workbench /anvil /repair");
+        sendStyled(sender, "§4§lSIMPLESMP §8/ §cCOMANDOS");
+        sendStyled(sender, "§cJOGAR §8» §f/menu §7• §f/spawn §7• §f/home §7• §f/warp §7• §f/tpa");
+        sendStyled(sender, "§cSOCIAL §8» §f/msg §7• §f/reply §7• §f/clan §7• §f/c §7• §f/report");
+        sendStyled(sender, "§cECONOMIA §8» §f/bal §7• §f/pay §7• §f/shop §7• §f/sell §7• §f/rank §7• §f/bounty");
+        sendStyled(sender, "§cPERFIL §8» §f/nick §7• §f/tag §7• §f/font §7• §f/theme §7• §f/hud");
+        sendStyled(sender, "§cEXTRAS §8» §f/kit §7• §f/evento §7• §f/afk §7• §f/ping §7• §f/nightvision §7• §f/skin");
+        sendStyled(sender, "§cMINECRAFT §8» §f/mc help/list §7• §f/gms /gmc /gma /gmsp §7• §f/gm0–/gm3 §7• §f/i /eff /gr /xp");
     }
 
     private void staffHelp(CommandSender sender) {
         verifiedStaff(sender);
-        sendStyled(sender, "§c§lComandos Staff (2FA)");
-        sendStyled(sender, "§f/admin /invsee /endersee /themes /evento iniciar|parar|avancar");
-        sendStyled(sender, "§f/vanish /gm /tp /tphere /tpall /heal /feed /freeze /kick /ban /mute");
-        sendStyled(sender, "§f/lockchat /clearchat /slowchat /maintenance /eco /setrank /setspawn /setwarp");
-        sendStyled(sender, "§f/opguard /seclog /anticheat /passe /salvar /som /font /logo /theme");
-        sendStyled(sender, "§fMundo: /day /noon /sunset /night /midnight /sun /rain /thunder");
-        sendStyled(sender, "§fAdmin: /fly <jogador> /speed <1-10> [jogador] /whois /feedall /healall /ext");
+        sendStyled(sender, "§4§lSIMPLESMP §8/ §cEQUIPE §7(2FA)");
+        sendStyled(sender, "§cGESTÃO §8» §f/admin §7• §f/vanish §7• §f/gm §7• §f/whois");
+        sendStyled(sender, "§cJOGADORES §8» §f/tp §7• §f/tphere §7• §f/heal §7• §f/feed §7• §f/freeze");
+        sendStyled(sender, "§cMODERAÇÃO §8» §f/kick §7• §f/ban §7• §f/mute §7• §f/spy §7• §f/seclog");
+        sendStyled(sender, "§cSERVIDOR §8» §f/maintenance §7• §f/lockchat §7• §f/clearchat §7• §f/eco");
+        sendStyled(sender, "§cMUNDO §8» §f/day §7• §f/night §7• §f/sun §7• §f/rain §7• §f/thunder");
+        sendStyled(sender, "§cITENS §8» §f/totemlimit help §7• §f/macelimit help §7• §f/itemban help");
+        sendStyled(sender, "§cSISTEMA §8» §f/opbypass §7• §f/nightvision §7• §f/log §7• §f/skin §7• §f/enchant");
+        sendStyled(sender, "§cCONFIG §8» §f/theme §7• §f/font §7• §f/logo §7• §f/opguard §7• §f/passe");
+        sendStyled(sender, "§cMINECRAFT §8» §f/mc <comando> §7• §f/tp com coordenadas/seletor §7• §f/gm @a");
+        sendStyled(sender, "§cTOTEM §8» §f/totemlimit bypass on|off|status §7(somente OP)");
     }
 
     private void validatePassword(String player, String pass) {
@@ -1218,7 +1866,17 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private void sendStyled(CommandSender recipient, String message) {
-        recipient.sendMessage(plugin.visuals.component(message));
+        // Never rewrite one-time recovery codes or event-pass tokens: players must be
+        // able to copy and redeem these values exactly as generated.
+        boolean exactToken = message.contains("Código de recuperação")
+            || message.contains("Passe de evento");
+        String lower = message.toLowerCase(Locale.ROOT);
+        boolean authenticationMessage = lower.contains("login") || lower.contains("2fa")
+                || lower.contains("senha") || lower.contains("pin") || lower.contains("autentica")
+                || lower.contains("conta registrada");
+        String source = exactToken || !authenticationMessage ? message : "§6" + message;
+        String rendered = exactToken ? source : plugin.styleCommandText(source);
+        recipient.sendMessage(plugin.visuals.component(rendered));
     }
 
     private Player player(CommandSender sender) {
@@ -1234,7 +1892,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
     private CommandSender staff(CommandSender sender) {
-        if (!sender.hasPermission("simplesmp.staff")) throw new UserError("Sem permissão de equipe.");
+        if (!(sender.isOp() || sender.hasPermission("simplesmp.staff"))) throw new UserError("Sem permissão de equipe.");
         if (sender instanceof Player p && !plugin.staffVerified(p)) throw new UserError("Conclua /login e /2fa antes de acessar ferramentas da equipe.");
         return sender;
     }
@@ -1248,22 +1906,6 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player p = Bukkit.getPlayerExact(name);
         if (p == null) throw new UserError("Jogador offline ou não encontrado.");
         return p;
-    }
-
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        List<String> candidates = switch (command.getName().toLowerCase(Locale.ROOT)) {
-            case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
-            case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
-            case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("auto", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
-            case "font" -> List.of("auto", "bitmap");
-            case "anticheat" -> List.of("status");
-            case "gm" -> List.of("survival", "creative", "adventure", "spectator");
-            default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
-        };
-        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
-        return candidates.stream().filter(s -> s.toLowerCase(Locale.ROOT).startsWith(prefix)).collect(Collectors.toList());
     }
 
     private static final class UserError extends RuntimeException {

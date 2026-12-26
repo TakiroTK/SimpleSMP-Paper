@@ -1,32 +1,49 @@
 package br.com.simplesmp;
 
-import org.bukkit.entity.Player;
 import net.kyori.adventure.title.Title;
+import org.bukkit.entity.Player;
+
 import java.time.Duration;
 
-/** Persistent authentication screen with a dedicated layout and no timeout countdown. */
+/** SimpleSMP Gate: themed, typography-aware authentication presentation. */
 final class LoginRenderer {
     private final SimpleSmp plugin;
     private final ThemeEngine themes;
     private final FontEngine fonts;
     private final SymbolRegistry icons;
 
-    LoginRenderer(SimpleSmp p, ThemeEngine t, FontEngine f, SymbolRegistry i) {
-        plugin=p; themes=t; fonts=f; icons=i;
+    LoginRenderer(SimpleSmp plugin, ThemeEngine themes, FontEngine fonts, SymbolRegistry icons) {
+        this.plugin = plugin;
+        this.themes = themes;
+        this.fonts = fonts;
+        this.icons = icons;
     }
 
     void render(Player player) {
-        var c=themes.palette();
-        String prompt=plugin.authPrompt(player);
+        VisualEngine.Palette palette = themes.palette();
+        String prompt = plugin.authPrompt(player);
+        String primary = palette.primary();
+        String accent = palette.accent();
+        String highlight = palette.highlight();
+        String muted = palette.muted();
+
         player.setPlayerListName(" ");
-        String title=c.primary()+icons.get("brand")+" "+themes.gradient(fonts.transform("SIMPLESMP"))+" "+icons.get("brand");
-        String header="\n"+title+"\n"+c.accent()+fonts.transform("ACESSO PROTEGIDO")
-            +"\n"+c.muted()+"━━━━━━━━━━━━━━━━━━━━━━━━";
-        String footer="\n"+c.accent()+fonts.transform("AUTENTICAÇÃO OBRIGATÓRIA")
-            +"\n"+c.text()+fonts.transform(prompt)+"\n"+c.muted()+"Sua conta está protegida";
-        player.sendPlayerListHeaderAndFooter(fonts.component(header),fonts.component(footer));
-        player.sendActionBar(fonts.component(c.accent()+icons.get("security")+" "+fonts.transform(prompt)+" "+c.muted()+"• LOGIN"));
-        player.showTitle(Title.title(fonts.component(title),fonts.component(c.accent()+fonts.transform(prompt)),
-            Title.Times.times(Duration.ZERO,Duration.ofSeconds(4),Duration.ofMillis(500))));
+        String brand = primary + icons.get("brand") + " "
+                + fonts.transform("SIMPLESMP") + " " + icons.get("brand");
+        String header = "\n" + brand
+                + "\n" + highlight + fonts.transform("GATE DE ACESSO")
+                + "\n" + muted + "━━━━━━━━━━━━━━━━━━━━━━━━";
+        String footer = "\n" + accent + fonts.transform("IDENTIDADE PROTEGIDA")
+                + "\n" + primary + prompt
+                + "\n" + muted + fonts.transform("SENHA • VERIFICAÇÃO • SEGURANÇA");
+
+        player.sendPlayerListHeaderAndFooter(fonts.component(header), fonts.component(footer));
+        player.sendActionBar(fonts.component(primary + icons.get("security") + " "
+                + prompt + " " + highlight + "• " + fonts.transform("SIMPLESMP")));
+        player.showTitle(Title.title(
+                fonts.component(brand),
+                fonts.component(primary + fonts.transform(prompt)),
+                Title.Times.times(Duration.ZERO, Duration.ofSeconds(4), Duration.ofMillis(500))
+        ));
     }
 }
