@@ -200,6 +200,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     final Map<UUID, WorldPerformanceBaseline> performanceWorldDefaults = new HashMap<>();
     final Map<UUID, PlayerDistanceBaseline> performancePlayerDefaults = new HashMap<>();
     final Set<UUID> highLatencyPlayers = new HashSet<>();
+    final Map<UUID, Double> smoothedPlayerPing = new HashMap<>();
+    final Map<UUID, Integer> highLatencyTier = new HashMap<>();
+    final Map<UUID, Long> highPingHudRefreshAt = new HashMap<>();
     String logo = "simple";
     boolean maintenance;
     boolean chatLocked;
@@ -588,6 +591,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (now < nextHudRefresh) return;
         nextHudRefresh = now + interval;
         for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            int tier = highLatencyTier.getOrDefault(id, 0);
+            if (tier >= 2) {
+                long next = highPingHudRefreshAt.getOrDefault(id, 0L);
+                if (now < next) continue;
+                highPingHudRefreshAt.put(id, now + (tier >= 3 ? 1_500L : 1_000L));
+            }
             if (!isAuthed(player)) visuals.renderLogin(player);
             else renderHud(player);
         }
@@ -706,6 +716,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (base.sendViewDistance >= 2) player.setSendViewDistance(base.sendViewDistance);
         }
         highLatencyPlayers.clear();
+        highLatencyTier.clear();
+        smoothedPlayerPing.clear();
+        highPingHudRefreshAt.clear();
     }
 
     private void applyWorldPerformance(boolean pressured, boolean critical) {
@@ -744,17 +757,40 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             UUID id = player.getUniqueId();
             performancePlayerDefaults.computeIfAbsent(id, ignored -> new PlayerDistanceBaseline(
                     player.getViewDistance(), player.getSimulationDistance(), player.getSendViewDistance()));
-            int ping = Math.max(0, player.getPing());
-            boolean wasHigh = highLatencyPlayers.contains(id);
-            boolean high = wasHigh ? ping >= configCache.highPingRecoveryThreshold : ping >= configCache.highPingThreshold;
+            double sample = Math.max(0, player.getPing());
+            double average = smoothedPlayerPing.merge(id, sample, (previous, current) -> previous * 0.65 + current * 0.35);
+            int previousTier = highLatencyTier.getOrDefault(id, 0);
+            // Three stable tiers avoid reacting to a single ping spike; recovery uses hysteresis.
+            int tier;
+            if (previousTier >= 3 && average >= 420) tier = 3;
+            else if (average >= 450) tier = 3;
+            else if (previousTier >= 2 && average >= 250) tier = 2;
+            else if (average >= 280) tier = 2;
+            else if (previousTier >= 1 && average >= Math.max(100, configCache.highPingRecoveryThreshold)) tier = 1;
+            else if (average >= configCache.highPingThreshold) tier = 1;
+            else tier = 0;
             PlayerDistanceBaseline base = performancePlayerDefaults.get(id);
-            if (high) {
+            if (tier > 0) {
                 highLatencyPlayers.add(id);
-                if (base.viewDistance >= 2) { int target = Math.max(2, Math.min(base.viewDistance, configCache.highPingViewDistance)); if (player.getViewDistance() != target) player.setViewDistance(target); }
-                if (base.simulationDistance >= 2) { int target = Math.max(2, Math.min(base.simulationDistance, configCache.highPingSimulationDistance)); if (player.getSimulationDistance() != target) player.setSimulationDistance(target); }
-                if (base.sendViewDistance >= 2) { int target = Math.max(2, Math.min(base.sendViewDistance, configCache.highPingViewDistance)); if (player.getSendViewDistance() != target) player.setSendViewDistance(target); }
-            } else if (wasHigh) {
+                highLatencyTier.put(id, tier);
+                int view = tier >= 3 ? 3 : tier == 2 ? 4 : configCache.highPingViewDistance;
+                int simulation = tier >= 2 ? 2 : configCache.highPingSimulationDistance;
+                if (base.viewDistance >= 2) {
+                    int target = Math.max(2, Math.min(base.viewDistance, view));
+                    if (player.getViewDistance() != target) player.setViewDistance(target);
+                }
+                if (base.simulationDistance >= 2) {
+                    int target = Math.max(2, Math.min(base.simulationDistance, simulation));
+                    if (player.getSimulationDistance() != target) player.setSimulationDistance(target);
+                }
+                if (base.sendViewDistance >= 2) {
+                    int target = Math.max(2, Math.min(base.sendViewDistance, view));
+                    if (player.getSendViewDistance() != target) player.setSendViewDistance(target);
+                }
+            } else if (previousTier > 0) {
                 highLatencyPlayers.remove(id);
+                highLatencyTier.remove(id);
+                highPingHudRefreshAt.remove(id);
                 if (base.viewDistance >= 2) player.setViewDistance(base.viewDistance);
                 if (base.simulationDistance >= 2) player.setSimulationDistance(base.simulationDistance);
                 if (base.sendViewDistance >= 2) player.setSendViewDistance(base.sendViewDistance);
@@ -763,6 +799,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void updateAdaptivePerformance(long now) {
+        if (configCache != null) adaptHighLatencyPlayers();
         if (configCache == null || !configCache.adaptivePerformance) {
             if (!"manual".equals(performanceProfile)) restoreAdaptiveDefaults();
             performanceProfile = "manual";
@@ -790,7 +827,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                         ? "boost" : "balanced";
         hudRefreshIntervalMs = pressured ? 750L : 500L;
         applyWorldPerformance(pressured, critical);
-        adaptHighLatencyPlayers();
     }
 
     String resourceStatus() {
@@ -940,6 +976,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         antiCheatStates.remove(id);
         performancePlayerDefaults.remove(id);
         highLatencyPlayers.remove(id);
+        highLatencyTier.remove(id);
+        smoothedPlayerPing.remove(id);
+        highPingHudRefreshAt.remove(id);
         saveData();
     }
 
