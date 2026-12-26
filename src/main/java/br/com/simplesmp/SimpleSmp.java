@@ -395,7 +395,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         theme = data.getString("settings.theme", "obsidian");
         themeMode = data.getString("settings.theme-mode", "auto");
         if (!Set.of("auto", "manual").contains(themeMode)) themeMode = "auto";
-        if (!Set.of("obsidian", "royal", "simplesmp", "eclipse", "scarlet", "crimson", "gold", "gilded", "amethyst", "purple", "ash", "crimsonash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "obsidian";
+        if (theme == null || !theme.matches("[a-z0-9_-]{1,24}")) theme = "obsidian";
         font = data.getString("settings.font", "smallcaps");
         fontMode = data.getString("settings.font-mode", "auto");
         if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";
