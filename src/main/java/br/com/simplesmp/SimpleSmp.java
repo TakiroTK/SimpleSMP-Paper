@@ -1749,7 +1749,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     void openBountyMenu(Player player) {
         Inventory inv = createMenu(player, "bounty", 54,
-                "§4♛ §lMERCADO DE RECOMPENSAS §8• §cCaçadas", null);
+                "§4♛ §lMERCADO DE RECOMPENSAS §8• §cCaçadas", "main");
         decorate(inv);
         PlayerProfile owner = profile(player);
         put(inv, 4, Material.GOLD_INGOT, "§6Seu saldo: §f" + owner.balance + " Rubis");
@@ -1791,7 +1791,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
         Inventory inv = createMenu(player, "bounty", 27,
-                "§4♛ §lDEFINIR RECOMPENSA §8• §c" + target.getName(), targetId.toString());
+                "§4♛ §lDEFINIR RECOMPENSA §8• §c" + target.getName(), "amount:" + targetId);
         decorate(inv);
         put(inv, 4, Material.PLAYER_HEAD, "§cAlvo: §f" + target.getName());
         long[] amounts = {100, 500, 1_000, 5_000, 10_000};
@@ -1817,7 +1817,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     private void openBountyContracts(Player player) {
         Inventory inv = createMenu(player, "bounty", 54,
-                "§4♛ §lQUADRO DE CAÇADAS §8• §cContratos", null);
+                "§4♛ §lQUADRO DE CAÇADAS §8• §cContratos", "contracts");
         decorate(inv);
         put(inv, 4, Material.GOLD_INGOT, "§6Seu saldo: §f" + profile(player).balance + " Rubis");
         put(inv, 49, Material.ARROW, "§7Voltar aos alvos");
@@ -1861,15 +1861,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         String contractRaw = data.get(new NamespacedKey(this, "bounty-contract"), PersistentDataType.STRING);
         Long amount = data.get(new NamespacedKey(this, "bounty-amount"), PersistentDataType.LONG);
         if (slot == 50) { player.closeInventory(); return; }
-        if (slot == 49 && guiTargets.getOrDefault(player.getUniqueId(), "").isEmpty()) {
-            openBountyContracts(player);
+        String page = guiTargets.getOrDefault(player.getUniqueId(), "main");
+        if (slot == 49) {
+            if ("contracts".equals(page)) openBountyMenu(player);
+            else if ("main".equals(page)) openBountyContracts(player);
             return;
         }
-        if (slot == 49 && guiTargets.getOrDefault(player.getUniqueId(), "").isEmpty()) {
-            openBountyMenu(player);
-            return;
-        }
-        if (slot == 22 && guiTargets.containsKey(player.getUniqueId())) {
+        if (slot == 22 && page.startsWith("amount:")) {
             openBountyMenu(player);
             return;
         }
@@ -1880,6 +1878,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         if (amount != null) {
             String rawTarget = guiTargets.get(player.getUniqueId());
+            if (rawTarget != null && rawTarget.startsWith("amount:")) rawTarget = rawTarget.substring("amount:".length());
             UUID targetId;
             try { targetId = UUID.fromString(rawTarget); }
             catch (RuntimeException ex) { sendStyled(player, "§cSeleção expirada."); openBountyMenu(player); return; }
