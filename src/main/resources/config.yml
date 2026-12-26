@@ -65,22 +65,22 @@ visual:
 progression:
   rewards:
     pvp:
-      rubis: 250
-      xp: 200
-      anti-farm-cooldown-seconds: 900
+      rubis: 80
+      xp: 250
+      anti-farm-cooldown-seconds: 1800
     mobs:
-      ender_dragon: { rubis: 4500, xp: 3500 }
-      warden: { rubis: 3000, xp: 2500 }
-      wither: { rubis: 2200, xp: 1800 }
-      elder_guardian: { rubis: 550, xp: 420 }
-      ravager: { rubis: 260, xp: 190 }
-      evoker: { rubis: 180, xp: 135 }
-      piglin_brute: { rubis: 100, xp: 75 }
-      vindicator: { rubis: 85, xp: 65 }
-      breeze: { rubis: 75, xp: 55 }
-      guardian: { rubis: 45, xp: 32 }
-      hoglin: { rubis: 55, xp: 40 }
-      zoglin: { rubis: 55, xp: 40 }
+      ender_dragon: { rubis: 350, xp: 1200 }
+      warden: { rubis: 180, xp: 650 }
+      wither: { rubis: 150, xp: 500 }
+      elder_guardian: { rubis: 65, xp: 220 }
+      ravager: { rubis: 35, xp: 120 }
+      evoker: { rubis: 25, xp: 90 }
+      piglin_brute: { rubis: 15, xp: 55 }
+      vindicator: { rubis: 12, xp: 45 }
+      breeze: { rubis: 12, xp: 40 }
+      guardian: { rubis: 6, xp: 20 }
+      hoglin: { rubis: 8, xp: 28 }
+      zoglin: { rubis: 8, xp: 28 }
 
 # AFK manual e automático por inatividade real.
 afk:
