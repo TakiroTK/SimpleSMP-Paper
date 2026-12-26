@@ -1715,7 +1715,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "tp" -> args.length <= 1
                     ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList())
                     : nativeTabComplete(sender, "teleport", args);
-            case "gm", "tphere", "heal", "feed", "freeze", "unfreeze", "kick", "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats", "nick", "tag" ->
+            case "tphere", "heal", "feed", "freeze", "unfreeze", "kick", "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats", "nick", "tag" ->
                     args.length <= 1 ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList()) : List.of();
             case "msg", "reply", "tpa", "tpahere", "pay" -> args.length <= 1 ? players : List.of();
             case "warp", "delwarp" -> new ArrayList<>(plugin.warps.keySet());
