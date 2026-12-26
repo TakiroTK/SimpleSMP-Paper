@@ -11,6 +11,7 @@ final class PlayerProfile {
     String rank = "Viajante";
     String customNick;
     String customTag;
+    String skinSource;
     long xp;
     int kills;
     int deaths;
