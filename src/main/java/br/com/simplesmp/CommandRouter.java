@@ -1520,7 +1520,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                     : Set.of("convidar", "expulsar", "promover").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2
                         ? players : args[0].equalsIgnoreCase("banco") && args.length == 2 ? List.of("depositar", "sacar") : List.of();
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice");
+            case "theme", "themes" -> {
+                List<String> themes = new ArrayList<>(List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice", "custom"));
+                if (plugin.configCache != null) themes.addAll(plugin.configCache.customThemes.keySet());
+                yield themes;
+            }
             case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono");
             case "afk" -> List.of("on", "off", "toggle", "status");
             case "anticheat" -> List.of("status");
