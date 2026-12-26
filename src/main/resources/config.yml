@@ -89,3 +89,14 @@ progression:
 # SimpleSMP AFK: ativação automática após cinco minutos sem atividade real.
 afk:
   auto-after-seconds: 300
+
+
+# XrayGuard: telemetria conservadora, sem punições automáticas.
+anticheat:
+  xray:
+    enabled: true
+    minimum-stone-blocks: 64
+    minimum-ores: 10
+    concealed-ratio: 0.85
+    alert-cooldown-seconds: 600
+    window-seconds: 600

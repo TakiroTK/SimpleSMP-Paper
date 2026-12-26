@@ -74,7 +74,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                             case "macectrl" -> "macelimit";
                             default -> name;
                         }, args);
-                case "anticheat" -> { verifiedStaff(sender); sendStyled(sender, "§aAntiCheat SimpleSMP ativo: SPEED + FLY (detecção conservadora, sem punição automática). Operadores têm bypass apenas destas verificações. Alertas ficam em /seclog."); }
+                case "anticheat" -> { verifiedStaff(sender); plugin.xrayGuard.report(sender, args); sendStyled(sender, "§7Movimento: SPEED + FLY • X-ray: Paper Anti-Xray + análise conservadora. Sem punição automática."); }
                 case "passe" -> pass(sender, args);
                 case "menu" -> plugin.openHub(authed(sender));
                 case "admin" -> { verifiedStaff(sender); plugin.openAdmin(player(sender)); }
@@ -379,7 +379,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 && !Set.of("register", "login", "2fa").contains(name)) return List.of();
 
         List<String> values;
-        if (name.equals("mc")) {
+        if (name.equals("give")) {
+            values = giveTabComplete(sender, current);
+        } else if (name.equals("mc")) {
             values = current.length <= 1
                     ? nativeRoots(current.length == 0 ? "" : current[0], sender)
                     : nativeTabComplete(sender, current[0], Arrays.copyOfRange(current, 1, current.length));
@@ -403,7 +405,39 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         } else {
             values = customTabComplete(sender, name, current);
         }
-        return filterCompletions(values, current.length == 0 ? "" : current[current.length - 1]);
+        String prefix = current.length == 0 ? "" : current[current.length - 1];
+        if (name.equals("give") && current.length == 1 && isGiveTarget(current[0], sender)) prefix = "";
+        return filterCompletions(values, prefix);
+    }
+
+    private List<String> giveTabComplete(CommandSender sender, String[] args) {
+        if (sender instanceof Player player && !plugin.isAuthed(player)) return List.of();
+        if (args.length == 0 || (args.length == 1 && !isGiveTarget(args[0], sender))) {
+            String prefix = args.length == 0 ? "" : args[0];
+            ArrayList<String> targets = new ArrayList<>(List.of("@s", "@p", "@a", "@r", "@e"));
+            targets.addAll(onlinePlayerNames(sender));
+            return filterCompletions(targets, prefix);
+        }
+        if (args.length == 1 || args.length == 2) {
+            String prefix = args.length == 1 ? "" : args[1];
+            boolean namespaced = prefix.toLowerCase(Locale.ROOT).startsWith("minecraft:");
+            return Arrays.stream(Material.values())
+                    .filter(Material::isItem)
+                    .filter(material -> !material.isAir())
+                    .map(material -> namespaced ? material.getKey().toString() : material.getKey().getKey())
+                    .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(prefix.toLowerCase(Locale.ROOT)))
+                    .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        }
+        if (args.length == 3) return List.of("1", "16", "32", "64");
+        return List.of();
+    }
+
+    private boolean isGiveTarget(String value, CommandSender sender) {
+        if (value == null || value.isBlank()) return false;
+        if (Set.of("@s", "@p", "@a", "@r", "@e").contains(value.toLowerCase(Locale.ROOT))) return true;
+        return Bukkit.getOnlinePlayers().stream().anyMatch(player ->
+                (!(sender instanceof Player viewer) || viewer.canSee(player))
+                        && player.getName().equalsIgnoreCase(value));
     }
 
     private List<String> customTabComplete(CommandSender sender, String name, String[] args) {

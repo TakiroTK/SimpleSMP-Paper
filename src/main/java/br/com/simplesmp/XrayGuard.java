@@ -24,10 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * This class adds conservative mining-pattern telemetry; it never bans or kicks.
  */
 final class XrayGuard implements Listener {
-    private static final long WINDOW_MS = 10 * 60 * 1000L;
-    private static final long ALERT_COOLDOWN_MS = 10 * 60 * 1000L;
-
-    private final SimpleSmp plugin;
+        private final SimpleSmp plugin;
     private final Map<UUID, MiningWindow> windows = new ConcurrentHashMap<>();
 
     XrayGuard(SimpleSmp plugin) {
@@ -46,7 +43,9 @@ final class XrayGuard implements Listener {
         long now = System.currentTimeMillis();
         MiningWindow window = windows.computeIfAbsent(player.getUniqueId(), ignored -> new MiningWindow(now));
         synchronized (window) {
-            if (now - window.startedAt >= WINDOW_MS) window.reset(now);
+            long windowMs = Math.max(60L, plugin.getConfig().getLong("anticheat.xray.window-seconds", 600L)) * 1_000L;
+            long cooldownMs = Math.max(60L, plugin.getConfig().getLong("anticheat.xray.alert-cooldown-seconds", 600L)) * 1_000L;
+            if (now - window.startedAt >= windowMs) window.reset(now);
             if (isStone(type)) {
                 window.stoneBlocks++;
             } else if (isOre(type)) {
@@ -55,13 +54,13 @@ final class XrayGuard implements Listener {
                 boolean concealed = solidNeighbors(event.getBlock()) >= 5;
                 if (concealed) window.concealedOres++;
 
-                int minBlocks = Math.max(20, plugin.getConfig().getInt("anticheat.xray.minimum-stone-blocks", 50));
-                int minOres = Math.max(4, plugin.getConfig().getInt("anticheat.xray.minimum-ores", 8));
+                int minBlocks = Math.max(20, plugin.getConfig().getInt("anticheat.xray.minimum-stone-blocks", 64));
+                int minOres = Math.max(4, plugin.getConfig().getInt("anticheat.xray.minimum-ores", 10));
                 double ratioLimit = Math.max(0.50, Math.min(1.0,
-                        plugin.getConfig().getDouble("anticheat.xray.concealed-ratio", 0.80)));
+                        plugin.getConfig().getDouble("anticheat.xray.concealed-ratio", 0.85)));
                 double ratio = window.ores == 0 ? 0.0 : (double) window.concealedOres / window.ores;
                 if (window.stoneBlocks >= minBlocks && window.ores >= minOres && ratio >= ratioLimit
-                        && now - window.lastAlertAt >= ALERT_COOLDOWN_MS) {
+                        && now - window.lastAlertAt >= cooldownMs) {
                     window.lastAlertAt = now;
                     alertStaff(player, window, ratio);
                 }

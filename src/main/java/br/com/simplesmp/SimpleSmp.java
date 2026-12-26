@@ -164,6 +164,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     );
 
     final VisualEngine visuals = new VisualEngine(this);
+    XrayGuard xrayGuard;
     final AuthFlow authFlow = new AuthFlow(this);
     AuditLog auditLog;
     SkinManager skinManager;
@@ -252,6 +253,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         saveDefaultConfig();
+        configureXrayDefaults();
+        xrayGuard = new XrayGuard(this);
+        getServer().getPluginManager().registerEvents(xrayGuard, this);
+        PaperAntiXrayInstaller.apply(this);
         migrateProgressionConfig();
         configCache = new ConfigCache(this);
         captureAdaptiveDefaults();
