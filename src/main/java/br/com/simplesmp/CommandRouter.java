@@ -54,6 +54,13 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "log" -> showLog(sender, args);
                 case "opbypass" -> operatorBypass(sender, args);
                 case "nightvision" -> nightVision(sender, args);
+                case "mc" -> vanilla(sender, args);
+                case "gmc" -> gamemodeShortcut(sender, "creative", args);
+                case "gms" -> gamemodeShortcut(sender, "survival", args);
+                case "gma" -> gamemodeShortcut(sender, "adventure", args);
+                case "gmsp" -> gamemodeShortcut(sender, "spectator", args);
+                case "give", "effect", "clear", "kill", "time", "weather", "gamerule", "summon", "fill", "clone", "setblock", "locate", "particle", "playsound", "title", "tellraw", "advancement", "attribute", "bossbar", "damage", "item", "loot", "scoreboard", "team", "worldborder", "experience", "forceload", "recipe", "ride", "spreadplayers", "spectate", "spawnpoint", "setworldspawn", "difficulty", "seed", "list", "whitelist", "trigger", "execute", "function", "datapack", "stopsound", "random", "place", "schedule", "return", "debug", "perf", "jfr", "setidletimeout" ->
+                        nativeCommand(sender, name, args);
                 case "enchant" -> enchant(sender, args);
                 case "skin" -> { if (sender instanceof Player) authed(sender); plugin.skinManager.command(sender, args); }
                 case "totemlimit", "totems", "macelimit", "macectrl", "mobclean", "groundclean", "entityclean" ->
@@ -124,7 +131,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "vanish" -> vanish(sender);
                 case "invsee" -> invsee(sender, args);
                 case "endersee" -> endersee(sender, args);
-                case "tp" -> { verifiedStaff(sender); need(args, 1, "/tp <jogador>"); Player target = online(args[0]); plugin.teleport(player(sender), target.getLocation()); }
+                case "tp" -> teleportCommand(sender, args);
                 case "tphere" -> { verifiedStaff(sender); need(args, 1, "/tphere <jogador>"); plugin.teleport(online(args[0]), player(sender).getLocation()); }
                 case "tpall" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) if (p != sender && plugin.isAuthed(p)) plugin.teleport(p, player(sender).getLocation()); }
                 case "heal" -> heal(sender, args);
@@ -249,7 +256,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         need(args, 2, "/enchant <encantamento> <nível> [jogador]");
         Player target = args.length >= 3 ? online(args[2]) : player(sender);
         int level = Integer.parseInt(args[1]);
-        if (level < 1 || level > 255) throw new UserError("O nível precisa ficar entre 1 e 255.");
+        int maxLevel = Math.max(1, Math.min(32_767, plugin.getConfig().getInt("commands.enchant.max-level", 32_767)));
+        if (level < 1 || level > maxLevel) throw new UserError("O nível precisa ficar entre 1 e " + maxLevel + ".");
         String rawKey = args[0].toLowerCase(Locale.ROOT);
         if (!rawKey.contains(":")) rawKey = "minecraft:" + rawKey;
         NamespacedKey key = NamespacedKey.fromString(rawKey);
@@ -1124,17 +1132,46 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void gamemode(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/gm <survival|creative|adventure|spectator> [jogador]");
-        Player target = args.length > 1 ? online(args[1]) : player(sender);
+        need(args, 1, "/gm <survival|creative|adventure|spectator> [jogador|@a|@p|@s]");
         GameMode mode = switch (args[0].toLowerCase(Locale.ROOT)) {
             case "s", "survival", "0" -> GameMode.SURVIVAL;
             case "c", "creative", "1" -> GameMode.CREATIVE;
             case "a", "adventure", "2" -> GameMode.ADVENTURE;
             case "sp", "spectator", "3" -> GameMode.SPECTATOR;
-            default -> throw new UserError("Modo inválido.");
+            default -> throw new UserError("Modo inválido. Use s, c, a ou sp.");
         };
-        target.setGameMode(mode);
-        sendStyled(sender, "§aModo de " + target.getName() + ": " + mode.name());
+        List<Player> targets = args.length > 1 ? selectPlayers(sender, args[1]) : List.of(player(sender));
+        for (Player target : targets) target.setGameMode(mode);
+        sendStyled(sender, "§aModo " + mode.name() + " aplicado a " + targets.size() + " jogador(es).");
+    }
+
+    private void gamemodeShortcut(CommandSender sender, String mode, String[] args) {
+        String[] forwarded = new String[args.length + 1];
+        forwarded[0] = mode;
+        System.arraycopy(args, 0, forwarded, 1, args.length);
+        gamemode(sender, forwarded);
+    }
+
+    private List<Player> selectPlayers(CommandSender sender, String selector) {
+        try {
+            List<Player> selected = Bukkit.selectEntities(sender, selector).stream()
+                    .filter(Player.class::isInstance).map(Player.class::cast)
+                    .filter(Player::isOnline).distinct().toList();
+            if (!selected.isEmpty()) return selected;
+        } catch (IllegalArgumentException ignored) { }
+        Player exact = Bukkit.getPlayerExact(selector);
+        if (exact != null) return List.of(exact);
+        throw new UserError("Nenhum jogador encontrado para: " + selector);
+    }
+
+    private void teleportCommand(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/tp <jogador|seletor|coordenadas> [destino|y z]");
+        if (args.length == 1 && sender instanceof Player source) {
+            Player target = Bukkit.getPlayerExact(args[0]);
+            if (target != null) { plugin.teleport(source, target.getLocation()); return; }
+        }
+        nativeCommand(sender, "teleport", args);
     }
 
     private void vanish(CommandSender sender) {
@@ -1160,18 +1197,22 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void heal(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        Player target = args.length > 0 ? online(args[0]) : player(sender);
-        target.setHealth(target.getMaxHealth());
-        target.setFireTicks(0);
-        sendStyled(sender, "§a" + target.getName() + " curado.");
+        List<Player> targets = args.length > 0 ? selectPlayers(sender, args[0]) : List.of(player(sender));
+        for (Player target : targets) {
+            target.setHealth(target.getMaxHealth());
+            target.setFireTicks(0);
+        }
+        sendStyled(sender, "§a" + targets.size() + " jogador(es) curado(s).");
     }
 
     private void feed(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        Player target = args.length > 0 ? online(args[0]) : player(sender);
-        target.setFoodLevel(20);
-        target.setSaturation(20);
-        sendStyled(sender, "§a" + target.getName() + " alimentado.");
+        List<Player> targets = args.length > 0 ? selectPlayers(sender, args[0]) : List.of(player(sender));
+        for (Player target : targets) {
+            target.setFoodLevel(20);
+            target.setSaturation(20);
+        }
+        sendStyled(sender, "§a" + targets.size() + " jogador(es) alimentado(s).");
     }
 
     private void freeze(CommandSender sender, String[] args, boolean frozen) {
