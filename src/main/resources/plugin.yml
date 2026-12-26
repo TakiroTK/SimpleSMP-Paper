@@ -1,8 +1,8 @@
 name: SimpleSMP
-version: 1.2.0
+version: 1.2.0_CR
 main: br.com.simplesmp.SimpleSmp
 api-version: '26.1'
-description: Suite SimpleSMP portada para Paper
+description: SimpleSMP Paper — CR Beta Experimental
 author: SimpleSMP
 commands:
   simplesmp: {aliases: [ss], description: Informações do SimpleSMP}
@@ -69,6 +69,7 @@ commands:
   reply: {aliases: [r], description: Responder mensagem privada}
   afk: {description: Alternar status AFK}
   ping: {description: Ver latência}
+  totemlimit: {aliases: [totems, tl], description: TotemLimiter CR Beta, permission: simplesmp.staff}
   fastping: {description: Testar latência TCP de destinos configurados, permission: simplesmp.staff}
   resources: {description: Ver perfil adaptativo e consumo de recursos, permission: simplesmp.staff}
   fastpingstatus: {description: Ver monitoramento FastPing contínuo, permission: simplesmp.staff}
@@ -96,3 +97,7 @@ permissions:
   simplesmp.staff:
     description: Acesso aos comandos de equipe do SimpleSMP
     default: op
+
+  simplesmp.totem.bypass:
+    description: Ignorar exclusivamente o limite de Totem
+    default: false

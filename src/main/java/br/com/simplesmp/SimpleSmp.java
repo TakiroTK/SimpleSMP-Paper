@@ -132,6 +132,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     );
 
     final VisualEngine visuals = new VisualEngine(this);
+    TotemLimiter totemLimiter;
     final AuthFlow authFlow = new AuthFlow(this);
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
@@ -208,6 +209,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         saveDefaultConfig();
+        totemLimiter = new TotemLimiter(this);
+        var totemCommand = getCommand("totemlimit");
+        if (totemCommand != null) {
+            totemCommand.setExecutor(totemLimiter);
+            totemCommand.setTabCompleter(totemLimiter);
+        }
+        applyBetaVisualPreset();
         startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
@@ -217,6 +225,19 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (ticker != null) ticker.cancel();
+        if (totemLimiter != null) totemLimiter.shutdown();
+        saveData();
+    }
+
+    private void applyBetaVisualPreset() {
+        if (!getConfig().getBoolean("beta.visual.enabled", true)
+                || getConfig().getBoolean("beta.visual.applied", false)) return;
+        theme = "polar";
+        themeMode = "manual";
+        font = "clean";
+        fontMode = "manual";
+        getConfig().set("beta.visual.applied", true);
+        saveConfig();
         saveData();
     }
 
@@ -314,10 +335,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             g.rivals.addAll(sec.getStringList("rivals"));
             guilds.put(key, g);
         }
-        theme = data.getString("settings.theme", "crimson");
+        theme = data.getString("settings.theme", "polar");
         themeMode = data.getString("settings.theme-mode", "auto");
         if (!Set.of("auto", "manual").contains(themeMode)) themeMode = "auto";
-        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice").contains(theme)) theme = "crimson";
+        if (!Set.of("obsidian", "eclipse", "crimson", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice", "polar").contains(theme)) theme = "polar";
         font = data.getString("settings.font", "smallcaps");
         fontMode = data.getString("settings.font-mode", "auto");
         if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";

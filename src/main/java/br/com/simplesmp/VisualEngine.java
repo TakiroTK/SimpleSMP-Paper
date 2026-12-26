@@ -24,7 +24,8 @@ final class VisualEngine {
             Map.entry("rose", new Palette("§5", "§d", "§c", "§f", "§8")),
             Map.entry("midnight", new Palette("§8", "§7", "§4", "§f", "§0")),
             Map.entry("ash", new Palette("§8", "§7", "§c", "§f", "§0")),
-            Map.entry("ice", new Palette("§3", "§b", "§f", "§9", "§8"))
+            Map.entry("ice", new Palette("§3", "§b", "§f", "§9", "§8")),
+            Map.entry("polar", new Palette("§3", "§b", "§e", "§f", "§8"))
     );
     private static final String[] SYMBOLS = {"✦", "◆", "◇", "❖", "⚝", "⌁", "⟡", "▰"};
     private final SimpleSmp plugin;
@@ -104,8 +105,10 @@ final class VisualEngine {
             if (profile.frozen) bar = p.accent + "❄ " + font("CONGELADO — AGUARDE A STAFF") + " ❄";
             player.sendActionBar(bar);
         }
-        String title = p.primary + "✦ " + gradient(font("SIMPLESMP")) + " ✦";
-        String header = "\n" + title + "\n" + p.accent + font("SMP • CLÃS • ECONOMIA • EVENTOS")
+        boolean beta = plugin.getConfig().getBoolean("beta.visual.enabled", true);
+        String title = beta ? p.primary + "❄ " + gradient(font("SIMPLESMP")) + " ❄ " + p.highlight + "CR BETA"
+                : p.primary + "✦ " + gradient(font("SIMPLESMP")) + " ✦";
+        String header = "\n" + title + "\n" + p.accent + font(beta ? "POLAR CHANNEL • EXPERIMENTAL" : "SMP • CLÃS • ECONOMIA • EVENTOS")
                 + "\n" + p.muted + "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
         if (!plugin.eventNameIsEmpty()) header += "\n" + p.highlight + "❖ " + font(plugin.eventName);
         String pingColor = player.getPing() <= 70 ? "§a" : player.getPing() <= 150 ? "§6" : "§c";
@@ -114,6 +117,7 @@ final class VisualEngine {
                 + "/" + Bukkit.getMaxPlayers() + p.muted + "  •  " + p.accent + "⚡ " + font("PING")
                 + " " + pingColor + player.getPing() + "ms\n" + p.accent + "◉ " + font("TPS")
                 + " " + p.text + String.format(Locale.ROOT, "%.1f", Bukkit.getTPS()[0]);
+        if (beta) footer += "\n" + p.highlight + font("❄ 1.2.0_CR • BETA ATIVA");
         player.setPlayerListHeader(header);
         player.setPlayerListFooter(footer);
     }
@@ -121,12 +125,13 @@ final class VisualEngine {
     void renderLogin(Player player) {
         Palette p = palette();
         player.setPlayerListName(" ");
-        player.setPlayerListHeader("\\n" + p.primary + "✦ " + gradient(font("SIMPLESMP")) + " ✦\\n"
-                + p.accent + font("ACESSO PROTEGIDO") + "\\n" + p.muted + "━━━━━━━━━━━━━━━━━━━━");
-        player.setPlayerListFooter("\\n" + p.accent + font("AUTENTICAÇÃO OBRIGATÓRIA") + "\\n"
-                + p.text + font(plugin.authPrompt(player)) + "\\n" + p.muted + "Sua conta está protegida");
-        player.sendActionBar(p.accent + "🔒 " + font(plugin.authPrompt(player)) + " " + p.muted + "• LOGIN");
-        player.sendTitle(p.primary + "✦ " + gradient(font("SIMPLESMP")) + " ✦",
+        player.setPlayerListHeader("\n" + p.primary + "❄ " + gradient(font("SIMPLESMP")) + " ❄ " + p.highlight + "CR BETA\n"
+                + p.accent + font("ACESSO PROTEGIDO • CANAL BETA") + "\n" + p.muted + "━━━━━━━━━━━━━━━━━━━━");
+        player.setPlayerListFooter("\n" + p.accent + font("AUTENTICAÇÃO OBRIGATÓRIA") + "\n"
+                + p.text + font(plugin.authPrompt(player)) + "\n" + p.highlight + "1.2.0_CR • PRE-RELEASE"
+                + "\n" + p.muted + "Sua conta está protegida");
+        player.sendActionBar(p.accent + "🔒 " + font(plugin.authPrompt(player)) + " " + p.muted + "• CR BETA");
+        player.sendTitle(p.primary + "❄ " + gradient(font("SIMPLESMP")) + " ❄ " + p.highlight + "CR BETA",
                 p.accent + font(plugin.authPrompt(player)), 0, 45, 5);
     }
 

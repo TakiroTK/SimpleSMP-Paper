@@ -5,9 +5,9 @@ permissions:
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, 'release/**', 'feature/**', 'fix/**', 'port/**']
   pull_request:
-    branches: [main, master]
+    branches: [main, master, 'release/**', 'port/**']
   workflow_dispatch:
 
 jobs:
@@ -33,82 +33,60 @@ jobs:
           java-version: '25'
           cache: maven
       - name: Compile against Paper ${{ matrix.minecraft }}
-        run: mvn --batch-mode --no-transfer-progress verify -Dpaper.version=${{ matrix.paper-api }}
+        run: mvn --batch-mode --no-transfer-progress clean verify -Dpaper.version=${{ matrix.paper-api }}
       - name: Package release ZIP
         if: matrix.minecraft == '26.3'
         run: |
           mkdir -p dist
-          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.2.0.jar
+          cp target/simplesmp-paper-*.jar dist/SimpleSMP-Paper-1.2.0_CR.jar
           cp README.md LICENSE dist/
-          (cd dist && sha256sum SimpleSMP-Paper-1.2.0.jar > SHA256SUMS)
-          (cd dist && zip -q SimpleSMP-Paper-1.2.0.zip SimpleSMP-Paper-1.2.0.jar README.md LICENSE SHA256SUMS)
+          (cd dist && sha256sum SimpleSMP-Paper-1.2.0_CR.jar > SHA256SUMS)
+          (cd dist && zip -q SimpleSMP-Paper-1.2.0_CR.zip SimpleSMP-Paper-1.2.0_CR.jar README.md LICENSE SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: matrix.minecraft == '26.3'
         with:
-          name: SimpleSMP-Paper-1.2.0
-          path: dist/SimpleSMP-Paper-1.2.0.zip
+          name: SimpleSMP-Paper-1.2.0_CR
+          path: dist/SimpleSMP-Paper-1.2.0_CR.zip
 
   release:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/1.2.0_CR-beta'
     needs: build
     runs-on: ubuntu-latest
     steps:
       - name: Download validated release package
         uses: actions/download-artifact@v4
         with:
-          name: SimpleSMP-Paper-1.2.0
+          name: SimpleSMP-Paper-1.2.0_CR
           path: dist
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
-          name: SimpleSMP Paper 1.2.0 — Núcleo Visual, Autenticação & Renderização 2D/3D
+          tag_name: v1.2.0_CR
+          name: SimpleSMP Paper 1.2.0_CR — CR Beta Experimental
           target_commitish: ${{ github.sha }}
           draft: false
-          prerelease: false
+          prerelease: true
           generate_release_notes: true
           body: |
-            ## Performance Adaptativa, FastPing, Temas Automáticos e Segurança
+            ## SimpleSMP Paper 1.2.0_CR — CR Beta Experimental
 
-            O SimpleSMP Paper 1.2.0 adiciona performance adaptativa, FastPing TCP diagnóstico, temas automáticos e verificações de movimento.
+            **Pre-release ativa. Escopo reduzido: aproximadamente 5–10% das melhorias acumuladas. Não substitui a versão estável.**
 
-            ### Destaques
-            - Tela de autenticação persistente sem expulsão por timeout; título, actionbar e partículas 3D discretas.
-            - Nome do jogador oculto no TAB até autenticar e restaurado após login.
-            - Bloqueia dano recebido, ataques, movimento, inventário, interação, coleta, descarte e consumo antes de autenticar.
-            - Fontes selecionadas aplicadas às mensagens de retorno dos comandos.
-            - Monitoramento FastPing 24/7 em intervalo configurável; `/fastpingstatus` mostra o destino com menor tempo TCP observado pelo host.
-            - AutoLogin compara HMAC do IP apresentado pelo Paper; em proxy, configure forwarding para expor o IP real. Mantém janela de 12 horas e exige 2FA para staff.
-            - Gerenciador adaptativo que reduz atualizações cosméticas sob carga, baseado em TPS e uso de memória JVM.
-            - Limpeza periódica de estados temporários expirados e jogadores desconectados.
-            - `/resources` mostra TPS, memória, população e perfil de desempenho.
-            - `/fastping` testa destinos TCP configurados em segundo plano e indica a menor latência observada pelo host; não redireciona sessões ativas.
-            - Redirecionamento real de conexões exige proxy/balanceador, como Velocity, fora do escopo de um plugin Paper isolado.
-            - Vanish com invisibilidade II permanente sem partículas e nome oculto do TAB.
-            - Dez temas e seis fontes automáticos por clima, dimensão e ciclo dia/noite; modo manual opcional.
-            - AntiCheat interno conservador para velocidade e hover, com alertas/auditoria e bypass exclusivo para OP; sem punição automática.
-            - AutoLogin opt-in, com confirmação de senha, janela de 12 horas e revogação de sessões legadas.
-            - O bypass de OP não libera autenticação nem 2FA.
-            - Contas da equipe sempre exigem senha e 2FA.
-            - Menus personalizados com rastreamento correto do inventário ativo, limpeza de estado ao fechar e bloqueio de arrastes indevidos.
-            - Loja verifica o espaço disponível antes de entregar itens, evitando compras parcialmente gratuitas.
-            - UUIDs inválidos em operadores confiáveis não interrompem a inicialização.
-            - Ferramentas staff exigem autenticação reforçada; códigos de recuperação 2FA são de uso único.
-            - Ajustes administrativos de economia validados e /sell restrito ao catálogo.
-            - Convites de clã preservados quando a TAG digitada está incorreta e relações entre clãs sincronizadas.
-            - Limpeza de estado temporário quando jogadores desconectam.
+            ### Incluído
+            - TotemLimiter reconstruído com limite padrão/individual e contagem de inventário, off-hand e cursor.
+            - Modo remover ou soltar itens excedentes.
+            - Bypass exclusivo de OP e permissão `simplesmp.totem.bypass`.
+            - Comandos `/tl`, `/totemlimit` e `/totems`.
+            - Identidade visual Polar CR Beta em ciano/teal e dourado, com assinatura experimental na HUD, TAB e autenticação.
+            - Mantém os recursos centrais da base 1.2.0: autenticação, economia, clãs, ranks, AFK básico, vanish, loja e eventos.
 
-            ### Requisitos
-            - Java 25+
-            - Paper 26.3 (build estável usado para empacotar)
-            - Compilações adicionais verificadas pelo CI para Paper 26.1.2, 26.2 e 26.4.1 Beta.
+            ### Fora do escopo
+            Progressão avançada, bounty GUI, SkinManager, auditoria expandida, ponte universal de comandos e AutoChunkEngine continuam fora deste pacote beta reduzido.
 
-            ### Instalação
-            1. Baixe o ZIP abaixo.
-            2. Extraia SimpleSMP-Paper-1.2.0.jar.
-            3. Coloque o JAR na pasta plugins/ do servidor Paper.
-            4. Inicie o servidor. Faça backup de plugins/SimpleSMP/data.yml antes de atualizar.
+            ### Aviso
+            Instale primeiro em servidor de testes e faça backup de `plugins/SimpleSMP/` e dos mundos. Esta versão pode conter falhas e não deve ser tratada como estável.
 
-            O pacote inclui JAR, README, licença e checksum SHA-256.
-          files: dist/SimpleSMP-Paper-1.2.0.zip
+            Requer Java 25+ e Paper 26.1.2+. Não requer resource pack ou downloads de textura.
+          files: dist/SimpleSMP-Paper-1.2.0_CR.zip
           overwrite_files: true
+

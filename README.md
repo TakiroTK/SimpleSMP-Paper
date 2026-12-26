@@ -1,103 +1,36 @@
-# SimpleSMP Paper 1.2.0 — Temas Automáticos & AntiCheat
+# SimpleSMP Paper 1.2.0_CR — CR Beta Experimental
 
-Port Java do SimpleSMP para Paper 26.1+, substituindo a integração PumpkinMC/WASM por Bukkit/Paper APIs.
+> **PRE-RELEASE / BETA ATIVA.** Canal paralelo de testes; não substitui a versão estável 1.2.0.
 
-## Compilar
+## Escopo reduzido — aproximadamente 5–10% das melhorias acumuladas
 
-Requer Java 25 ou superior e Maven. O plugin gera bytecode Java 25 e declara `api-version: 26.1`. O workflow compila contra Paper 26.1.2, 26.2, 26.3 e 26.4.1:
+A CR Beta parte da base pública 1.2.0 e mantém os sistemas centrais existentes: autenticação, economia, clãs, ranks, AFK básico, vanish, HUD, loja, eventos e ferramentas administrativas.
 
-```sh
-mvn verify
-```
+### Novidades selecionadas
+- **TotemLimiter reconstruído:** limite global e individual, inventário/off-hand/cursor, modo remover ou soltar, bypass de OP separado, permissão de bypass, verificação automática, efeitos e comandos administrativos.
+- **Identidade visual CR Beta:** paleta Polar em ciano/teal com destaque dourado, assinatura CR BETA na HUD/TAB e autenticação.
+- Correções de configuração, inicialização e encerramento do limitador.
 
-O JAR fica em `target/simplesmp-paper-1.2.0.jar`. Use-o em `plugins/` de um servidor Paper. Paper 26.4.1 ainda está no canal beta; a compatibilidade nessa versão é preliminar.
+Os pacotes de progressão avançada, bounty GUI, SkinManager, auditoria expandida, ponte universal de comandos, AutoChunkEngine e demais experimentos continuam fora desta versão reduzida.
 
-## Recursos
+## Comandos TotemLimiter
+- `/tl status` — painel.
+- `/tl 1` — define limite padrão.
+- `/tl player <nick> <quantidade|clear>` — exceção individual.
+- `/tl check [nick]` — inspeciona e aplica o limite.
+- `/tl mode <remove|drop>` — tratamento do excesso.
+- `/tl creative <on|off>` — bypass Criativo/Espectador.
+- `/tl fx <on|off>` — efeitos.
+- `/tl interval <2..200>` — intervalo em ticks.
+- `/tl toggle` — liga/desliga.
+- `/tl bypass <on|off|status>` — bypass exclusivo de OP.
 
-- Gerenciador adaptativo: ajusta a frequência de atualização da HUD conforme TPS, memória JVM e população.
-- Limpeza periódica de referências temporárias expiradas/desconectadas.
-- `/resources`: diagnóstico de TPS, memória, jogadores e perfil dinâmico.
-- `/fastping`: sondagem TCP assíncrona de destinos backend configurados, com indicação do menor tempo de conexão observado pelo host.
-- FastPing é diagnóstico/recomendação: um plugin Paper não move a conexão TCP de um jogador para outro servidor. Redirecionamento real exige proxy/balanceador (por exemplo, Velocity).
+Aliases: `/totemlimit`, `/totems`, `/tl`.
 
+## Instalação
+1. Faça backup de `plugins/SimpleSMP/` e do mundo.
+2. Instale o JAR CR Beta primeiro em ambiente de testes.
+3. Não misture configurações entre versões experimentais.
+4. Reporte problemas antes de uma versão estável.
 
-- Tela de autenticação persistente: o jogador permanece conectado até autenticar, sem timeout automático; nome oculto da lista TAB enquanto não autenticado, tela/título e partículas temáticas 3D com atualização contínua.
-- Bloqueio de todo dano recebido e ataques iniciados por jogadores não autenticados, além dos bloqueios de movimento, interação e chat.
-- AutoLogin valida HMAC do endereço IP exato apresentado pelo Paper; validade permanece limitada a 12 horas e staff sempre exige senha + 2FA. Em redes com proxy, configure corretamente o encaminhamento de IP real (Velocity/Paper), nunca use o IP compartilhado do proxy.
-- Monitoramento FastPing em segundo plano, 24 horas por dia, com intervalo configurável; `/fastpingstatus` exibe o destino com menor tempo de conexão. Isso mede TCP do host do servidor e não altera ping já estabelecido de clientes.
-- Registro/login com PBKDF2-HMAC-SHA256, 2FA para equipe, códigos de recuperação de uso único e bloqueio por tentativas.
-- AutoLogin opt-in; ativação com confirmação de senha, HMAC do IP, validade de 12 horas e revogação por `/autologin off` ou `/logout`. Equipe sempre exige senha e 2FA.
-- Vanish com invisibilidade II sem partículas, ocultação dos jogadores e remoção do nome da lista TAB.
-- Dez temas e seis fontes; no modo automático, o tema acompanha clima, dimensão e ciclo dia/noite do mundo principal, e a fonte acompanha a paleta. Não é necessário trocar tema manualmente.
-- O modo manual continua disponível para administradores; `/theme auto` e `/font auto` restauram a seleção dinâmica.
-- AntiCheat interno conservador com detecção de velocidade anormal e voo/hover sustentado, alertas para equipe e registro em `/seclog`. Operadores têm bypass somente dessas verificações de movimento.
-- O AntiCheat interno não é baseado em pacotes e não substitui uma solução especializada contra cheats avançados; ele evita punições automáticas e gera alertas para revisão da equipe.
-- Economia em Rubis, mineração/plantio, ranks, kits, loja, venda, pagamentos e menus.
-- Clãs com convites temporários, banco, oficiais, relações, base e ranking.
-- Eventos temporizados, spawn/warp/home, TPA, HUD, chat moderado, ferramentas staff e auditoria.
-- Menus protegidos contra cliques/arrastes fora do inventário ativo e transações de loja com verificação de espaço.
-
-
-
-### AutoLogin atrás de proxy
-
-O AutoLogin compara o endereço IP que o Paper recebe na conexão. Se usar Velocity, configure corretamente o modern forwarding (e o forwarding-secret) no proxy e habilite o modo de forwarding correspondente no Paper. Sem isso, o servidor pode enxergar apenas o IP do proxy, o que não identifica os jogadores individualmente. O SimpleSMP não armazena IP em texto puro.
-
-Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Senhas/PINs são hashes PBKDF2; o IP do AutoLogin é armazenado apenas como HMAC. Sessões automáticas antigas foram revogadas na migração para 1.0.4.
-
-## Comandos
-
-- `/theme auto`: ativa tema automático por clima, dimensão e horário.
-- `/theme <tema>`: define um tema manual até retornar ao automático.
-- `/themes`: abre o seletor visual; o slot do compasso restaura o modo automático.
-- `/font auto`: faz a fonte acompanhar automaticamente o tema.
-- `/font <clean|smallcaps|bold|runic|monospace|serif>`: define fonte manual.
-- `/anticheat status`: exibe o estado das verificações (e `/seclog` mostra alertas).
-- `/vanish`: alterna invisibilidade staff.
-- `/autologin status`, `/autologin on <senha>`, `/autologin off`: controla sessão lembrada.
-- `/fastpingstatus`: consulta o monitoramento FastPing contínuo.
-- `/fastping`: testa destinos TCP configurados (e recomenda o de menor latência observada pelo servidor).
-- `/resources`: mostra TPS, uso de memória JVM, jogadores online e perfil adaptativo.
-- `/ping`: mostra a latência de conexão do jogador.
-
-## Configuração FastPing
-
-Edite `plugins/SimpleSMP/config.yml`:
-
-```yaml
-network:
-  fastping:
-    enabled: true
-    timeout-ms: 1000
-    targets:
-      - "Lobby|127.0.0.1|25565"
-      - "Survival|10.0.0.12|25565"
-performance:
-  adaptive:
-    enabled: true
-  hud-refresh-ms: 2000
-```
-
-Cada destino usa `Nome|host|porta`. As sondagens executam fora da thread principal. Configure somente backends sob sua administração. Para rotear jogadores automaticamente, conecte os backends por proxy e use a telemetria para orientar a configuração do proxy.
-
-## Notas da versão 1.2.0
-
-- Frequência da HUD adaptada automaticamente conforme TPS e pressão de memória.
-- Limpeza de estados temporários expirados e referências de jogadores desconectados.
-- Diagnóstico de recursos via `/resources`.
-- FastPing TCP assíncrono, sem bloquear a thread principal.
-- Recomendação do backend com menor tempo de conexão observado pelo host; o roteamento efetivo permanece na camada de proxy.
-
-## Desenvolvimento
-
-O workflow do GitHub Actions compila o plugin em cada push e em execução manual. O projeto é distribuído sob GPL-3.0-or-later.
-
-
-## SimpleSMP 1.2.0 — Núcleo visual unificado
-
-- VisualEngine centraliza paletas, fontes, gradientes, símbolos e a apresentação do TAB e da barra inferior (ActionBar).
-- Tema `custom` configurável em `config.yml` com `primary`, `accent`, `highlight`, `text` e `muted`. Ative com `/theme custom`.
-- Fontes Unicode disponíveis: `smallcaps`, `bold`, `italic`, `monospace`, `runic` e `clean`. Fontes são transformações de texto Unicode, não arquivos de fonte instalados no cliente.
-- Efeitos 3D são partículas nativas de baixo volume durante a autenticação; interfaces 2D usam componentes nativos do Minecraft (TAB, ActionBar e inventários).
-- A interface não injeta shaders, modelos 3D ou fontes TTF no cliente. Para isso seria necessário resource pack.
-- Fontes e símbolos são decorativos; leitores de tela e clientes com fontes limitadas podem renderizar alguns caracteres de forma diferente.
+Requer Java 25+ e Paper 26.1.2+. O CI compila contra Paper 26.1.2, 26.2, 26.3 e 26.4.1 Beta. Não requer resource pack nem downloads de textura.

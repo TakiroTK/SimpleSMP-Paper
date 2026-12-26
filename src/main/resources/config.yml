@@ -20,3 +20,23 @@ visual:
     highlight: "&6"
     text: "&f"
     muted: "&8"
+
+# Canal experimental CR — identidade visual polar e TotemLimiter reconstruído.
+beta:
+  channel: "CR"
+  visual:
+    enabled: true
+    applied: false
+
+items:
+  totem:
+    enabled: true
+    default-limit: 1
+    operator-bypass:
+      enabled: true
+    mode: remove
+    creative-bypass: false
+    fx-enabled: true
+    check-period-ticks: 10
+    total-removed: 0
+    player-limits: {}

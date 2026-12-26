@@ -847,7 +847,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void theme(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/theme <auto|custom|crimson|obsidian|gold|amethyst|ash|ocean|forest|rose|midnight|ice>");
+        need(args, 1, "/theme <auto|custom|polar|crimson|obsidian|gold|amethyst|ash|ocean|forest|rose|midnight|ice>");
         String value = args[0].toLowerCase(Locale.ROOT);
         if (value.equals("auto")) {
             plugin.themeMode = "auto";
@@ -858,8 +858,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             sendStyled(sender, "§aTema automático ativado; clima, dimensão e horário controlam a aparência.");
             return;
         }
-        if (!Set.of("custom", "obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice").contains(value))
-            throw new UserError("Temas: auto, obsidian, crimson, gold, amethyst, ash, ocean, forest, rose, midnight, ice.");
+        if (!Set.of("custom", "obsidian", "royal", "eclipse", "scarlet", "gold", "gilded", "amethyst", "purple", "ash", "crimson", "ocean", "forest", "rose", "midnight", "ice", "polar").contains(value))
+            throw new UserError("Temas: auto, polar (CR Beta), obsidian, crimson, gold, amethyst, ash, ocean, forest, rose, midnight, ice.");
         plugin.theme = switch (value) { case "royal" -> "obsidian"; case "scarlet", "eclipse" -> "crimson"; case "gilded" -> "gold"; case "purple" -> "amethyst"; default -> value; };
         plugin.themeMode = "manual";
         plugin.updateAutomaticAppearance();
@@ -1142,7 +1142,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "evento" -> List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio");
             case "clan" -> List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra");
             case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> List.of("auto", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
+            case "theme", "themes" -> List.of("auto", "polar", "crimson", "obsidian", "gold", "amethyst", "ash", "ocean", "forest", "rose", "midnight", "ice");
             case "font" -> List.of("auto", "clean", "smallcaps", "bold", "runic", "monospace", "serif");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
