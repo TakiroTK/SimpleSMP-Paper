@@ -645,7 +645,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.passwordHash = plugin.hashSecret(args[0]);
         pr.lastAuth = System.currentTimeMillis();
         pr.lastIpHash = currentIpHash(p);
-        if (p.hasPermission("simplesmp.staff")) {
+        if (p.isOp() || p.hasPermission("simplesmp.staff")) {
             plugin.passwordVerified.add(p.getUniqueId());
             sendStyled(sender, plugin.prefix() + "Conta registrada. Defina seu PIN usando /2fa <novo_pin>.");
         } else {
@@ -779,8 +779,11 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         if (!plugin.verifySecret(args[0], pr.passwordHash)) throw new UserError("Senha antiga incorreta.");
         validatePassword(p.getName(), args[1]);
         pr.passwordHash = plugin.hashSecret(args[1]);
+        pr.autoLogin = false;
+        pr.lastIpHash = null;
+        pr.lastAuth = 0L;
         plugin.saveData();
-        sendStyled(sender, "§aSenha alterada.");
+        sendStyled(sender, "§aSenha alterada. O AutoLogin foi revogado por segurança.");
     }
 
     private void autoLogin(CommandSender sender, String[] args) throws GeneralSecurityException {
@@ -791,7 +794,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "on", "ativar", "ligar" -> {
                 need(args, 2, "/autologin on <sua_senha>");
                 if (!plugin.verifySecret(args[1], pr.passwordHash)) throw new UserError("Senha incorreta. O AutoLogin não foi ativado.");
-                if (p.hasPermission("simplesmp.staff")) throw new UserError("Contas da equipe sempre exigem senha e 2FA.");
+                if (p.isOp() || p.hasPermission("simplesmp.staff")) throw new UserError("Contas da equipe sempre exigem senha e 2FA.");
                 String ip = currentIpHash(p);
                 if (ip == null) throw new UserError("Não foi possível validar seu dispositivo/rede.");
                 pr.autoLogin = true;
