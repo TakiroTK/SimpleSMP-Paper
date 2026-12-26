@@ -569,6 +569,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         recipient.sendMessage(visuals.component(rendered));
     }
 
+    void broadcastStyled(String message) {
+        for (Player online : Bukkit.getOnlinePlayers()) sendStyled(online, message);
+    }
+
     void record(String text) {
         audit.add(text);
         while (audit.size() > 200) audit.removeFirst();
@@ -621,18 +625,18 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (!eventNameIsEmpty()) {
             if (--eventSeconds <= 0) advanceEvent();
             else if (eventSeconds <= 5 || eventSeconds == 10 || eventSeconds == 15 || eventSeconds == 30 || eventSeconds == 60) {
-                Bukkit.broadcastMessage(prefix() + "§e" + eventName + ": restam " + eventSeconds + "s!");
+                broadcastStyled(prefix() + "§e" + eventName + ": restam " + eventSeconds + "s!");
                 if (sounds && eventSeconds <= 5) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, .5f, 1.3f));
             }
         }
         if (clearLagSeconds > 0 && !Bukkit.getOnlinePlayers().isEmpty() && --clearLagCountdown <= 0) {
             clearLagCountdown = clearLagSeconds;
             clearDroppedItems();
-            Bukkit.broadcastMessage(prefix() + "§eClearLag: itens do chão limpos!");
+            broadcastStyled(prefix() + "§eClearLag: itens do chão limpos!");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 30) {
-            Bukkit.broadcastMessage(prefix() + "§eClearLag em 30 segundos.");
+            broadcastStyled(prefix() + "§eClearLag em 30 segundos.");
         } else if (clearLagSeconds > 0 && clearLagCountdown == 10) {
-            Bukkit.broadcastMessage(prefix() + "§eClearLag em 10 segundos.");
+            broadcastStyled(prefix() + "§eClearLag em 10 segundos.");
         }
     }
 
@@ -1503,7 +1507,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             final long totalBonus = bonus;
             Bukkit.getScheduler().runTask(this, () -> {
                 p.sendTitle("§6§l♛ " + nextRank, "§eBônus de evolução: +$" + totalBonus + " Rubis!", 5, 50, 15);
-                Bukkit.broadcastMessage(prefix() + p.getName() + " evoluiu para " + nextRank + "!");
+                broadcastStyled(prefix() + p.getName() + " evoluiu para " + nextRank + "!");
             });
         }
     }
@@ -1532,7 +1536,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             case "torneio", "arena" -> { eventName = "TORNEIO DA COROA"; eventSeconds = 30; eventGrace = 10; eventActive = Math.max(60, seconds); eventMultiplier = 1; eventKind = "torneio"; }
             default -> { eventName = preset.toUpperCase(Locale.ROOT); eventSeconds = 20; eventActive = Math.max(30, seconds); }
         }
-        Bukkit.broadcastMessage(prefix() + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
+        broadcastStyled(prefix() + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
         if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
         if ("eclipse".equals(preset) || "lua".equals(preset) || "bloodmoon".equals(preset)) {
             for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(gradientLegacy(eventName, "eclipse"),
@@ -1550,7 +1554,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             stopEvent();
             return;
         }
-        Bukkit.broadcastMessage(prefix() + "§6" + eventName + " • Fase: " + eventPhase);
+        broadcastStyled(prefix() + "§6" + eventName + " • Fase: " + eventPhase);
         Bukkit.getOnlinePlayers().forEach(p -> p.sendTitle("§c" + eventName, "§6Fase: " + eventPhase, 8, 55, 15));
     }
 
@@ -1560,7 +1564,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         eventPhase = null;
         eventKind = null;
         eventSeconds = 0;
-        Bukkit.broadcastMessage(prefix() + "§6Evento encerrado: " + name);
+        broadcastStyled(prefix() + "§6Evento encerrado: " + name);
     }
 
     private void clearDroppedItems() {
