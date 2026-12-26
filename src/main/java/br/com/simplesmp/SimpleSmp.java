@@ -18,6 +18,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -649,6 +650,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             tpaRequests.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
             guildInvites.entrySet().removeIf(entry -> entry.getValue().expiresAt <= now);
             antiCheatStates.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+            pvpRewardCooldowns.entrySet().removeIf(entry -> entry.getValue() <= now);
             lastChat.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
             lastMessage.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
             lastReply.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
@@ -1289,6 +1291,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Player killer = p.getKiller();
         if (killer != null) {
             profile(killer).kills++;
+            Guild killerGuild = guildOf(killer.getUniqueId());
+            Guild victimGuild = guildOf(p.getUniqueId());
+            String first = killer.getUniqueId().toString();
+            String second = p.getUniqueId().toString();
+            String pairKey = first.compareTo(second) <= 0 ? first + ":" + second : second + ":" + first;
+            long now = System.currentTimeMillis();
+            long cooldownUntil = pvpRewardCooldowns.getOrDefault(pairKey, 0L);
+            if ((killerGuild == null || victimGuild == null || killerGuild != victimGuild)
+                    && cooldownUntil <= now && isAuthed(killer) && !profile(killer).afk) {
+                long rubis = getConfig().getLong("progression.rewards.pvp.rubis", 180L);
+                long xp = getConfig().getLong("progression.rewards.pvp.xp", 140L);
+                grant(killer, rubis, xp, eventMultiplier("combate"));
+                pvpRewardCooldowns.put(pairKey, now + 900_000L);
+                sendStyled(killer, "§6⚔ VITÓRIA PvP §8» §e+" + rubis + " Rubis §8• §b+" + xp + " XP");
+            }
             BountyContract contract = bounties.get(p.getUniqueId());
             if (contract != null && contract.hunter != null && contract.hunter.equals(killer.getUniqueId())) {
                 bounties.remove(p.getUniqueId());
@@ -1302,6 +1319,37 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         saveData();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void rewardEliteMobKill(EntityDeathEvent event) {
+        if (event.getEntity() instanceof Player) return;
+        Player killer = event.getEntity().getKiller();
+        if (killer == null || !isAuthed(killer) || profile(killer).afk) return;
+        long[] reward = switch (event.getEntityType()) {
+            case ENDER_DRAGON -> new long[]{4_500L, 3_500L};
+            case WARDEN -> new long[]{3_000L, 2_500L};
+            case WITHER -> new long[]{2_200L, 1_800L};
+            case ELDER_GUARDIAN -> new long[]{550L, 420L};
+            case RAVAGER -> new long[]{260L, 190L};
+            case EVOKER -> new long[]{180L, 135L};
+            case PIGLIN_BRUTE -> new long[]{100L, 75L};
+            case VINDICATOR -> new long[]{85L, 65L};
+            case BREEZE -> new long[]{75L, 55L};
+            case GUARDIAN -> new long[]{45L, 32L};
+            case HOGLIN, ZOGLIN -> new long[]{55L, 40L};
+            default -> null;
+        };
+        if (reward == null) return;
+        long rubis = getConfig().getLong("progression.rewards.mobs."
+                + event.getEntityType().name().toLowerCase(Locale.ROOT) + ".rubis", reward[0]);
+        long xp = getConfig().getLong("progression.rewards.mobs."
+                + event.getEntityType().name().toLowerCase(Locale.ROOT) + ".xp", reward[1]);
+        grant(killer, rubis, xp, eventMultiplier("combate"));
+        sendStyled(killer, "§6✦ CAÇADA CONCLUÍDA §8» §e+" + rubis + " Rubis §8• §b+" + xp + " XP"
+                + " §7(" + event.getEntityType().name() + ")");
+        if (auditLog != null) auditLog.record("PROGRESSION", killer.getName(),
+                "elite-mob=" + event.getEntityType().name() + ";rubis=" + rubis + ";xp=" + xp);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
