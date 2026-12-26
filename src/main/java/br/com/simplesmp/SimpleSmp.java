@@ -98,7 +98,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     static final int PASSWORD_ITERATIONS = 210_000;
     static final int MAX_PASSWORD_ITERATIONS = 500_000;
     static final String[] RANKS = {"Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real"};
-    static final long[] RANK_XP = {0, 450, 1_500, 3_750, 8_250, 16_500, 33_000};
+    static final long[] RANK_XP = {0, 700, 2_300, 6_000, 14_000, 30_000, 60_000};
     static final long[] RANK_COST = {0, 3_000, 10_000, 24_000, 49_000, 91_000, 166_000};
     static final long[] RANK_BONUS = {0, 250, 600, 1_200, 2_200, 4_000, 7_500};
     static final double[] RANK_MULTIPLIER = {1, 1.15, 1.35, 1.6, 2, 2.5, 3};
@@ -1303,7 +1303,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 long rubis = getConfig().getLong("progression.rewards.pvp.rubis", 180L);
                 long xp = getConfig().getLong("progression.rewards.pvp.xp", 140L);
                 grant(killer, rubis, xp, eventMultiplier("combate"));
-                pvpRewardCooldowns.put(pairKey, now + 900_000L);
+                long cooldownMs = Math.max(60L, getConfig().getLong("progression.rewards.pvp.anti-farm-cooldown-seconds", 900L)) * 1_000L;
+                pvpRewardCooldowns.put(pairKey, now + cooldownMs);
                 sendStyled(killer, "§6⚔ VITÓRIA PvP §8» §e+" + rubis + " Rubis §8• §b+" + xp + " XP");
             }
             BountyContract contract = bounties.get(p.getUniqueId());
@@ -1351,6 +1352,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 + " §7(" + type.name() + ")");
         if (auditLog != null) auditLog.record("PROGRESSION", killer.getName(),
                 "elite-mob=" + type.name() + ";rubis=" + rubis + ";xp=" + xp);
+        saveData();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
