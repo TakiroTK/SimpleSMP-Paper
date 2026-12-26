@@ -1,0 +1,388 @@
+package br.com.simplesmp;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ExperienceOrb;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Monster;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Villager;
+import org.bukkit.entity.ZombieVillager;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.CraftItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Independent server policy layer: per-player totems, server-wide Mace ownership,
+ * banned-shop substitution and conservative entity cleanup.
+ */
+final class ServerSystems implements Listener {
+    private final SimpleSmp plugin;
+    private BukkitTask cleanupTask;
+    private static final String OWNER_PATH = "items.mace.owners";
+
+    ServerSystems(SimpleSmp plugin) {
+        this.plugin = plugin;
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getConfig().addDefault("items.totem.enabled", true);
+        plugin.getConfig().addDefault("items.totem.default-limit", 2);
+        plugin.getConfig().addDefault("items.mace.enabled", true);
+        plugin.getConfig().addDefault("items.mace.server-limit", 3);
+        plugin.getConfig().addDefault("cleanup.interval-seconds", 600);
+        plugin.getConfig().options().copyDefaults(true);
+        plugin.saveConfig();
+        for (Player player : Bukkit.getOnlinePlayers()) reconcileMace(player);
+        scheduleCleanup();
+    }
+
+    private boolean bypass(Player player) {
+        return player.isOp();
+    }
+
+    private boolean staff(CommandSenderView sender) {
+        if (sender.player == null) return true;
+        return (sender.player.isOp() || sender.player.hasPermission("simplesmp.staff"))
+                && plugin.staffVerified(sender.player);
+    }
+
+    private record CommandSenderView(Player player) {}
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void command(PlayerCommandPreprocessEvent event) {
+        String raw = event.getMessage().trim();
+        if (!raw.startsWith("/")) return;
+        String[] args = raw.substring(1).split("\\s+");
+        if (args.length == 0) return;
+        String command = args[0].toLowerCase(Locale.ROOT);
+        if (!Set.of("totemlimit", "macelimit", "mobclean", "groundclean", "entityclean").contains(command)) return;
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!staff(new CommandSenderView(player))) {
+            player.sendMessage("§cConclua a autenticação e o 2FA para usar este comando.");
+            return;
+        }
+        try {
+            switch (command) {
+                case "totemlimit" -> totemCommand(player, args);
+                case "macelimit" -> maceCommand(player, args);
+                case "mobclean" -> player.sendMessage("§aLimpeza concluída: " + cleanHostiles() + " mobs hostis removidos.");
+                case "groundclean" -> player.sendMessage("§aLimpeza concluída: " + cleanGround() + " entidades de chão/projéteis removidas.");
+                case "entityclean" -> player.sendMessage("§aLimpeza concluída: " + (cleanHostiles() + cleanGround()) + " entidades removidas.");
+            }
+        } catch (IllegalArgumentException ex) {
+            player.sendMessage("§c" + ex.getMessage());
+        }
+    }
+
+    private void totemCommand(Player sender, String[] args) {
+        if (args.length < 2) throw new IllegalArgumentException("Uso: /totemlimit <on|off|status|set <n>|player <jogador> <n>|clear <jogador>>");
+        switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "on", "off" -> {
+                boolean enabled = args[1].equalsIgnoreCase("on");
+                plugin.getConfig().set("items.totem.enabled", enabled);
+                plugin.saveConfig();
+                sender.sendMessage("§aLimitador de Totem " + (enabled ? "ativado." : "desativado."));
+            }
+            case "status" -> sender.sendMessage("§6Totem: " + (plugin.getConfig().getBoolean("items.totem.enabled", true) ? "§aON" : "§cOFF")
+                    + " §7• padrão: " + plugin.getConfig().getInt("items.totem.default-limit", 2)
+                    + " §7• overrides: " + plugin.getConfig().getConfigurationSection("items.totem.player-limits") == null
+                    ? "0" : plugin.getConfig().getConfigurationSection("items.totem.player-limits").getKeys(false).size());
+            case "set" -> {
+                requireArgs(args, 3, "/totemlimit set <quantidade>");
+                int limit = parseLimit(args[2], 0, 64);
+                plugin.getConfig().set("items.totem.default-limit", limit);
+                plugin.saveConfig();
+                for (Player online : Bukkit.getOnlinePlayers()) enforceTotems(online);
+                sender.sendMessage("§aLimite global de Totem: " + limit + " por jogador.");
+            }
+            case "player" -> {
+                requireArgs(args, 4, "/totemlimit player <jogador> <quantidade>");
+                Player target = Bukkit.getPlayerExact(args[2]);
+                if (target == null) throw new IllegalArgumentException("Jogador precisa estar online para receber um limite individual.");
+                int limit = parseLimit(args[3], 0, 64);
+                plugin.getConfig().set("items.totem.player-limits." + target.getUniqueId(), limit);
+                plugin.saveConfig();
+                enforceTotems(target);
+                sender.sendMessage("§aLimite individual de " + target.getName() + ": " + limit + " Totem(s).");
+            }
+            case "clear" -> {
+                requireArgs(args, 3, "/totemlimit clear <jogador>");
+                Player target = Bukkit.getPlayerExact(args[2]);
+                if (target == null) throw new IllegalArgumentException("Jogador precisa estar online.");
+                plugin.getConfig().set("items.totem.player-limits." + target.getUniqueId(), null);
+                plugin.saveConfig();
+                enforceTotems(target);
+                sender.sendMessage("§aLimite individual removido para " + target.getName() + ".");
+            }
+            default -> throw new IllegalArgumentException("Use on, off, status, set, player ou clear.");
+        }
+    }
+
+    private void maceCommand(Player sender, String[] args) {
+        if (args.length < 2) throw new IllegalArgumentException("Uso: /macelimit <on|off|status|set <jogadores>>");
+        switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "on", "off" -> {
+                boolean enabled = args[1].equalsIgnoreCase("on");
+                plugin.getConfig().set("items.mace.enabled", enabled);
+                plugin.saveConfig();
+                sender.sendMessage("§aLimitador global de Mace " + (enabled ? "ativado." : "desativado."));
+            }
+            case "status" -> sender.sendMessage("§6Mace: " + (plugin.getConfig().getBoolean("items.mace.enabled", true) ? "§aON" : "§cOFF")
+                    + " §7• limite de jogadores: " + plugin.getConfig().getInt("items.mace.server-limit", 3)
+                    + " §7• jogadores reservados: " + owners().size());
+            case "set" -> {
+                requireArgs(args, 3, "/macelimit set <quantidade>");
+                int limit = parseLimit(args[2], 0, 200);
+                plugin.getConfig().set("items.mace.server-limit", limit);
+                plugin.saveConfig();
+                sender.sendMessage("§aLimite global de Mace definido para " + limit + " jogadores.");
+            }
+            default -> throw new IllegalArgumentException("Use on, off, status ou set.");
+        }
+    }
+
+    private void requireArgs(String[] args, int count, String usage) {
+        if (args.length < count) throw new IllegalArgumentException("Uso: " + usage);
+    }
+
+    private int parseLimit(String value, int min, int max) {
+        try {
+            int n = Integer.parseInt(value);
+            if (n < min || n > max) throw new NumberFormatException();
+            return n;
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("Quantidade inválida. Use um número entre " + min + " e " + max + ".");
+        }
+    }
+
+    private int totemLimit(Player player) {
+        String path = "items.totem.player-limits." + player.getUniqueId();
+        return Math.max(0, plugin.getConfig().getInt(path,
+                plugin.getConfig().getInt("items.totem.default-limit", 2)));
+    }
+
+    private int count(Player player, Material material) {
+        int count = 0;
+        for (ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && stack.getType() == material) count += stack.getAmount();
+        }
+        return count;
+    }
+
+    private void enforceTotems(Player player) {
+        if (bypass(player) || !plugin.getConfig().getBoolean("items.totem.enabled", true)) return;
+        int excess = count(player, Material.TOTEM_OF_UNDYING) - totemLimit(player);
+        if (excess <= 0) return;
+        for (int slot = player.getInventory().getSize() - 1; slot >= 0 && excess > 0; slot--) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack == null || stack.getType() != Material.TOTEM_OF_UNDYING) continue;
+            int remove = Math.min(excess, stack.getAmount());
+            if (remove == stack.getAmount()) player.getInventory().setItem(slot, null);
+            else stack.setAmount(stack.getAmount() - remove);
+            excess -= remove;
+        }
+        player.sendMessage("§cSeu limite de Totem é " + totemLimit(player) + ".");
+    }
+
+    private Set<String> owners() {
+        return new HashSet<>(plugin.getConfig().getStringList(OWNER_PATH));
+    }
+
+    private boolean ownsMace(Player player) {
+        return owners().contains(player.getUniqueId().toString()) || count(player, Material.MACE) > 0;
+    }
+
+    private void reserveMace(Player player) {
+        Set<String> owners = owners();
+        owners.add(player.getUniqueId().toString());
+        plugin.getConfig().set(OWNER_PATH, new ArrayList<>(owners));
+        plugin.saveConfig();
+    }
+
+    private boolean mayAcquireMace(Player player) {
+        if (bypass(player) || !plugin.getConfig().getBoolean("items.mace.enabled", true)) return true;
+        if (ownsMace(player)) return true;
+        int limit = Math.max(0, plugin.getConfig().getInt("items.mace.server-limit", 3));
+        return owners().size() < limit;
+    }
+
+    private void reconcileMace(Player player) {
+        if (bypass(player)) return;
+        int amount = count(player, Material.MACE);
+        if (amount > 1) {
+            int remove = amount - 1;
+            for (int slot = player.getInventory().getSize() - 1; slot >= 0 && remove > 0; slot--) {
+                ItemStack stack = player.getInventory().getItem(slot);
+                if (stack == null || stack.getType() != Material.MACE) continue;
+                player.getInventory().setItem(slot, null);
+                remove--;
+            }
+        }
+        if (count(player, Material.MACE) > 0) {
+            if (mayAcquireMace(player)) reserveMace(player);
+            else {
+                for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+                    ItemStack stack = player.getInventory().getItem(slot);
+                    if (stack != null && stack.getType() == Material.MACE) player.getInventory().setItem(slot, null);
+                }
+                player.sendMessage("§cO limite global de Maces já foi atingido.");
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void pickup(EntityPickupItemEvent event) {
+        if (!(event.getEntity() instanceof Player player) || bypass(player)) return;
+        Material type = event.getItem().getItemStack().getType();
+        if (type == Material.TOTEM_OF_UNDYING && plugin.getConfig().getBoolean("items.totem.enabled", true)
+                && count(player, type) >= totemLimit(player)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (type == Material.MACE && !mayAcquireMace(player)) {
+            event.setCancelled(true);
+            player.sendMessage("§cO limite global de Maces já foi atingido.");
+            return;
+        }
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (type == Material.MACE) reconcileMace(player);
+            if (type == Material.TOTEM_OF_UNDYING) enforceTotems(player);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void craft(CraftItemEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || bypass(player)) return;
+        ItemStack result = event.getRecipe().getResult();
+        if (result.getType() == Material.MACE && !mayAcquireMace(player)) {
+            event.setCancelled(true);
+            player.sendMessage("§cO limite global de Maces já foi atingido.");
+        } else if (result.getType() == Material.TOTEM_OF_UNDYING
+                && plugin.getConfig().getBoolean("items.totem.enabled", true)
+                && count(player, result.getType()) + result.getAmount() > totemLimit(player)) {
+            event.setCancelled(true);
+            player.sendMessage("§cSeu limite de Totem foi atingido.");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void click(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || bypass(player)) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) return;
+            enforceTotems(player);
+            reconcileMace(player);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void drag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player) || bypass(player)) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (!player.isOnline()) return;
+            enforceTotems(player);
+            reconcileMace(player);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void open(InventoryOpenEvent event) {
+        String title = event.getView().getTitle().toLowerCase(Locale.ROOT);
+        if (!title.contains("loja simplesmp")) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            var inventory = event.getInventory();
+            for (int slot = 0; slot < inventory.getSize(); slot++) {
+                ItemStack stack = inventory.getItem(slot);
+                if (stack == null || stack.getType().isAir() || !plugin.isBannedItem(stack.getType())) continue;
+                ItemStack replacement = new ItemStack(Material.EMERALD);
+                var meta = replacement.getItemMeta();
+                meta.displayName(plugin.visuals.component(plugin.stylizeLegacy("§a✦ Oferta substituída")));
+                meta.lore(List.of(plugin.visuals.component("§7O item original foi banido."), plugin.visuals.component("§8Oferta indisponível.")));
+                replacement.setItemMeta(meta);
+                inventory.setItem(slot, replacement);
+            }
+        });
+    }
+
+    @EventHandler
+    public void join(PlayerJoinEvent event) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player player = event.getPlayer();
+            enforceTotems(player);
+            reconcileMace(player);
+        });
+    }
+
+    @EventHandler
+    public void quit(PlayerQuitEvent event) {
+        Player player = event.getPlayer();
+        if (count(player, Material.MACE) == 0) {
+            Set<String> owners = owners();
+            if (owners.remove(player.getUniqueId().toString())) {
+                plugin.getConfig().set(OWNER_PATH, new ArrayList<>(owners));
+                plugin.saveConfig();
+            }
+        }
+    }
+
+    private int cleanHostiles() {
+        int removed = 0;
+        for (World world : Bukkit.getWorlds()) {
+            for (Entity entity : world.getEntities()) {
+                if (!(entity instanceof Monster) || entity instanceof ZombieVillager) continue;
+                if (entity.isCustomNameVisible() || entity.getCustomName() != null || entity.isPersistent()
+                        || entity.isInsideVehicle() || entity.getPassengers().size() > 0) continue;
+                boolean nearVillager = entity.getNearbyEntities(16, 8, 16).stream().anyMatch(Villager.class::isInstance);
+                if (nearVillager) continue;
+                entity.remove();
+                removed++;
+            }
+        }
+        return removed;
+    }
+
+    private int cleanGround() {
+        int removed = 0;
+        for (World world : Bukkit.getWorlds()) {
+            for (Entity entity : world.getEntities()) {
+                if (entity instanceof Item || entity instanceof Projectile || entity instanceof ExperienceOrb
+                        || entity instanceof AreaEffectCloud) {
+                    entity.remove();
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
+    private void scheduleCleanup() {
+        if (cleanupTask != null) cleanupTask.cancel();
+        long seconds = plugin.getConfig().getLong("cleanup.interval-seconds", 600);
+        if (seconds <= 0) return;
+        cleanupTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            cleanHostiles();
+            cleanGround();
+        }, seconds * 20L, seconds * 20L);
+    }
+}
