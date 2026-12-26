@@ -1210,12 +1210,15 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedDrop(PlayerDropItemEvent event) {
-        if (isBlocked(event.getPlayer()) || profile(event.getPlayer()).afk) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+        if (isBlocked(player) || profile(player).afk) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedConsume(PlayerItemConsumeEvent event) {
         Player player = event.getPlayer();
+        if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
         if (isBlocked(player) || profile(player).afk) { event.setCancelled(true); return; }
         if (!operatorBypass(player) && isBannedItem(event.getItem().getType())) {
             event.setCancelled(true);
@@ -1226,6 +1229,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedPickup(EntityPickupItemEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
+        if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
         if (isBlocked(player) || profile(player).afk) { event.setCancelled(true); return; }
         if (operatorBypass(player)) return;
         ItemStack stack = event.getItem().getItemStack();
@@ -1393,27 +1397,37 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void blockAfkInventoryClick(InventoryClickEvent event) {
-        if (event.getWhoClicked() instanceof Player player && profile(player).afk) event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void blockAfkInventoryDrag(InventoryDragEvent event) {
-        if (event.getWhoClicked() instanceof Player player && profile(player).afk) event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void blockAfkEntityInteract(PlayerInteractEntityEvent event) {
-        if (profile(event.getPlayer()).afk) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void blockAfkHandSwap(PlayerSwapHandItemsEvent event) {
-        if (profile(event.getPlayer()).afk) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void blockAfkHotbar(PlayerItemHeldEvent event) {
-        if (profile(event.getPlayer()).afk) event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (profile(player).afk) event.setCancelled(true);
+        else lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
