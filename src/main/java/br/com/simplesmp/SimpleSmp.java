@@ -564,7 +564,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     boolean isBlocked(Player p) { return authFlow.blocked(p); }
 
     void sendStyled(CommandSender recipient, String message) {
-        recipient.sendMessage(visuals.component(stylizeLegacy(message)));
+        // Preserve precomputed RGB gradients; the legacy remapper only handles classic color codes.
+        String rendered = message.indexOf("§x") >= 0 ? message : stylizeLegacy(message);
+        recipient.sendMessage(visuals.component(rendered));
     }
 
     void record(String text) {
