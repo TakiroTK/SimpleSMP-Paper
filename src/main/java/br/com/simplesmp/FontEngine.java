@@ -26,7 +26,7 @@ final class FontEngine {
     }
 
     private static int map(int cp,String id) {
-        if (id.equals("clean") || id.equals("normal") || id.equals("custom") || id.equals("mono") || id.equals("monospace") || id.equals("italic")) return cp;
+        if (id.equals("clean") || id.equals("normal") || id.equals("custom")) return cp;
         if (id.equals("runic") || id.equals("gothic")) {
             if(cp>='A'&&cp<='Z') return 0x1D56C+(cp-'A');
             if(cp>='a'&&cp<='z') return 0x1D586+(cp-'a');
@@ -36,6 +36,33 @@ final class FontEngine {
             if(cp>='A'&&cp<='Z') return 0x1D400+(cp-'A');
             if(cp>='a'&&cp<='z') return 0x1D41A+(cp-'a');
             if(cp>='0'&&cp<='9') return 0x1D7CE+(cp-'0');
+            return cp;
+        }
+        if (id.equals("italic")) {
+            if(cp>='A'&&cp<='Z') return 0x1D434+(cp-'A');
+            if(cp>='a'&&cp<='z') return 0x1D44E+(cp-'a');
+            return cp;
+        }
+        if (id.equals("double")) {
+            if(cp>='A'&&cp<='Z') {
+                int mapped = 0x1D538+(cp-'A');
+                if (cp == 'C') mapped = 0x2102;
+                else if (cp == 'H') mapped = 0x210D;
+                else if (cp == 'N') mapped = 0x2115;
+                else if (cp == 'P') mapped = 0x2119;
+                else if (cp == 'Q') mapped = 0x211A;
+                else if (cp == 'R') mapped = 0x211D;
+                else if (cp == 'Z') mapped = 0x2124;
+                return mapped;
+            }
+            if(cp>='a'&&cp<='z') return 0x1D552+(cp-'a');
+            if(cp>='0'&&cp<='9') return 0x1D7D8+(cp-'0');
+            return cp;
+        }
+        if (id.equals("mono") || id.equals("monospace")) {
+            if(cp>='A'&&cp<='Z') return 0x1D670+(cp-'A');
+            if(cp>='a'&&cp<='z') return 0x1D68A+(cp-'a');
+            if(cp>='0'&&cp<='9') return 0x1D7F6+(cp-'0');
             return cp;
         }
         return switch(Character.toLowerCase(cp)) {
