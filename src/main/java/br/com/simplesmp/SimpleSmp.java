@@ -2312,10 +2312,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (input == null || input.isEmpty()) return "";
         if (input.indexOf("§x") >= 0) return input;
         VisualEngine.Palette palette = visuals.palette();
-        return input.replace("§4", palette.primary()).replace("§c", palette.accent())
-                .replace("§6", palette.highlight()).replace("§e", palette.highlight())
-                .replace("§f", palette.text()).replace("§7", palette.muted())
-                .replace("§8", palette.muted()).replace("§2", palette.primary());
+        return input.replace("§0", palette.muted()).replace("§1", palette.primary())
+                .replace("§2", palette.primary()).replace("§3", palette.accent())
+                .replace("§4", palette.primary()).replace("§5", palette.primary())
+                .replace("§6", palette.highlight()).replace("§7", palette.muted())
+                .replace("§8", palette.muted()).replace("§9", palette.accent())
+                .replace("§a", palette.accent()).replace("§b", palette.accent())
+                .replace("§c", palette.accent()).replace("§d", palette.accent())
+                .replace("§e", palette.highlight()).replace("§f", palette.text());
     }
 
     String stylizeLegacy(String input) {
