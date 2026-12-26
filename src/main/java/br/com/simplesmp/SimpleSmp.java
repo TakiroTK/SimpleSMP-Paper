@@ -19,6 +19,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.entity.SpawnCategory;
 import java.lang.management.ManagementFactory;
 import java.util.EnumMap;
@@ -1244,7 +1245,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedAttack(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Player player && (!isAuthed(player) || profile(player).afk)) event.setCancelled(true);
+        Entity damager = event.getDamager();
+        if (damager instanceof Player player && (!isAuthed(player) || profile(player).afk)) {
+            event.setCancelled(true);
+            return;
+        }
+        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player player
+                && (!isAuthed(player) || profile(player).afk)) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
