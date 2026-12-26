@@ -132,7 +132,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "invsee" -> invsee(sender, args);
                 case "endersee" -> endersee(sender, args);
                 case "tp" -> teleportCommand(sender, args);
-                case "tphere" -> { verifiedStaff(sender); need(args, 1, "/tphere <jogador>"); plugin.teleport(online(args[0]), player(sender).getLocation()); }
+                case "tphere" -> teleportHere(sender, args);
                 case "tpall" -> { verifiedStaff(sender); for (Player p : Bukkit.getOnlinePlayers()) if (p != sender && plugin.isAuthed(p)) plugin.teleport(p, player(sender).getLocation()); }
                 case "heal" -> heal(sender, args);
                 case "feed" -> feed(sender, args);
@@ -1174,6 +1174,15 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         nativeCommand(sender, "teleport", args);
     }
 
+    private void teleportHere(CommandSender sender, String[] args) {
+        verifiedStaff(sender);
+        need(args, 1, "/tphere <jogador|seletor>");
+        Player source = player(sender);
+        List<Player> targets = selectPlayers(sender, args[0]);
+        for (Player target : targets) plugin.teleport(target, source.getLocation());
+        sendStyled(sender, "§a" + targets.size() + " jogador(es) teleportado(s) até você.");
+    }
+
     private void vanish(CommandSender sender) {
         Player p = player(verifiedStaff(sender));
         PlayerProfile pr = plugin.profile(p);
@@ -1689,7 +1698,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                     ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList())
                     : nativeTabComplete(sender, "teleport", args);
             case "gm", "tphere", "heal", "feed", "freeze", "unfreeze", "kick", "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats", "nick", "tag" ->
-                    args.length <= 1 ? players : List.of();
+                    args.length <= 1 ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList()) : List.of();
             case "msg", "reply", "tpa", "tpahere", "pay" -> args.length <= 1 ? players : List.of();
             case "warp", "delwarp" -> new ArrayList<>(plugin.warps.keySet());
             case "home", "delhome" -> sender instanceof Player p ? new ArrayList<>(plugin.profile(p).homes.keySet()) : List.of();
