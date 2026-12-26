@@ -31,14 +31,14 @@ performance:
     # Distâncias caem temporariamente durante picos e retornam ao normal depois.
     minimum-view-distance: 5
     minimum-simulation-distance: 3
-    auto-pregen:
+    # SimpleSMP Frontier: preparação gradual e retomável dos mundos.
+    frontier:
       enabled: true
-      # Raio máximo em chunks a partir do centro da borda de cada mundo.
-      radius-chunks: 64
-      minimum-tps: 19.3
-      maximum-memory-ratio: 0.82
-      skip-player-radius-chunks: 8
-      online-interval-ms: 5000
+      radius: 64
+      safe-distance: 8
+      minimum-tps: 19.2
+      maximum-memory: 0.82
+      online-delay-ms: 5000
   mobs:
     # Ajusta o spawn sem remover entidades já existentes.
     pressured-cap-scale: 0.75
@@ -86,6 +86,6 @@ progression:
       hoglin: { rubis: 8, xp: 28 }
       zoglin: { rubis: 8, xp: 28 }
 
-# AFK manual e automático por inatividade real.
+# SimpleSMP AFK: ativação automática após cinco minutos sem atividade real.
 afk:
   auto-after-seconds: 300
