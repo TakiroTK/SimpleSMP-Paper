@@ -222,6 +222,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         data = YamlConfiguration.loadConfiguration(dataFile);
         loadData();
         getServer().getPluginManager().registerEvents(this, this);
+        new ServerSystems(this);
         CommandRouter router = new CommandRouter(this);
         for (String name : getDescription().getCommands().keySet()) {
             if (getCommand(name) != null) {
@@ -748,7 +749,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (!"manual".equals(performanceProfile)) restoreAdaptiveDefaults();
             performanceProfile = "manual";
             long configured = configCache == null ? 1_000L : configCache.manualHudRefreshMs;
-            hudRefreshIntervalMs = Math.max(1_000L, Math.min(1_500L, configured));
+            hudRefreshIntervalMs = Math.max(500L, Math.min(750L, configured));
             return;
         }
         double tps = Bukkit.getTPS()[0];
@@ -769,7 +770,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         performanceProfile = critical ? "emergency" : pressured ? "protected" :
                 tps >= 19.5 && performanceMemoryRatio < 0.75 && (performanceCpuLoad < 0 || performanceCpuLoad < 0.70)
                         ? "boost" : "balanced";
-        hudRefreshIntervalMs = pressured ? 1_500L : 1_000L;
+        hudRefreshIntervalMs = pressured ? 750L : 500L;
         applyWorldPerformance(pressured, critical);
         adaptHighLatencyPlayers();
     }
