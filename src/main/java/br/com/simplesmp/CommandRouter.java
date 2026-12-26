@@ -1280,6 +1280,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§cMODERAÇÃO §8» §f/kick §7• §f/ban §7• §f/mute §7• §f/spy §7• §f/seclog");
         sendStyled(sender, "§cSERVIDOR §8» §f/maintenance §7• §f/lockchat §7• §f/clearchat §7• §f/eco");
         sendStyled(sender, "§cMUNDO §8» §f/day §7• §f/night §7• §f/sun §7• §f/rain §7• §f/thunder");
+        sendStyled(sender, "§cITENS §8» §f/totemlimit help §7• §f/macelimit help §7• §f/itemban help");
         sendStyled(sender, "§cCONFIG §8» §f/theme §7• §f/font §7• §f/logo §7• §f/opguard §7• §f/passe");
     }
 
