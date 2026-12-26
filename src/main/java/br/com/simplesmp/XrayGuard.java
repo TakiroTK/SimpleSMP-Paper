@@ -12,8 +12,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -28,7 +26,6 @@ import java.util.concurrent.ConcurrentHashMap;
 final class XrayGuard implements Listener {
     private static final long WINDOW_MS = 10 * 60 * 1000L;
     private static final long ALERT_COOLDOWN_MS = 10 * 60 * 1000L;
-    private static final int MAX_SAMPLES = 512;
 
     private final SimpleSmp plugin;
     private final Map<UUID, MiningWindow> windows = new ConcurrentHashMap<>();
@@ -52,14 +49,11 @@ final class XrayGuard implements Listener {
             if (now - window.startedAt >= WINDOW_MS) window.reset(now);
             if (isStone(type)) {
                 window.stoneBlocks++;
-                window.samples.addLast(new Sample(now, false));
             } else if (isOre(type)) {
                 window.ores++;
                 if (isHighValue(type)) window.highValueOres++;
                 boolean concealed = solidNeighbors(event.getBlock()) >= 5;
                 if (concealed) window.concealedOres++;
-                window.samples.addLast(new Sample(now, concealed));
-                while (window.samples.size() > MAX_SAMPLES) window.samples.removeFirst();
 
                 int minBlocks = Math.max(20, plugin.getConfig().getInt("anticheat.xray.minimum-stone-blocks", 50));
                 int minOres = Math.max(4, plugin.getConfig().getInt("anticheat.xray.minimum-ores", 8));
@@ -169,7 +163,6 @@ final class XrayGuard implements Listener {
         int ores;
         int concealedOres;
         int highValueOres;
-        final Deque<Sample> samples = new ArrayDeque<>();
 
         MiningWindow(long now) { startedAt = now; }
 
@@ -179,9 +172,6 @@ final class XrayGuard implements Listener {
             ores = 0;
             concealedOres = 0;
             highValueOres = 0;
-            samples.clear();
         }
     }
-
-    private record Sample(long timestamp, boolean concealed) {}
 }
