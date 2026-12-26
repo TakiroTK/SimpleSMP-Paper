@@ -1099,7 +1099,14 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void itemBan(CommandSender sender, String[] args) {
         verifiedStaff(sender);
-        need(args, 1, "/itemban <add|remove|list> [item]");
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            sendStyled(sender, "§4§lSIMPLESMP §8» §cBANIMENTO DE ITENS");
+            sendStyled(sender, "§c/itemban add <material> §8— §fBanir um item e bloquear seu uso.");
+            sendStyled(sender, "§c/itemban remove <material> §8— §fLiberar um item banido.");
+            sendStyled(sender, "§c/itemban list §8— §fListar todos os materiais banidos.");
+            sendStyled(sender, "§7Exemplo: §f/itemban add ELYTRA");
+            return;
+        }
         List<String> banned = new ArrayList<>(plugin.getConfig().getStringList("items.banned"));
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "list" -> sendStyled(sender, banned.isEmpty()
@@ -1149,8 +1156,22 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     private void setWorldTime(CommandSender sender, long time) {
         verifiedStaff(sender);
         int changed = 0;
-        for (var world : Bukkit.getWorlds()) { world.setTime(time); changed++; }
-        sendStyled(sender, "§aHorário alterado em " + changed + " mundos.");
+        int skipped = 0;
+        for (var world : Bukkit.getWorlds()) {
+            // Nether, End and some custom dimensions do not expose a world clock.
+            if (world.getEnvironment() != org.bukkit.World.Environment.NORMAL) {
+                skipped++;
+                continue;
+            }
+            try {
+                world.setTime(time);
+                changed++;
+            } catch (IllegalStateException | UnsupportedOperationException ignored) {
+                skipped++;
+            }
+        }
+        sendStyled(sender, "§aHorário alterado em " + changed + " mundo(s)."
+                + (skipped > 0 ? " §7(" + skipped + " dimensão(ões) sem relógio ignorada(s))" : ""));
     }
 
     private void setWeather(CommandSender sender, boolean storm, boolean thunder) {
@@ -1364,6 +1385,26 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean");
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
+            case "totemlimit" -> args.length <= 1
+                    ? List.of("help", "on", "off", "status", "set", "player", "clear")
+                    : switch (args[1].toLowerCase(Locale.ROOT)) {
+                        case "player" -> args.length <= 2
+                                ? Bukkit.getOnlinePlayers().stream().map(Player::getName).toList()
+                                : List.of("0", "1", "2", "3", "4", "5", "8", "16");
+                        case "clear" -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
+                        case "set" -> List.of("0", "1", "2", "3", "4", "5", "8", "16");
+                        default -> List.of("help", "on", "off", "status", "set", "player", "clear");
+                    };
+            case "macelimit" -> args.length <= 1
+                    ? List.of("help", "on", "off", "status", "set")
+                    : args[1].equalsIgnoreCase("set")
+                        ? List.of("0", "1", "2", "3", "4", "5", "10")
+                        : List.of("help", "on", "off", "status", "set");
+            case "itemban" -> args.length <= 1
+                    ? List.of("help", "add", "remove", "list")
+                    : (args[0].equalsIgnoreCase("add") || args[0].equalsIgnoreCase("remove"))
+                        ? Arrays.stream(Material.values()).filter(m -> !m.isAir()).map(Material::name).toList()
+                        : List.of("add", "remove", "list", "help");
             default -> Bukkit.getOnlinePlayers().stream().map(Player::getName).toList();
         };
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
