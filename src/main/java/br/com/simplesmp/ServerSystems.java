@@ -21,6 +21,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -104,10 +105,13 @@ final class ServerSystems implements Listener {
                 plugin.saveConfig();
                 sender.sendMessage("§aLimitador de Totem " + (enabled ? "ativado." : "desativado."));
             }
-            case "status" -> sender.sendMessage("§6Totem: " + (plugin.getConfig().getBoolean("items.totem.enabled", true) ? "§aON" : "§cOFF")
-                    + " §7• padrão: " + plugin.getConfig().getInt("items.totem.default-limit", 2)
-                    + " §7• overrides: " + plugin.getConfig().getConfigurationSection("items.totem.player-limits") == null
-                    ? "0" : plugin.getConfig().getConfigurationSection("items.totem.player-limits").getKeys(false).size());
+            case "status" -> {
+                var section = plugin.getConfig().getConfigurationSection("items.totem.player-limits");
+                int overrides = section == null ? 0 : section.getKeys(false).size();
+                sender.sendMessage("§6Totem: " + (plugin.getConfig().getBoolean("items.totem.enabled", true) ? "§aON" : "§cOFF")
+                        + " §7• padrão: " + plugin.getConfig().getInt("items.totem.default-limit", 2)
+                        + " §7• jogadores com limite individual: " + overrides);
+            }
             case "set" -> {
                 requireArgs(args, 3, "/totemlimit set <quantidade>");
                 int limit = parseLimit(args[2], 0, 64);
