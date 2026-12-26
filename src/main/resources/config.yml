@@ -64,8 +64,8 @@ visual:
 progression:
   rewards:
     pvp:
-      rubis: 180
-      xp: 140
+      rubis: 250
+      xp: 200
       anti-farm-cooldown-seconds: 900
     mobs:
       ender_dragon: { rubis: 4500, xp: 3500 }
