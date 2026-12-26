@@ -91,7 +91,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "back" -> { Player p = authed(sender); Location loc = plugin.lastLocations.remove(p.getUniqueId()); if (loc == null) loc = plugin.profile(p).lastLocation; if (loc == null) throw new UserError("Sem ponto anterior."); plugin.teleport(p, loc); }
                 case "msg" -> message(sender, args);
                 case "reply" -> reply(sender, args);
-                case "afk" -> { PlayerProfile p = plugin.profile(authed(sender)); p.afk = !p.afk; sendStyled(sender, "§6AFK " + (p.afk ? "ON" : "OFF")); }
+                case "afk" -> toggleAfk(sender);
+                case "bounty" -> bounty(sender, args);
                 case "ping" -> ping(sender, args);
                 case "fastping" -> fastPing(sender);
                 case "resources" -> { verifiedStaff(sender); sendStyled(sender, "§6[SimpleSMP Recursos] §f" + plugin.resourceStatus()); }
@@ -879,6 +880,81 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§aDenúncia enviada à equipe.");
     }
 
+    private void toggleAfk(CommandSender sender) {
+        Player player = authed(sender);
+        PlayerProfile profile = plugin.profile(player);
+        profile.afk = !profile.afk;
+        if (profile.afk) {
+            player.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
+            sendStyled(player, "§6☾ MODO AFK ATIVADO §8» §fVocê não receberá dano e suas ações ficarão bloqueadas até se mover.");
+            plugin.broadcastStyled("§8[AFK] §6" + player.getName() + " está ausente.");
+        } else {
+            sendStyled(player, "§aVocê saiu do modo AFK.");
+            plugin.broadcastStyled("§8[AFK] §f" + player.getName() + " voltou.");
+        }
+        plugin.saveData();
+    }
+
+    private void bounty(CommandSender sender, String[] args) {
+        Player player = authed(sender);
+        need(args, 1, "/bounty <place|accept|list> [jogador] [rubis]");
+        String action = args[0].toLowerCase(Locale.ROOT);
+        if (action.equals("list")) {
+            if (plugin.bounties.isEmpty()) {
+                sendStyled(player, "§6♛ Não existem recompensas ativas.");
+                return;
+            }
+            sendStyled(player, "§6♛ RECOMPENSAS ATIVAS");
+            plugin.bounties.entrySet().stream()
+                    .sorted(Map.Entry.comparingByValue(Comparator.comparingLong((SimpleSmp.BountyContract b) -> b.amount).reversed()))
+                    .limit(10).forEach(entry -> {
+                        String targetName = Bukkit.getOfflinePlayer(entry.getKey()).getName();
+                        SimpleSmp.BountyContract contract = entry.getValue();
+                        String hunter = contract.hunter == null ? "Livre" : Bukkit.getOfflinePlayer(contract.hunter).getName();
+                        sendStyled(player, "§c• §f" + (targetName == null ? entry.getKey().toString().substring(0, 8) : targetName)
+                                + " §8— §6" + contract.amount + " Rubis §8| §7Caçador: " + (hunter == null ? "reservado" : hunter));
+                    });
+            return;
+        }
+        need(args, 2, "/bounty <place|accept> <jogador> [rubis]");
+        OfflinePlayer target = Bukkit.getOfflinePlayer(args[1]);
+        if (target.getName() == null || (!target.isOnline() && !target.hasPlayedBefore()))
+            throw new UserError("Jogador não encontrado no histórico do servidor.");
+        UUID targetId = target.getUniqueId();
+        if (targetId.equals(player.getUniqueId())) throw new UserError("Você não pode colocar ou aceitar recompensa sobre si mesmo.");
+        if (action.equals("place")) {
+            need(args, 3, "/bounty place <jogador> <rubis>");
+            long amount = Long.parseLong(args[2]);
+            if (amount < 1 || amount > 1_000_000_000L) throw new UserError("A recompensa deve ser entre 1 e 1.000.000.000 Rubis.");
+            PlayerProfile payer = plugin.profile(player);
+            if (payer.balance < amount) throw new UserError("Você não tem Rubis suficientes.");
+            payer.balance -= amount;
+            SimpleSmp.BountyContract current = plugin.bounties.get(targetId);
+            if (current == null) plugin.bounties.put(targetId, new SimpleSmp.BountyContract(amount, null));
+            else current.amount = SimpleSmp.saturatingAdd(current.amount, amount);
+            plugin.saveData();
+            plugin.broadcastStyled("§6♛ NOVA RECOMPENSA §8» §f" + target.getName() + " §6vale " + plugin.bounties.get(targetId).amount + " Rubis!");
+            sendStyled(player, "§aRecompensa adicionada. Saldo restante: " + payer.balance + " Rubis.");
+            return;
+        }
+        if (action.equals("accept")) {
+            SimpleSmp.BountyContract contract = plugin.bounties.get(targetId);
+            if (contract == null) throw new UserError("Esse jogador não possui recompensa ativa.");
+            if (contract.hunter != null && !contract.hunter.equals(player.getUniqueId()))
+                throw new UserError("Essa recompensa já foi aceita por outro caçador.");
+            for (Map.Entry<UUID, SimpleSmp.BountyContract> entry : plugin.bounties.entrySet()) {
+                if (player.getUniqueId().equals(entry.getValue().hunter) && !entry.getKey().equals(targetId))
+                    throw new UserError("Você já aceitou outra recompensa. Conclua-a primeiro.");
+            }
+            contract.hunter = player.getUniqueId();
+            plugin.saveData();
+            sendStyled(player, "§6Contrato aceito: elimine §f" + target.getName() + " §6para receber §f" + contract.amount + " Rubis§6.");
+            if (target.isOnline()) sendStyled((Player) target, "§cUm caçador aceitou sua recompensa.");
+            return;
+        }
+        throw new UserError("Use /bounty place, /bounty accept ou /bounty list.");
+    }
+
     private void balance(CommandSender sender, String[] args) {
         Player p = authed(sender);
         if (args.length == 0) sendStyled(sender, "§6Saldo: §e$" + plugin.profile(p).balance);
@@ -1510,6 +1586,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             case "opbypass" -> List.of("on", "off", "status");
+            case "bounty" -> args.length <= 1 ? List.of("place", "accept", "list")
+                    : args[0].equalsIgnoreCase("place") || args[0].equalsIgnoreCase("accept") ? players : List.of();
             case "enchant" -> args.length <= 1 ? Registry.ENCHANTMENT.stream().map(value -> value.getKey().getKey()).toList()
                     : args.length == 2 ? List.of("1", "5", "10", "20", "50", "100", "255") : players;
             case "nightvision" -> args.length <= 1 ? List.of("on", "off", "toggle")
