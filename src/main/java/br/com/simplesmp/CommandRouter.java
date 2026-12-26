@@ -1530,7 +1530,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§cECONOMIA §8» §f/bal §7• §f/pay §7• §f/shop §7• §f/sell §7• §f/rank §7• §f/bounty");
         sendStyled(sender, "§cPERFIL §8» §f/nick §7• §f/tag §7• §f/font §7• §f/theme §7• §f/hud");
         sendStyled(sender, "§cEXTRAS §8» §f/kit §7• §f/evento §7• §f/afk §7• §f/ping §7• §f/nightvision §7• §f/skin");
-        sendStyled(sender, "§cMINECRAFT §8» §f/mc help §7• §f/gms §7• §f/gmc §7• §f/gma §7• §f/gmsp");
+        sendStyled(sender, "§cMINECRAFT §8» §f/mc help/list §7• §f/gms /gmc /gma /gmsp §7• §f/gm0–/gm3 §7• §f/i /eff /gr /xp");
     }
 
     private void staffHelp(CommandSender sender) {
@@ -1690,7 +1690,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 yield nativeTabComplete(sender, args[0], Arrays.copyOfRange(args, 1, args.length));
             }
             case "give", "effect", "clear", "kill", "time", "weather", "gamerule", "summon", "fill", "clone", "setblock", "locate", "particle", "playsound", "title", "tellraw", "advancement", "attribute", "bossbar", "damage", "item", "loot", "scoreboard", "team", "worldborder", "experience", "forceload", "recipe", "ride", "spreadplayers", "spectate", "spawnpoint", "setworldspawn", "difficulty", "seed", "list", "whitelist", "trigger", "execute", "function", "datapack", "stopsound", "random", "place", "schedule", "return", "debug", "perf", "jfr", "setidletimeout", "say", "me", "teammsg", "op", "deop", "ban-ip", "pardon-ip", "save-all", "reload", "stop", "tick", "transfer", "rotate", "test" -> nativeTabComplete(sender, name, args);
-            case "gmc", "gms", "gma", "gmsp" -> args.length <= 1
+            case "gmc", "gms", "gma", "gmsp", "gm0", "gm1", "gm2", "gm3" -> args.length <= 1
                     ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList()) : List.of();
             case "totemlimit" -> args.length <= 1
                     ? List.of("help", "on", "off", "status", "set", "player", "clear", "bypass")
