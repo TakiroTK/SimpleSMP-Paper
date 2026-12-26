@@ -57,6 +57,10 @@ final class ServerSystems implements Listener {
         scheduleCleanup();
     }
 
+    private void sendStyled(Player player, String message) {
+        player.sendMessage(plugin.visuals.component(plugin.stylizeLegacy(message)));
+    }
+
     private boolean bypass(Player player) {
         return player.isOp();
     }
@@ -82,35 +86,44 @@ final class ServerSystems implements Listener {
         event.setCancelled(true);
         Player player = event.getPlayer();
         if (!staff(new CommandSenderView(player))) {
-            player.sendMessage("§cConclua a autenticação e o 2FA para usar este comando.");
+            sendStyled(player, "§cConclua a autenticação e o 2FA para usar este comando.");
             return;
         }
         try {
             switch (command) {
                 case "totemlimit" -> totemCommand(player, args);
                 case "macelimit" -> maceCommand(player, args);
-                case "mobclean" -> player.sendMessage("§aLimpeza concluída: " + cleanHostiles() + " mobs hostis removidos.");
-                case "groundclean" -> player.sendMessage("§aLimpeza concluída: " + cleanGround() + " entidades de chão/projéteis removidas.");
-                case "entityclean" -> player.sendMessage("§aLimpeza concluída: " + (cleanHostiles() + cleanGround()) + " entidades removidas.");
+                case "mobclean" -> sendStyled(player, "§aLimpeza concluída: " + cleanHostiles() + " mobs hostis removidos.");
+                case "groundclean" -> sendStyled(player, "§aLimpeza concluída: " + cleanGround() + " entidades de chão/projéteis removidas.");
+                case "entityclean" -> sendStyled(player, "§aLimpeza concluída: " + (cleanHostiles() + cleanGround()) + " entidades removidas.");
             }
         } catch (IllegalArgumentException ex) {
-            player.sendMessage("§c" + ex.getMessage());
+            sendStyled(player, "§c" + ex.getMessage());
         }
     }
 
     private void totemCommand(Player sender, String[] args) {
-        if (args.length < 2) throw new IllegalArgumentException("Uso: /totemlimit <on|off|status|set <n>|player <jogador> <n>|clear <jogador>>");
+        if (args.length < 2 || args[1].equalsIgnoreCase("help")) {
+            sendStyled(sender, "§4§lSIMPLESMP §8» §cLIMITADOR DE TOTEM");
+            sendStyled(sender, "§c/totemlimit on|off §8— §fAtivar ou desativar o controle.");
+            sendStyled(sender, "§c/totemlimit status §8— §fVer estado e limites.");
+            sendStyled(sender, "§c/totemlimit set <n> §8— §fDefinir limite padrão por jogador.");
+            sendStyled(sender, "§c/totemlimit player <nick> <n> §8— §fDefinir limite individual.");
+            sendStyled(sender, "§c/totemlimit clear <nick> §8— §fRemover limite individual.");
+            sendStyled(sender, "§7OP ignora o limitador. Limites aceitos: 0–64.");
+            return;
+        }
         switch (args[1].toLowerCase(Locale.ROOT)) {
             case "on", "off" -> {
                 boolean enabled = args[1].equalsIgnoreCase("on");
                 plugin.getConfig().set("items.totem.enabled", enabled);
                 plugin.saveConfig();
-                sender.sendMessage("§aLimitador de Totem " + (enabled ? "ativado." : "desativado."));
+                sendStyled(sender, "§aLimitador de Totem " + (enabled ? "ativado." : "desativado."));
             }
             case "status" -> {
                 var section = plugin.getConfig().getConfigurationSection("items.totem.player-limits");
                 int overrides = section == null ? 0 : section.getKeys(false).size();
-                sender.sendMessage("§6Totem: " + (plugin.getConfig().getBoolean("items.totem.enabled", true) ? "§aON" : "§cOFF")
+                sendStyled(sender, "§6Totem: " + (plugin.getConfig().getBoolean("items.totem.enabled", true) ? "§aON" : "§cOFF")
                         + " §7• padrão: " + plugin.getConfig().getInt("items.totem.default-limit", 2)
                         + " §7• jogadores com limite individual: " + overrides);
             }
@@ -120,7 +133,7 @@ final class ServerSystems implements Listener {
                 plugin.getConfig().set("items.totem.default-limit", limit);
                 plugin.saveConfig();
                 for (Player online : Bukkit.getOnlinePlayers()) enforceTotems(online);
-                sender.sendMessage("§aLimite global de Totem: " + limit + " por jogador.");
+                sendStyled(sender, "§aLimite global de Totem: " + limit + " por jogador.");
             }
             case "player" -> {
                 requireArgs(args, 4, "/totemlimit player <jogador> <quantidade>");
@@ -130,7 +143,7 @@ final class ServerSystems implements Listener {
                 plugin.getConfig().set("items.totem.player-limits." + target.getUniqueId(), limit);
                 plugin.saveConfig();
                 enforceTotems(target);
-                sender.sendMessage("§aLimite individual de " + target.getName() + ": " + limit + " Totem(s).");
+                sendStyled(sender, "§aLimite individual de " + target.getName() + ": " + limit + " Totem(s).");
             }
             case "clear" -> {
                 requireArgs(args, 3, "/totemlimit clear <jogador>");
@@ -139,22 +152,29 @@ final class ServerSystems implements Listener {
                 plugin.getConfig().set("items.totem.player-limits." + target.getUniqueId(), null);
                 plugin.saveConfig();
                 enforceTotems(target);
-                sender.sendMessage("§aLimite individual removido para " + target.getName() + ".");
+                sendStyled(sender, "§aLimite individual removido para " + target.getName() + ".");
             }
             default -> throw new IllegalArgumentException("Use on, off, status, set, player ou clear.");
         }
     }
 
     private void maceCommand(Player sender, String[] args) {
-        if (args.length < 2) throw new IllegalArgumentException("Uso: /macelimit <on|off|status|set <jogadores>>");
+        if (args.length < 2 || args[1].equalsIgnoreCase("help")) {
+            sendStyled(sender, "§4§lSIMPLESMP §8» §cLIMITADOR DE MACE");
+            sendStyled(sender, "§c/macelimit on|off §8— §fAtivar ou desativar o controle.");
+            sendStyled(sender, "§c/macelimit status §8— §fVer estado, vagas e jogadores reservados.");
+            sendStyled(sender, "§c/macelimit set <n> §8— §fDefinir quantos jogadores podem possuir Mace.");
+            sendStyled(sender, "§7Cada jogador pode manter 1 Mace. OP ignora os limites.");
+            return;
+        }
         switch (args[1].toLowerCase(Locale.ROOT)) {
             case "on", "off" -> {
                 boolean enabled = args[1].equalsIgnoreCase("on");
                 plugin.getConfig().set("items.mace.enabled", enabled);
                 plugin.saveConfig();
-                sender.sendMessage("§aLimitador global de Mace " + (enabled ? "ativado." : "desativado."));
+                sendStyled(sender, "§aLimitador global de Mace " + (enabled ? "ativado." : "desativado."));
             }
-            case "status" -> sender.sendMessage("§6Mace: " + (plugin.getConfig().getBoolean("items.mace.enabled", true) ? "§aON" : "§cOFF")
+            case "status" -> sendStyled(sender, "§6Mace: " + (plugin.getConfig().getBoolean("items.mace.enabled", true) ? "§aON" : "§cOFF")
                     + " §7• limite de jogadores: " + plugin.getConfig().getInt("items.mace.server-limit", 3)
                     + " §7• jogadores reservados: " + owners().size());
             case "set" -> {
@@ -162,7 +182,7 @@ final class ServerSystems implements Listener {
                 int limit = parseLimit(args[2], 0, 200);
                 plugin.getConfig().set("items.mace.server-limit", limit);
                 plugin.saveConfig();
-                sender.sendMessage("§aLimite global de Mace definido para " + limit + " jogadores.");
+                sendStyled(sender, "§aLimite global de Mace definido para " + limit + " jogadores.");
             }
             default -> throw new IllegalArgumentException("Use on, off, status ou set.");
         }
@@ -208,7 +228,7 @@ final class ServerSystems implements Listener {
             else stack.setAmount(stack.getAmount() - remove);
             excess -= remove;
         }
-        player.sendMessage("§cSeu limite de Totem é " + totemLimit(player) + ".");
+        sendStyled(player, "§cSeu limite de Totem é " + totemLimit(player) + ".");
     }
 
     private Set<String> owners() {
@@ -252,7 +272,13 @@ final class ServerSystems implements Listener {
                     ItemStack stack = player.getInventory().getItem(slot);
                     if (stack != null && stack.getType() == Material.MACE) player.getInventory().setItem(slot, null);
                 }
-                player.sendMessage("§cO limite global de Maces já foi atingido.");
+                sendStyled(player, "§cO limite global de Maces já foi atingido.");
+            }
+        } else {
+            Set<String> owners = owners();
+            if (owners.remove(player.getUniqueId().toString())) {
+                plugin.getConfig().set(OWNER_PATH, new ArrayList<>(owners));
+                plugin.saveConfig();
             }
         }
     }
@@ -268,7 +294,7 @@ final class ServerSystems implements Listener {
         }
         if (type == Material.MACE && !mayAcquireMace(player)) {
             event.setCancelled(true);
-            player.sendMessage("§cO limite global de Maces já foi atingido.");
+            sendStyled(player, "§cO limite global de Maces já foi atingido.");
             return;
         }
         Bukkit.getScheduler().runTask(plugin, () -> {
@@ -283,12 +309,12 @@ final class ServerSystems implements Listener {
         ItemStack result = event.getRecipe().getResult();
         if (result.getType() == Material.MACE && !mayAcquireMace(player)) {
             event.setCancelled(true);
-            player.sendMessage("§cO limite global de Maces já foi atingido.");
+            sendStyled(player, "§cO limite global de Maces já foi atingido.");
         } else if (result.getType() == Material.TOTEM_OF_UNDYING
                 && plugin.getConfig().getBoolean("items.totem.enabled", true)
                 && count(player, result.getType()) + result.getAmount() > totemLimit(player)) {
             event.setCancelled(true);
-            player.sendMessage("§cSeu limite de Totem foi atingido.");
+            sendStyled(player, "§cSeu limite de Totem foi atingido.");
         }
     }
 
@@ -324,7 +350,8 @@ final class ServerSystems implements Listener {
                 ItemStack replacement = new ItemStack(Material.EMERALD);
                 var meta = replacement.getItemMeta();
                 meta.displayName(plugin.visuals.component(plugin.stylizeLegacy("§a✦ Oferta substituída")));
-                meta.lore(List.of(plugin.visuals.component("§7O item original foi banido."), plugin.visuals.component("§8Oferta indisponível.")));
+                meta.lore(List.of(plugin.visuals.component(plugin.stylizeLegacy("§7O item original foi banido.")),
+                        plugin.visuals.component(plugin.stylizeLegacy("§8Oferta indisponível."))));
                 replacement.setItemMeta(meta);
                 inventory.setItem(slot, replacement);
             }
