@@ -563,6 +563,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     boolean isBlocked(Player p) { return authFlow.blocked(p); }
 
+    void sendStyled(CommandSender recipient, String message) {
+        recipient.sendMessage(visuals.component(stylizeLegacy(message)));
+    }
+
     void record(String text) {
         audit.add(text);
         while (audit.size() > 200) audit.removeFirst();
@@ -1172,6 +1176,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (!trimmed.startsWith("/")) return;
         String[] parts = trimmed.substring(1).split("\\s+", 3);
         String label = parts[0].toLowerCase(Locale.ROOT);
+        int namespace = label.lastIndexOf(':');
+        if (namespace >= 0) label = label.substring(namespace + 1);
         boolean sensitive = Set.of("register", "reg", "login", "l", "2fa", "pin", "changepass").contains(label)
                 || (label.equals("autologin") && parts.length > 1
                 && Set.of("on", "ativar", "ligar").contains(parts[1].toLowerCase(Locale.ROOT)));
