@@ -882,17 +882,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private void toggleAfk(CommandSender sender) {
         Player player = authed(sender);
-        PlayerProfile profile = plugin.profile(player);
-        profile.afk = !profile.afk;
-        if (profile.afk) {
-            player.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
-            sendStyled(player, "§6☾ MODO AFK ATIVADO §8» §fVocê não receberá dano e suas ações ficarão bloqueadas até se mover.");
-            plugin.broadcastStyled("§8[AFK] §6" + player.getName() + " está ausente.");
-        } else {
-            sendStyled(player, "§aVocê saiu do modo AFK.");
-            plugin.broadcastStyled("§8[AFK] §f" + player.getName() + " voltou.");
-        }
-        plugin.saveData();
+        plugin.setAfk(player, !plugin.profile(player).afk, false);
     }
 
     private void balance(CommandSender sender, String[] args) {
