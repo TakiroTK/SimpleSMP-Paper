@@ -1462,7 +1462,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§cSOCIAL §8» §f/msg §7• §f/reply §7• §f/clan §7• §f/c §7• §f/report");
         sendStyled(sender, "§cECONOMIA §8» §f/bal §7• §f/pay §7• §f/shop §7• §f/sell §7• §f/rank §7• §f/bounty");
         sendStyled(sender, "§cPERFIL §8» §f/nick §7• §f/tag §7• §f/font §7• §f/theme §7• §f/hud");
-        sendStyled(sender, "§cEXTRAS §8» §f/kit §7• §f/evento §7• §f/afk §7• §f/ping §7• §f/nightvision §7• §f/skin §7• §f/ajuda");
+        sendStyled(sender, "§cEXTRAS §8» §f/kit §7• §f/evento §7• §f/afk §7• §f/ping §7• §f/nightvision §7• §f/skin");
+        sendStyled(sender, "§cMINECRAFT §8» §f/mc help §7• §f/gms §7• §f/gmc §7• §f/gma §7• §f/gmsp");
     }
 
     private void staffHelp(CommandSender sender) {
@@ -1476,6 +1477,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§cITENS §8» §f/totemlimit help §7• §f/macelimit help §7• §f/itemban help");
         sendStyled(sender, "§cSISTEMA §8» §f/opbypass §7• §f/nightvision §7• §f/log §7• §f/skin §7• §f/enchant");
         sendStyled(sender, "§cCONFIG §8» §f/theme §7• §f/font §7• §f/logo §7• §f/opguard §7• §f/passe");
+        sendStyled(sender, "§cMINECRAFT §8» §f/mc <comando> §7• §f/tp com coordenadas/seletor §7• §f/gm @a");
+        sendStyled(sender, "§cTOTEM §8» §f/totemlimit bypass on|off|status §7(somente OP)");
     }
 
     private void validatePassword(String player, String pass) {
@@ -1609,13 +1612,25 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                     : args[0].equalsIgnoreCase("set") && args.length == 3 ? players
                     : Set.of("reset", "update", "info").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2 ? players
                     : args[0].equalsIgnoreCase("set") && args.length == 2 ? players : List.of();
+            case "mc" -> {
+                if (args.length == 0 || (args.length == 1 && !args[0].isEmpty()
+                        && Bukkit.getCommandMap().getCommand("minecraft:" + args[0]) == null)) {
+                    yield nativeRoots(args.length == 0 ? "" : args[0], sender);
+                }
+                if (args.length == 1) yield nativeTabComplete(sender, args[0], new String[]{""});
+                yield nativeTabComplete(sender, args[0], Arrays.copyOfRange(args, 1, args.length));
+            }
+            case "give", "effect", "clear", "kill", "time", "weather", "gamerule", "summon", "fill", "clone", "setblock", "locate", "particle", "playsound", "title", "tellraw", "advancement", "attribute", "bossbar", "damage", "item", "loot", "scoreboard", "team", "worldborder", "experience", "forceload", "recipe", "ride", "spreadplayers", "spectate", "spawnpoint", "setworldspawn", "difficulty", "seed", "list", "whitelist", "trigger", "execute", "function", "datapack", "stopsound", "random", "place", "schedule", "return", "debug", "perf", "jfr", "setidletimeout" -> nativeTabComplete(sender, name, args);
+            case "gmc", "gms", "gma", "gmsp" -> args.length <= 1
+                    ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList()) : List.of();
             case "totemlimit" -> args.length <= 1
-                    ? List.of("help", "on", "off", "status", "set", "player", "clear")
+                    ? List.of("help", "on", "off", "status", "set", "player", "clear", "bypass")
                     : switch (args[0].toLowerCase(Locale.ROOT)) {
                         case "player" -> args.length == 2 ? players : List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
                         case "clear" -> players;
                         case "set" -> List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
-                        default -> List.of("help", "on", "off", "status", "set", "player", "clear");
+                        case "bypass" -> List.of("on", "off", "status");
+                        default -> List.of("help", "on", "off", "status", "set", "player", "clear", "bypass");
                     };
             case "macelimit" -> args.length <= 1 ? List.of("help", "on", "off", "status", "set")
                     : args[0].equalsIgnoreCase("set") ? List.of("0", "1", "2", "3", "4", "5", "10", "20", "50") : List.of();
@@ -1628,7 +1643,10 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "autologin" -> args.length <= 1 ? List.of("on", "off", "status") : List.of();
             case "eco" -> args.length <= 1 ? List.of("give", "take", "set") : args.length == 2 ? players : List.of();
             case "setrank" -> args.length == 1 ? players : List.of("Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real");
-            case "tp", "tphere", "heal", "feed", "freeze", "unfreeze", "kick", "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats", "nick", "tag" ->
+            case "tp" -> args.length <= 1
+                    ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList())
+                    : nativeTabComplete(sender, "teleport", args);
+            case "gm", "tphere", "heal", "feed", "freeze", "unfreeze", "kick", "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats", "nick", "tag" ->
                     args.length <= 1 ? players : List.of();
             case "msg", "reply", "tpa", "tpahere", "pay" -> args.length <= 1 ? players : List.of();
             case "warp", "delwarp" -> new ArrayList<>(plugin.warps.keySet());
