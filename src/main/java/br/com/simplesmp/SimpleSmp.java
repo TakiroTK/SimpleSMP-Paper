@@ -148,6 +148,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     final VisualEngine visuals = new VisualEngine(this);
     final AuthFlow authFlow = new AuthFlow(this);
+    AuditLog auditLog;
+    SkinManager skinManager;
     ConfigCache configCache;
     final Map<UUID, PlayerProfile> profiles = new HashMap<>();
     final Set<UUID> authenticated = new HashSet<>();
@@ -221,6 +223,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         dataFile = new File(getDataFolder(), "data.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
         loadData();
+        auditLog = new AuditLog(this);
+        skinManager = new SkinManager(this);
         getServer().getPluginManager().registerEvents(this, this);
         new ServerSystems(this);
         CommandRouter router = new CommandRouter(this);
@@ -271,6 +275,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     p.rank = s.getString("rank", "Viajante");
                     p.customNick = s.getString("custom-nick");
                     p.customTag = s.getString("custom-tag");
+                    p.skinSource = s.getString("skin-source");
                     p.xp = s.getLong("xp");
                     p.kills = s.getInt("kills");
                     p.deaths = s.getInt("deaths");
@@ -377,6 +382,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             out.set(root + ".rank", p.rank);
             out.set(root + ".custom-nick", p.customNick);
             out.set(root + ".custom-tag", p.customTag);
+            out.set(root + ".skin-source", p.skinSource);
             out.set(root + ".xp", p.xp);
             out.set(root + ".kills", p.kills);
             out.set(root + ".deaths", p.deaths);
@@ -520,6 +526,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     boolean isAuthed(Player p) { return authFlow.authenticated(p); }
     boolean staffVerified(Player p) { return (p.isOp() || p.hasPermission("simplesmp.staff")) && verifiedStaff.contains(p.getUniqueId()); }
 
+    boolean operatorBypass(Player p) {
+        return p != null && p.isOp() && getConfig().getBoolean("security.operator-bypass.enabled", true);
+    }
+
     void lock(Player p) {
         p.playerListName(visuals.component(" "));
         p.setPlayerListHeader(themeFrameColor() + "\n✦ ◈ ❖  " + gradientLegacy(stylize("SIMPLESMP", font), theme) + "  ❖ ◈ ✦\n"
@@ -555,6 +565,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     void record(String text) {
         audit.add(text);
         while (audit.size() > 200) audit.removeFirst();
+        if (auditLog != null) auditLog.record("SECURITY", "SimpleSMP", text);
     }
 
     private void refreshHudFrame() {
@@ -879,6 +890,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTask(this, () -> {
             if (p.isOnline()) enforceItemRules(p);
         });
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (p.isOnline() && skinManager != null) skinManager.applySaved(p);
+        }, 20L);
         if (pr.vanished) {
             applyVanish(p, true);
             Bukkit.getScheduler().runTask(this, () -> {
@@ -937,7 +951,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
         // OP bypass applies only to SimpleSMP movement checks, never to account authentication.
-        if (p.isOp()) {
+        if (operatorBypass(p)) {
             antiCheatStates.remove(p.getUniqueId());
             return;
         }
@@ -1018,7 +1032,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onUnauthenticatedConsume(PlayerItemConsumeEvent event) {
         Player player = event.getPlayer();
         if (isBlocked(player)) { event.setCancelled(true); return; }
-        if (!player.isOp() && isBannedItem(event.getItem().getType())) {
+        if (!operatorBypass(player) && isBannedItem(event.getItem().getType())) {
             event.setCancelled(true);
             player.sendMessage("§cEste item está banido neste servidor.");
         }
@@ -1028,7 +1042,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onUnauthenticatedPickup(EntityPickupItemEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         if (isBlocked(player)) { event.setCancelled(true); return; }
-        if (player.isOp()) return;
+        if (operatorBypass(player)) return;
         ItemStack stack = event.getItem().getItemStack();
         if (isBannedItem(stack.getType()) || wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
             event.setCancelled(true);
@@ -1041,7 +1055,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Player player = event.getPlayer();
         if (isBlocked(player)) { event.setCancelled(true); return; }
         ItemStack item = event.getItem();
-        if (item != null && !player.isOp() && isBannedItem(item.getType())) {
+        if (item != null && !operatorBypass(player) && isBannedItem(item.getType())) {
             event.setCancelled(true);
             player.sendMessage("§cEste item está banido neste servidor.");
         }
@@ -1075,7 +1089,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onPlace(BlockPlaceEvent event) {
         Player p = event.getPlayer();
         if (isBlocked(p)) { event.setCancelled(true); return; }
-        if (!p.isOp() && isBannedItem(event.getItemInHand().getType())) {
+        if (!operatorBypass(p) && isBannedItem(event.getItemInHand().getType())) {
             event.setCancelled(true);
             p.sendMessage("§cEste item está banido neste servidor.");
             return;
@@ -1147,6 +1161,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 + nick + " " + chatPalette.highlight() + "› " + chatPalette.text() + stylizeLegacy(message);
         Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage(line));
         getLogger().info("[CHAT] [" + prefix + "] " + displayNick(p) + ": " + message);
+        if (auditLog != null) auditLog.record("CHAT", p.getName(), message);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -1166,6 +1181,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Bukkit.getScheduler().runTask(this, () -> Bukkit.dispatchCommand(player, trimmed.substring(1)));
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void auditPlayerCommands(PlayerCommandPreprocessEvent event) {
+        if (auditLog != null) auditLog.record("COMMAND", event.getPlayer().getName(), AuditLog.sanitizeCommand(event.getMessage()));
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onCommand(PlayerCommandPreprocessEvent event) {
         if (event.isCancelled()) return;
@@ -1182,7 +1202,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         if (isBlocked(p)) { event.setCancelled(true); return; }
-        if (!p.isOp()) {
+        if (!operatorBypass(p)) {
             ItemStack current = event.getCurrentItem();
             ItemStack cursor = event.getCursor();
             if ((current != null && isBannedItem(current.getType())) || (cursor != null && isBannedItem(cursor.getType()))) {
@@ -1268,7 +1288,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         if (isBlocked(p)) { event.setCancelled(true); return; }
-        if (!p.isOp()) {
+        if (!operatorBypass(p)) {
             ItemStack cursor = event.getOldCursor();
             if (cursor != null && isBannedItem(cursor.getType())) {
                 event.setCancelled(true);
@@ -1284,7 +1304,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBannedCraft(CraftItemEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player) || player.isOp()) return;
+        if (!(event.getWhoClicked() instanceof Player player) || operatorBypass(player)) return;
         ItemStack result = event.getCurrentItem();
         if (result == null || result.getType().isAir()) return;
         if (isBannedItem(result.getType()) || wouldExceedItemLimit(player, result.getType(), result.getAmount())) {
@@ -1305,7 +1325,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerItemPickup(EntityPickupItemEvent event) {
-        if (!(event.getEntity() instanceof Player player) || player.isOp()) return;
+        if (!(event.getEntity() instanceof Player player) || operatorBypass(player)) return;
         ItemStack stack = event.getItem().getItemStack();
         if (isBannedItem(stack.getType())) {
             event.setCancelled(true);
@@ -1322,7 +1342,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBannedUse(PlayerInteractEvent event) {
         Player player = event.getPlayer();
-        if (player.isOp()) return;
+        if (operatorBypass(player)) return;
         ItemStack stack = event.getItem();
         if (stack != null && isBannedItem(stack.getType())) {
             event.setCancelled(true);
@@ -1333,7 +1353,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBannedDrop(PlayerDropItemEvent event) {
         Player player = event.getPlayer();
-        if (!player.isOp() && isBannedItem(event.getItemDrop().getItemStack().getType())) {
+        if (!operatorBypass(player) && isBannedItem(event.getItemDrop().getItemStack().getType())) {
             event.setCancelled(true);
             player.sendMessage("§cEste item está banido neste servidor.");
         }
@@ -1364,7 +1384,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void enforceItemRules(Player player) {
-        if (player == null || !player.isOnline() || player.isOp()) return;
+        if (player == null || !player.isOnline() || operatorBypass(player)) return;
         org.bukkit.inventory.PlayerInventory inventory = player.getInventory();
         Map<Material, Integer> counts = new EnumMap<>(Material.class);
         for (int slot = 0; slot < inventory.getSize(); slot++) {
