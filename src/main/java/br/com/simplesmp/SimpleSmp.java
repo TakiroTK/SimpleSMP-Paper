@@ -364,6 +364,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 getLogger().warning("Ignorando recompensa com UUID inválido: " + key);
             }
         }
+        ConfigurationSection pvpCooldowns = data.getConfigurationSection("pvp-reward-cooldowns");
+        if (pvpCooldowns != null) {
+            long now = System.currentTimeMillis();
+            for (String key : pvpCooldowns.getKeys(false)) {
+                long expires = pvpCooldowns.getLong(key, 0L);
+                if (expires > now) pvpRewardCooldowns.put(key, expires);
+            }
+        }
         ConfigurationSection gs = data.getConfigurationSection("guilds");
         if (gs != null) for (String key : gs.getKeys(false)) {
             ConfigurationSection sec = gs.getConfigurationSection(key);
@@ -391,7 +399,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         font = data.getString("settings.font", "smallcaps");
         fontMode = data.getString("settings.font-mode", "auto");
         if (!Set.of("auto", "manual").contains(fontMode)) fontMode = "auto";
-        if (!Set.of("smallcaps", "serif", "runic", "clean").contains(font)) font = "smallcaps";
+        if (!Set.of("smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono").contains(font)) font = "smallcaps";
         logo = data.getString("settings.logo", "simple");
         maintenance = data.getBoolean("settings.maintenance");
         chatLocked = data.getBoolean("settings.chat-locked");
@@ -410,6 +418,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         out.set("security.pass-secret", passSecret);
         out.set("security.auth-version", 2);
         out.set("security.trusted-ops", trustedOperators.stream().map(UUID::toString).toList());
+        pvpRewardCooldowns.forEach((key, expires) -> out.set("pvp-reward-cooldowns." + key, expires));
         for (Map.Entry<UUID, PlayerProfile> entry : profiles.entrySet()) {
             String root = "profiles." + entry.getKey();
             PlayerProfile p = entry.getValue();
@@ -1295,11 +1304,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             Guild victimGuild = guildOf(p.getUniqueId());
             String first = killer.getUniqueId().toString();
             String second = p.getUniqueId().toString();
-            String pairKey = first.compareTo(second) <= 0 ? first + ":" + second : second + ":" + first;
+            String pairKey = first.compareTo(second) <= 0 ? first + "-" + second : second + "-" + first;
             long now = System.currentTimeMillis();
             long cooldownUntil = pvpRewardCooldowns.getOrDefault(pairKey, 0L);
             if ((killerGuild == null || victimGuild == null || killerGuild != victimGuild)
-                    && cooldownUntil <= now && isAuthed(killer) && !profile(killer).afk) {
+                    && cooldownUntil <= now && isAuthed(killer) && !profile(killer).afk
+                    && (killer.getGameMode() == GameMode.SURVIVAL || killer.getGameMode() == GameMode.ADVENTURE)
+                    && (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE)) {
                 long rubis = getConfig().getLong("progression.rewards.pvp.rubis", 180L);
                 long xp = getConfig().getLong("progression.rewards.pvp.xp", 140L);
                 grant(killer, rubis, xp, eventMultiplier("combate"));
