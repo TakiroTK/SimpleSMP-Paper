@@ -1326,7 +1326,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (event.getEntity() instanceof Player) return;
         Player killer = event.getEntity().getKiller();
         if (killer == null || !isAuthed(killer) || profile(killer).afk) return;
-        long[] reward = switch (event.getEntityType()) {
+        EntityType type = event.getEntity().getType();
+        long[] reward = switch (type) {
             case ENDER_DRAGON -> new long[]{4_500L, 3_500L};
             case WARDEN -> new long[]{3_000L, 2_500L};
             case WITHER -> new long[]{2_200L, 1_800L};
@@ -1342,14 +1343,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         };
         if (reward == null) return;
         long rubis = getConfig().getLong("progression.rewards.mobs."
-                + event.getEntityType().name().toLowerCase(Locale.ROOT) + ".rubis", reward[0]);
+                + type.name().toLowerCase(Locale.ROOT) + ".rubis", reward[0]);
         long xp = getConfig().getLong("progression.rewards.mobs."
                 + event.getEntityType().name().toLowerCase(Locale.ROOT) + ".xp", reward[1]);
         grant(killer, rubis, xp, eventMultiplier("combate"));
         sendStyled(killer, "§6✦ CAÇADA CONCLUÍDA §8» §e+" + rubis + " Rubis §8• §b+" + xp + " XP"
-                + " §7(" + event.getEntityType().name() + ")");
+                + " §7(" + type.name() + ")");
         if (auditLog != null) auditLog.record("PROGRESSION", killer.getName(),
-                "elite-mob=" + event.getEntityType().name() + ";rubis=" + rubis + ";xp=" + xp);
+                "elite-mob=" + type.name() + ";rubis=" + rubis + ";xp=" + xp);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
