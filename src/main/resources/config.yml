@@ -20,6 +20,12 @@ performance:
     # Distâncias caem temporariamente durante picos e retornam ao normal depois.
     minimum-view-distance: 5
     minimum-simulation-distance: 3
+    auto-pregen:
+      enabled: true
+      # Raio máximo em chunks a partir do centro da borda de cada mundo.
+      radius-chunks: 64
+      minimum-tps: 19.0
+      maximum-memory-ratio: 0.86
   mobs:
     # Ajusta o spawn sem remover entidades já existentes.
     pressured-cap-scale: 0.75
@@ -27,8 +33,11 @@ performance:
     pressured-interval-scale: 1.5
     critical-interval-scale: 2.5
   network:
-    high-ping-ms: 180
-    recovery-ping-ms: 130
+    adaptive-ping:
+      enabled: true
+    # Começa a adaptar cedo e restaura as distâncias com histerese.
+    high-ping-ms: 150
+    recovery-ping-ms: 105
     high-ping-view-distance: 6
     high-ping-simulation-distance: 4
 
