@@ -94,7 +94,7 @@ final class ServerSystems implements Listener {
     }
 
     void execute(CommandSender sender, String command, String[] args) {
-        plugin.commandCount++;
+        if (sender instanceof Player) plugin.commandCount++;
         if (!staff(sender)) {
             sendStyled(sender, "§cConclua a autenticação e o 2FA para usar este comando.");
             return;
