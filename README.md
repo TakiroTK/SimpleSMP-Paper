@@ -1,6 +1,6 @@
 # SimpleSMP Paper 1.2.0-1
 
-Port Paper do SimpleSMP, alinhado visualmente ao **SimpleSMP-PumpkinMC** e mantendo os sistemas nativos desta implementação.
+Implementação Paper do SimpleSMP com identidade visual, tipografia, autenticação e renderização próprias. Cada sistema possui apresentação nativa integrada ao universo SimpleSMP.
 
 ## Requisitos e compilação
 
@@ -28,49 +28,36 @@ O JAR é gerado em `target/simplesmp-paper-1.2.0-1.jar`.
 - Renderizadores independentes para login, TAB, HUD/actionbar e menus.
 - Efeitos 3D nativos de baixa frequência, sem entidades persistentes.
 
-## Identidade visual PumpkinMC
+## Identidade visual SimpleSMP
 
-O Paper usa o mesmo conjunto visual do repositório PumpkinMC, implementado com componentes nativos do Minecraft/Paper:
+A identidade é construída diretamente no Paper, com paletas RGB originais, gradientes próprios, componentes de interface e tipografia Unicode. O mesmo sistema alimenta login, TAB, HUD, mensagens, menus, comandos, eventos e avisos de segurança.
 
 ### Temas RGB
 
-- **Obsidian Royal** — escarlate, roxo arcano, ouro real e moldura escura.
-- **Scarlet Eclipse** — escarlate intenso, vinho profundo e ouro luminoso.
-- **Gilded Shadow** — ouro real, escarlate e sombra bronze.
-- **Amethyst Blood** — ametista, rubi e ouro pálido.
-- **Crimson Ash** — carmesim, violeta vulcânico e ouro quente.
+- **Obsidian** — rubi profundo, escarlate vivo e ouro antigo.
+- **Scarlet** — vermelho de guerra, vinho escuro e cobre luminoso.
+- **Gold** — bronze real, ouro claro e sombras quentes.
+- **Amethyst** — violeta mineral, lilás elétrico e prata rosada.
+- **Ash** — cinza vulcânico, carmesim e bronze envelhecido.
 
-Os gradientes usam as mesmas cores RGB e o mesmo movimento de destaque do PumpkinMC. O tema automático reage à dimensão, clima e ciclo dia/noite; também é possível selecionar um tema manualmente.
+O modo automático adapta a apresentação à dimensão, ao clima e ao ciclo do mundo. Temas personalizados podem ser declarados no arquivo de configuração.
 
 ### Tipografia Unicode
 
-As quatro famílias do PumpkinMC estão disponíveis sem arquivos externos:
+- `smallcaps` — títulos compactos.
+- `serif` — serifada de destaque.
+- `runic` — caracteres rúnicos.
+- `clean` — leitura limpa.
+- `bold`, `italic`, `double` e `mono` — famílias adicionais.
 
-- `smallcaps` — SmallCaps (padrão).
-- `serif` — SerifBold.
-- `runic` — Runic.
-- `clean` — Clean.
+A fonte ativa também é aplicada ao Gate de autenticação, incluindo cabeçalho, instruções, actionbar e títulos. Não são instaladas fontes no cliente.
 
-Comandos: `/font auto`, `/font smallcaps`, `/font serif`, `/font runic` e `/font clean`. Os nomes antigos do Paper continuam aceitos como aliases compatíveis.
+### Sistemas visuais próprios
 
-### Configuração
-
-Edite `plugins/SimpleSMP/config.yml`:
-
-```yaml
-visual:
-  custom:
-    primary: "&4"
-    accent: "&c"
-    highlight: "&6"
-    text: "&f"
-    muted: "&8"
-  themes: {}
-  icons:
-    enabled: true
-```
-
-Os cinco temas oficiais são internos. Paletas adicionais podem ser declaradas em `visual.themes`; use `/theme <id>` para selecioná-las ou `/theme auto` para voltar ao modo automático.
+- **SimpleSMP Gate** — tela de login com paleta ativa, tipografia selecionada e estado de autenticação.
+- **Skin Atelier** — gerenciamento de aparências oficiais com identidade SimpleSMP.
+- **SimpleSMP Frontier** — preparação de chunks com progresso retomável e controle adaptativo.
+- **TAB, HUD e menus** — componentes integrados à paleta e aos estilos globais.
 
 ## Sem texturas ou resource packs
 
@@ -82,7 +69,12 @@ Cada destino usa `Nome|host|porta`. As sondagens são executadas fora da thread 
 
 ## Segurança e dados
 
-O AutoLogin compara o endereço IP recebido pelo Paper. Em redes com Velocity, configure modern forwarding e o segredo corretamente. O SimpleSMP não grava IP em texto puro.
+- Senhas e PINs são armazenados como hashes PBKDF2-HMAC-SHA256 com salt individual.
+- Contas OP e staff exigem senha e 2FA; não podem usar AutoLogin.
+- PIN e código de recuperação possuem bloqueio por tentativas; códigos de recuperação são de uso único.
+- A troca de senha revoga a sessão lembrada do AutoLogin.
+- O AutoLogin compara HMAC do endereço IP recebido pelo Paper; o IP não é salvo em texto puro.
+- Em redes com Velocity, configure modern forwarding e o segredo corretamente.
 
 Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Faça backup antes de atualizar.
 
