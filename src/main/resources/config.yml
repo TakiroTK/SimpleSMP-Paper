@@ -18,14 +18,6 @@ items:
     mace: 1
   banned: []
 
-network:
-  fastping:
-    enabled: true
-    timeout-ms: 1000
-    interval-seconds: 60
-    # Formato: Nome|host|porta. Configure apenas servidores sob sua administração.
-    targets: []
-
 performance:
   adaptive:
     enabled: true
@@ -38,24 +30,17 @@ performance:
       enabled: true
       # Raio máximo em chunks a partir do centro da borda de cada mundo.
       radius-chunks: 64
-      minimum-tps: 19.0
-      maximum-memory-ratio: 0.86
+      minimum-tps: 19.3
+      maximum-memory-ratio: 0.82
       skip-player-radius-chunks: 8
-      online-interval-ms: 1500
+      online-interval-ms: 5000
   mobs:
     # Ajusta o spawn sem remover entidades já existentes.
     pressured-cap-scale: 0.75
     critical-cap-scale: 0.50
     pressured-interval-scale: 1.5
     critical-interval-scale: 2.5
-  network:
-    adaptive-ping:
-      enabled: true
-    # Começa a adaptar cedo e restaura as distâncias com histerese.
-    high-ping-ms: 150
-    recovery-ping-ms: 105
-    high-ping-view-distance: 6
-    high-ping-simulation-distance: 4
+
 
 # Identidade visual nativa, portada do SimpleSMP-PumpkinMC.
 # Não usa resource pack, textura, download externo ou fonte bitmap.

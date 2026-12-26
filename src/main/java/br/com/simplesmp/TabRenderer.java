@@ -50,10 +50,10 @@ final class TabRenderer {
                 + tag + staff + c.text() + nick;
         }
 
-        // Avoid sending player-info updates when the rendered name did not change.
-        var nextName = fonts.component(playerName);
-        if (!nextName.equals(player.playerListName())) {
-            player.playerListName(nextName);
+        // Never recreate the player-info entry after vanish has unlisted it.
+        if (!plugin.profile(player).vanished) {
+            var nextName = fonts.component(playerName);
+            if (!nextName.equals(player.playerListName())) player.playerListName(nextName);
         }
 
         var c = themes.palette();

@@ -8,10 +8,6 @@ import java.util.Map;
 
 /** Immutable configuration snapshot; Bukkit config is read once on the server thread. */
 final class ConfigCache {
-    final boolean fastPingEnabled;
-    final int fastPingTimeoutMs;
-    final long fastPingIntervalSeconds;
-    final List<String> fastPingTargets;
     final boolean adaptivePerformance;
     final long manualHudRefreshMs;
     final int minimumViewDistance, minimumSimulationDistance;
@@ -23,10 +19,6 @@ final class ConfigCache {
 
     ConfigCache(SimpleSmp plugin) {
         var config = plugin.getConfig();
-        fastPingEnabled = config.getBoolean("network.fastping.enabled", true);
-        fastPingTimeoutMs = Math.max(200, Math.min(5_000, config.getInt("network.fastping.timeout-ms", 1_000)));
-        fastPingIntervalSeconds = Math.max(30L, config.getLong("network.fastping.interval-seconds", 60L));
-        fastPingTargets = List.copyOf(config.getStringList("network.fastping.targets"));
         adaptivePerformance = config.getBoolean("performance.adaptive.enabled", true);
         manualHudRefreshMs = Math.max(500L, Math.min(1_000L, config.getLong("performance.hud-refresh-ms", 500L)));
         minimumViewDistance = Math.max(2, Math.min(16, config.getInt("performance.chunks.minimum-view-distance", 5)));

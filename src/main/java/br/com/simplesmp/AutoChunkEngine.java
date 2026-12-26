@@ -49,8 +49,8 @@ final class AutoChunkEngine implements Listener {
     void start() {
         plugin.getConfig().addDefault("performance.chunks.auto-pregen.enabled", true);
         plugin.getConfig().addDefault("performance.chunks.auto-pregen.radius-chunks", 64);
-        plugin.getConfig().addDefault("performance.chunks.auto-pregen.minimum-tps", 19.0);
-        plugin.getConfig().addDefault("performance.chunks.auto-pregen.maximum-memory-ratio", 0.86);
+        plugin.getConfig().addDefault("performance.chunks.auto-pregen.minimum-tps", 19.3);
+        plugin.getConfig().addDefault("performance.chunks.auto-pregen.maximum-memory-ratio", 0.82);
         plugin.getConfig().addDefault("performance.chunks.auto-pregen.skip-player-radius-chunks", 8);
         plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
@@ -80,17 +80,17 @@ final class AutoChunkEngine implements Listener {
         double memoryRatio = runtime.maxMemory() <= 0 ? 0.0 : (double) used / runtime.maxMemory();
         double minimumTps = plugin.getConfig().getDouble("performance.chunks.auto-pregen.minimum-tps", 19.0);
         boolean playersOnline = !Bukkit.getOnlinePlayers().isEmpty();
-        if (playersOnline) minimumTps = Math.max(minimumTps, 18.5);
+        if (playersOnline) minimumTps = Math.max(minimumTps, 19.0);
         if (playersOnline && System.currentTimeMillis() < nextOnlineChunkAt) return;
         var osBean = ManagementFactory.getOperatingSystemMXBean();
         if (osBean instanceof com.sun.management.OperatingSystemMXBean extended) {
             double cpu = extended.getCpuLoad();
-            if (Double.isFinite(cpu) && cpu >= (playersOnline ? 0.78 : 0.88)) return;
+            if (Double.isFinite(cpu) && cpu >= (playersOnline ? 0.68 : 0.82)) return;
         }
         if (plugin.performanceProfile != null
                 && (plugin.performanceProfile.equals("protected") || plugin.performanceProfile.equals("emergency"))) return;
         if (tps < minimumTps
-                || memoryRatio > plugin.getConfig().getDouble("performance.chunks.auto-pregen.maximum-memory-ratio", 0.86)) return;
+                || memoryRatio > Math.min(plugin.getConfig().getDouble("performance.chunks.auto-pregen.maximum-memory-ratio", 0.82), playersOnline ? 0.82 : 0.88)) return;
 
         for (World world : Bukkit.getWorlds()) {
             worlds.computeIfAbsent(world.getUID(), ignored -> loadProgress(world));
@@ -169,8 +169,8 @@ final class AutoChunkEngine implements Listener {
     private void launch(World world, WorldProgress state, int x, int z, int index, boolean deferred) {
         inFlight = true;
         if (!Bukkit.getOnlinePlayers().isEmpty())
-            nextOnlineChunkAt = System.currentTimeMillis() + Math.max(500L,
-                    plugin.getConfig().getLong("performance.chunks.auto-pregen.online-interval-ms", 1_500L));
+            nextOnlineChunkAt = System.currentTimeMillis() + Math.max(5_000L,
+                    plugin.getConfig().getLong("performance.chunks.auto-pregen.online-interval-ms", 5_000L));
         state.inFlightIndex = index;
         state.inFlightDeferred = deferred;
         world.getChunkAtAsync(x, z, true).whenComplete((chunk, failure) -> {

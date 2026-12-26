@@ -13,7 +13,6 @@ import org.bukkit.Sound;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -28,7 +27,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-final class CommandRouter implements CommandExecutor, TabCompleter {
+final class CommandRouter implements CommandExecutor {
     private final SimpleSmp plugin;
 
     CommandRouter(SimpleSmp plugin) { this.plugin = plugin; }
@@ -106,9 +105,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "afk" -> toggleAfk(sender, args);
                 case "bounty" -> plugin.openBountyMenu(authed(sender));
                 case "ping" -> ping(sender, args);
-                case "fastping" -> fastPing(sender);
                 case "resources" -> { verifiedStaff(sender); sendStyled(sender, "§6[SimpleSMP Recursos] §f" + plugin.resourceStatus()); }
-                case "fastpingstatus" -> { verifiedStaff(sender); sendStyled(sender, "§6FastPing 24h: §f" + (plugin.fastPingBestTarget.isEmpty() ? "sem destino disponível" : plugin.fastPingBestTarget + " • " + plugin.fastPingBestMs + "ms") + " §7(última verificação: " + (plugin.fastPingLastCheck == 0 ? "aguardando" : new java.util.Date(plugin.fastPingLastCheck)) + ")"); }
                 case "coords" -> coords(sender);
                 case "stats" -> stats(sender, args);
                 case "report" -> report(sender, args);
@@ -923,56 +920,6 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
     }
 
 
-    private void fastPing(CommandSender sender) {
-        verifiedStaff(sender);
-        if (plugin.configCache == null || !plugin.configCache.fastPingEnabled)
-            throw new UserError("FastPing está desativado em config.yml.");
-        List<String> targets = plugin.configCache.fastPingTargets;
-        if (targets.isEmpty()) {
-            sendStyled(sender, "§eFastPing: configure destinos em config.yml (network.fastping.targets).");
-            sendStyled(sender, "§7O teste mede latência TCP do host do servidor; não altera nem redireciona conexões de jogadores.");
-            return;
-        }
-        int timeout = plugin.configCache.fastPingTimeoutMs;
-        sendStyled(sender, "§6FastPing: testando " + targets.size() + " destino(s) em segundo plano...");
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            List<String> results = new ArrayList<>();
-            long best = Long.MAX_VALUE;
-            String bestName = null;
-            for (String entry : targets) {
-                String[] parts = entry.split("\\|", 3);
-                if (parts.length != 3) {
-                    results.add("§cEntrada inválida: " + entry);
-                    continue;
-                }
-                String name = parts[0].trim();
-                String host = parts[1].trim();
-                try {
-                    int port = Integer.parseInt(parts[2].trim());
-                    if (host.isEmpty() || port < 1 || port > 65535) throw new IllegalArgumentException("host/porta inválidos");
-                    long start = System.nanoTime();
-                    try (java.net.Socket socket = new java.net.Socket()) {
-                        socket.connect(new java.net.InetSocketAddress(host, port), timeout);
-                    }
-                    long ms = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
-                    results.add("§a" + name + "§7: §f" + ms + " ms");
-                    if (ms < best) { best = ms; bestName = name; }
-                } catch (Exception ex) {
-                    results.add("§c" + name + "§7: indisponível/timeout");
-                }
-            }
-            final String recommendation = bestName;
-            final long latency = best;
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (sender instanceof Player player && !player.isOnline()) return;
-                results.forEach(sender::sendMessage);
-                if (recommendation != null)
-                    sendStyled(sender, "§6Menor latência observada pelo servidor: §a" + recommendation + " §7(" + latency + " ms).");
-                sendStyled(sender, "§7Resultado é diagnóstico TCP do servidor, não ping real do cliente nem troca automática de backend.");
-            });
-        });
-    }
-
     private void coords(CommandSender sender) {
         Player p = authed(sender);
         Location loc = p.getLocation();
@@ -1116,8 +1063,9 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         verifiedStaff(sender);
         need(args, 2, "/setrank <jogador> <rank>");
         OfflinePlayer target = Bukkit.getOfflinePlayer(args[0]);
+        String requestedRank = String.join(" ", Arrays.copyOfRange(args, 1, args.length)).trim().replaceAll("\\s+", " ");
         int index = -1;
-        for (int i = 0; i < SimpleSmp.RANKS.length; i++) if (SimpleSmp.RANKS[i].equalsIgnoreCase(args[1])) { index = i; break; }
+        for (int i = 0; i < SimpleSmp.RANKS.length; i++) if (SimpleSmp.RANKS[i].equalsIgnoreCase(requestedRank)) { index = i; break; }
         if (index < 0) throw new UserError("Rank inválido. Use: " + String.join(", ", SimpleSmp.RANKS));
         PlayerProfile pr = plugin.profile(target.getUniqueId());
         pr.rank = SimpleSmp.RANKS[index];
@@ -1682,95 +1630,6 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player p = Bukkit.getPlayerExact(name);
         if (p == null) throw new UserError("Jogador offline ou não encontrado.");
         return p;
-    }
-
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        String name = command.getName().toLowerCase(Locale.ROOT);
-        List<String> players = Bukkit.getOnlinePlayers().stream().map(Player::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
-        List<String> candidates = switch (name) {
-            case "evento" -> args.length <= 1
-                    ? List.of("status", "entrar", "setlocal", "iniciar", "parar", "avancar", "eclipse", "lua", "guerra", "mineracao", "colheita", "torneio")
-                    : args[0].equalsIgnoreCase("iniciar") ? List.of("eclipse", "lua", "guerra", "mineracao", "colheita", "torneio") : List.of();
-            case "clan" -> args.length <= 1
-                    ? List.of("criar", "convidar", "aceitar", "sair", "desfazer", "expulsar", "promover", "setbase", "base", "top", "banco", "aliado", "guerra")
-                    : Set.of("convidar", "expulsar", "promover").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2
-                        ? players : args[0].equalsIgnoreCase("banco") && args.length == 2 ? List.of("depositar", "sacar") : List.of();
-            case "kit" -> List.of("inicial", "combate", "minerador", "fazendeiro");
-            case "theme", "themes" -> {
-                List<String> themes = new ArrayList<>(List.of("auto", "obsidian", "scarlet", "gold", "amethyst", "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice", "custom"));
-                if (plugin.configCache != null) themes.addAll(plugin.configCache.customThemes.keySet());
-                yield themes;
-            }
-            case "font" -> List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono");
-            case "afk" -> List.of("on", "off", "toggle", "status");
-            case "anticheat" -> List.of("status");
-            case "gm" -> args.length <= 1 ? List.of("survival", "creative", "adventure", "spectator")
-                    : new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList());
-            case "opbypass" -> List.of("on", "off", "status");
-            case "bounty" -> List.of();
-            case "enchant" -> args.length <= 1 ? Registry.ENCHANTMENT.stream().map(value -> value.getKey().getKey()).toList()
-                    : args.length == 2 ? List.of("1", "5", "10", "20", "50", "100", "255", "1000", "5000", "10000", "32767") : players;
-            case "nightvision" -> args.length <= 1 ? List.of("on", "off", "toggle")
-                    : Set.of("on", "off", "toggle").contains(args[0].toLowerCase(Locale.ROOT))
-                        ? players : List.of("on", "off", "toggle");
-            case "log" -> args.length <= 1 ? List.of("all", "commands", "security", "chat") : List.of("1", "2", "3", "4", "5", "10");
-            case "skin" -> args.length <= 1 ? List.of("help", "set", "reset", "update", "info")
-                    : args[0].equalsIgnoreCase("set") && args.length == 3 ? players
-                    : Set.of("reset", "update", "info").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2 ? players
-                    : args[0].equalsIgnoreCase("set") && args.length == 2 ? players : List.of();
-            case "mc" -> {
-                if (args.length == 0) yield nativeRoots("", sender);
-                if (args[0].equalsIgnoreCase("list")) yield args.length <= 1
-                        ? List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10") : List.of();
-                if (args.length == 1 && !args[0].isEmpty()
-                        && Bukkit.getCommandMap().getCommand("minecraft:" + args[0]) == null) yield nativeRoots(args[0], sender);
-                if (args.length == 1) yield nativeTabComplete(sender, args[0], new String[]{""});
-                yield nativeTabComplete(sender, args[0], Arrays.copyOfRange(args, 1, args.length));
-            }
-            case "give", "effect", "clear", "kill", "time", "weather", "gamerule", "summon", "fill", "clone", "setblock", "locate", "particle", "playsound", "title", "tellraw", "advancement", "attribute", "bossbar", "damage", "item", "loot", "scoreboard", "team", "worldborder", "experience", "forceload", "recipe", "ride", "spreadplayers", "spectate", "spawnpoint", "setworldspawn", "difficulty", "seed", "list", "whitelist", "trigger", "execute", "function", "datapack", "stopsound", "random", "place", "schedule", "return", "debug", "perf", "jfr", "setidletimeout", "say", "me", "teammsg", "op", "deop", "ban-ip", "pardon-ip", "save-all", "reload", "stop", "tick", "transfer", "rotate", "test" -> nativeTabComplete(sender, name, args);
-            case "gmc", "gms", "gma", "gmsp", "gm0", "gm1", "gm2", "gm3" -> args.length <= 1
-                    ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList()) : List.of();
-            case "totemlimit" -> args.length <= 1
-                    ? List.of("help", "on", "off", "status", "set", "player", "clear", "bypass")
-                    : switch (args[0].toLowerCase(Locale.ROOT)) {
-                        case "player" -> args.length == 2 ? players : List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
-                        case "clear" -> players;
-                        case "set" -> List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
-                        case "bypass" -> List.of("on", "off", "status");
-                        default -> List.of("help", "on", "off", "status", "set", "player", "clear", "bypass");
-                    };
-            case "macelimit" -> args.length <= 1 ? List.of("help", "on", "off", "status", "set")
-                    : args[0].equalsIgnoreCase("set") ? List.of("0", "1", "2", "3", "4", "5", "10", "20", "50") : List.of();
-            case "itemlimit" -> args.length <= 1 ? List.of("totem", "mace")
-                    : List.of("0", "1", "2", "3", "4", "5", "8", "16", "32", "64");
-            case "itemban" -> args.length <= 1 ? List.of("help", "add", "remove", "list")
-                    : (args[0].equalsIgnoreCase("add") || args[0].equalsIgnoreCase("remove"))
-                        ? Arrays.stream(Material.values()).filter(m -> !m.isAir()).map(Material::name).toList() : List.of();
-            case "opguard" -> args.length <= 1 ? List.of("trust", "untrust") : players;
-            case "autologin" -> args.length <= 1 ? List.of("on", "off", "status") : List.of();
-            case "eco" -> args.length <= 1 ? List.of("give", "take", "set") : args.length == 2 ? players : List.of();
-            case "setrank" -> args.length == 1 ? players : List.of("Viajante", "Iniciado", "Escarlate", "Arcano", "Soberano", "Imortal", "Coroa Real");
-            case "tp" -> args.length <= 1
-                    ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList())
-                    : nativeTabComplete(sender, "teleport", args);
-            case "tphere", "heal", "feed", "freeze", "unfreeze", "kick", "ban", "unban", "mute", "unmute", "invsee", "endersee", "whois", "stats", "nick", "tag" ->
-                    args.length <= 1 ? new ArrayList<>(java.util.stream.Stream.concat(players.stream(), java.util.stream.Stream.of("@a", "@p", "@s")).toList()) : List.of();
-            case "msg", "reply", "tpa", "tpahere", "pay" -> args.length <= 1 ? players : List.of();
-            case "warp", "delwarp" -> new ArrayList<>(plugin.warps.keySet());
-            case "home", "delhome" -> sender instanceof Player p ? new ArrayList<>(plugin.profile(p).homes.keySet()) : List.of();
-            default -> List.of();
-        };
-        if (!command.testPermissionSilent(sender)) return List.of();
-        if (sender instanceof Player player && !plugin.isAuthed(player)
-                && !Set.of("register", "login", "2fa", "changepass", "autologin", "logout").contains(name)) {
-            return List.of();
-        }
-        if (candidates.isEmpty()) candidates = contextualFallback(sender, name, args, players);
-        String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
-        return candidates.stream().filter(java.util.Objects::nonNull)
-                .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(prefix))
-                .distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 
     private static final class UserError extends RuntimeException {

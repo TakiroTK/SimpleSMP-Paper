@@ -53,8 +53,8 @@ import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.EquipmentSlot;
@@ -207,20 +207,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     long nextHudRefresh;
     long nextAdaptiveCheck;
     long nextTransientCleanup;
-    volatile String fastPingBestTarget = "";
-    volatile long fastPingBestMs = -1L;
-    volatile long fastPingLastCheck;
     long hudRefreshIntervalMs = 2_000L;
     String performanceProfile = "balanced";
     double performanceCpuLoad = -1.0;
     double performanceMemoryRatio;
     final Map<UUID, WorldPerformanceBaseline> performanceWorldDefaults = new HashMap<>();
-    final Map<UUID, PlayerDistanceBaseline> performancePlayerDefaults = new HashMap<>();
-    final Set<UUID> highLatencyPlayers = new HashSet<>();
-    final Map<UUID, Double> smoothedPlayerPing = new HashMap<>();
-    final Map<UUID, Integer> highLatencyTier = new HashMap<>();
-    final Map<UUID, Long> highPingHudRefreshAt = new HashMap<>();
-    final Map<UUID, Long> pendingKnockbackCompensation = new HashMap<>();
     final Map<UUID, Long> lastActivityAt = new HashMap<>();
     final Map<String, Long> pvpRewardCooldowns = new HashMap<>();
     final Map<UUID, BountyContract> bounties = new HashMap<>();
@@ -263,10 +254,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         migrateProgressionConfig();
         configCache = new ConfigCache(this);
         captureAdaptiveDefaults();
-        startFastPingMonitor();
         updateAutomaticAppearance();
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
-        hudTicker = Bukkit.getScheduler().runTaskTimer(this, this::refreshHudFrame, 5L, 5L);
+        hudTicker = Bukkit.getScheduler().runTaskTimer(this, this::refreshHudFrame, 10L, 10L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
     }
 
@@ -598,7 +588,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 + (player.hasPermission("simplesmp.staff") ? "§6" : "§f") + stylize(displayNick(player), font);
     }
     void refreshPlayerListName(Player player) {
-        if (profile(player).vanished) { player.playerListName(visuals.component("")); return; }
+        // playerListName sends a player-info update; never send it for a vanished player,
+        // because it can re-add the player (and its ping icon) after unlistPlayer().
+        if (profile(player).vanished) return;
         if (!isAuthed(player)) { player.playerListName(visuals.component(" ")); return; }
         player.playerListName(visuals.component(tabName(player)));
     }
@@ -684,13 +676,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (now < nextHudRefresh) return;
         nextHudRefresh = now + interval;
         for (Player player : Bukkit.getOnlinePlayers()) {
-            UUID id = player.getUniqueId();
-            int tier = highLatencyTier.getOrDefault(id, 0);
-            if (tier >= 2) {
-                long next = highPingHudRefreshAt.getOrDefault(id, 0L);
-                if (now < next) continue;
-                highPingHudRefreshAt.put(id, now + (tier >= 3 ? 1_500L : 1_000L));
-            }
             if (!isAuthed(player)) visuals.renderLogin(player);
             else renderHud(player);
         }
@@ -723,6 +708,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 long last = lastActivityAt.getOrDefault(id, now);
                 if (idleMs > 0L && now - last >= idleMs) setAfk(p, true, true);
             }
+            if (rankIndex(profile(p).rank) == RANKS.length - 1) ensureCrownRoyalEffects(p);
             if (!isAuthed(p) && now % 2_000L < 1_000L) visuals.ambient3d(p, now / 50L);
             if (profile(p).vanished) {
                 PotionEffect invisibility = p.getPotionEffect(PotionEffectType.INVISIBILITY);
@@ -748,36 +734,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
-
-    private void startFastPingMonitor() {
-        if (configCache == null || !configCache.fastPingEnabled) return;
-        long period = configCache.fastPingIntervalSeconds;
-        Bukkit.getScheduler().runTaskTimerAsynchronously(this, () -> {
-            List<String> targets = configCache.fastPingTargets;
-            int timeout = configCache.fastPingTimeoutMs;
-            long best = Long.MAX_VALUE;
-            String bestName = "";
-            for (String entry : targets) {
-                String[] parts = entry.split("\\|", 3);
-                if (parts.length != 3) continue;
-                try {
-                    String name = parts[0].trim();
-                    String host = parts[1].trim();
-                    int port = Integer.parseInt(parts[2].trim());
-                    if (host.isEmpty() || port < 1 || port > 65535) continue;
-                    long start = System.nanoTime();
-                    try (java.net.Socket socket = new java.net.Socket()) {
-                        socket.connect(new java.net.InetSocketAddress(host, port), timeout);
-                    }
-                    long ms = Math.max(0L, (System.nanoTime() - start) / 1_000_000L);
-                    if (ms < best) { best = ms; bestName = name; }
-                } catch (Exception ignored) { }
-            }
-            fastPingBestMs = best == Long.MAX_VALUE ? -1L : best;
-            fastPingBestTarget = bestName;
-            fastPingLastCheck = System.currentTimeMillis();
-        }, 20L, period * 20L);
-    }
 
     private void captureWorldBaseline(World world) {
         EnumMap<SpawnCategory, Integer> limits = new EnumMap<>(SpawnCategory.class);
@@ -806,18 +762,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             base.spawnLimits.forEach(world::setSpawnLimit);
             base.spawnIntervals.forEach((category, ticks) -> world.setTicksPerSpawns(category, (int) Math.min(Integer.MAX_VALUE, ticks)));
         }
-        for (Map.Entry<UUID, PlayerDistanceBaseline> entry : performancePlayerDefaults.entrySet()) {
-            Player player = Bukkit.getPlayer(entry.getKey());
-            if (player == null) continue;
-            PlayerDistanceBaseline base = entry.getValue();
-            if (base.viewDistance >= 2) player.setViewDistance(base.viewDistance);
-            if (base.simulationDistance >= 2) player.setSimulationDistance(base.simulationDistance);
-            if (base.sendViewDistance >= 2) player.setSendViewDistance(base.sendViewDistance);
-        }
-        highLatencyPlayers.clear();
-        highLatencyTier.clear();
-        smoothedPlayerPing.clear();
-        highPingHudRefreshAt.clear();
     }
 
     private void applyWorldPerformance(int pressureLevel) {
@@ -861,79 +805,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
-    private void adaptHighLatencyPlayers() {
-        if (!getConfig().getBoolean("performance.network.adaptive-ping.enabled", true)) {
-            for (Player player : Bukkit.getOnlinePlayers()) {
-                PlayerDistanceBaseline base = performancePlayerDefaults.get(player.getUniqueId());
-                if (base == null) continue;
-                if (base.viewDistance >= 2) player.setViewDistance(base.viewDistance);
-                if (base.simulationDistance >= 2) player.setSimulationDistance(base.simulationDistance);
-                if (base.sendViewDistance >= 2) player.setSendViewDistance(base.sendViewDistance);
-            }
-            highLatencyPlayers.clear();
-            highLatencyTier.clear();
-            smoothedPlayerPing.clear();
-            return;
-        }
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            UUID id = player.getUniqueId();
-            performancePlayerDefaults.computeIfAbsent(id, ignored -> new PlayerDistanceBaseline(
-                    player.getViewDistance(), player.getSimulationDistance(), player.getSendViewDistance()));
-            double sample = Math.max(0, player.getPing());
-            // EWMA suppresses isolated spikes while reacting quickly to sustained congestion.
-            double average = smoothedPlayerPing.merge(id, sample, (previous, current) -> previous * 0.72 + current * 0.28);
-            int previousTier = highLatencyTier.getOrDefault(id, 0);
-            int baseThreshold = Math.max(130, configCache == null ? 150 : configCache.highPingThreshold);
-            int recoveryThreshold = Math.max(90, configCache == null ? 105 : configCache.highPingRecoveryThreshold);
-            int tier;
-            if (previousTier >= 4 && average >= 420) tier = 4;
-            else if (average >= 500) tier = 4;
-            else if (previousTier >= 3 && average >= 310) tier = 3;
-            else if (average >= 360) tier = 3;
-            else if (previousTier >= 2 && average >= 205) tier = 2;
-            else if (average >= 240) tier = 2;
-            else if (previousTier >= 1 && average >= recoveryThreshold) tier = 1;
-            else if (average >= baseThreshold) tier = 1;
-            else tier = 0;
-
-            PlayerDistanceBaseline base = performancePlayerDefaults.get(id);
-            if (tier > 0) {
-                highLatencyPlayers.add(id);
-                highLatencyTier.put(id, tier);
-                int view = switch (tier) {
-                    case 1 -> configCache == null ? 6 : configCache.highPingViewDistance;
-                    case 2 -> 4;
-                    case 3 -> 3;
-                    default -> 2;
-                };
-                int simulation = tier == 1
-                        ? (configCache == null ? 4 : configCache.highPingSimulationDistance)
-                        : tier == 2 ? 3 : 2;
-                if (base.viewDistance >= 2) {
-                    int target = Math.max(2, Math.min(base.viewDistance, view));
-                    if (player.getViewDistance() != target) player.setViewDistance(target);
-                }
-                if (base.simulationDistance >= 2) {
-                    int target = Math.max(2, Math.min(base.simulationDistance, simulation));
-                    if (player.getSimulationDistance() != target) player.setSimulationDistance(target);
-                }
-                if (base.sendViewDistance >= 2) {
-                    int target = Math.max(2, Math.min(base.sendViewDistance, view));
-                    if (player.getSendViewDistance() != target) player.setSendViewDistance(target);
-                }
-            } else if (previousTier > 0) {
-                highLatencyPlayers.remove(id);
-                highLatencyTier.remove(id);
-                highPingHudRefreshAt.remove(id);
-                if (base.viewDistance >= 2) player.setViewDistance(base.viewDistance);
-                if (base.simulationDistance >= 2) player.setSimulationDistance(base.simulationDistance);
-                if (base.sendViewDistance >= 2) player.setSendViewDistance(base.sendViewDistance);
-            }
-        }
-    }
-
     private void updateAdaptivePerformance(long now) {
-        if (configCache != null) adaptHighLatencyPlayers();
         if (configCache == null || !configCache.adaptivePerformance) {
             if (!"manual".equals(performanceProfile)) restoreAdaptiveDefaults();
             performanceProfile = "manual";
@@ -982,45 +854,43 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     void applyVanish(Player p, boolean enabled) {
         profile(p).vanished = enabled;
-        if (enabled) {
-            p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
-        } else {
-            p.removePotionEffect(PotionEffectType.INVISIBILITY);
-            refreshPlayerListName(p);
-        }
-        // Reconcile visibility independently for every viewer/target pair.
+        if (enabled) p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
+        else p.removePotionEffect(PotionEffectType.INVISIBILITY);
+
+        // Remove the entire player-info entry for every viewer, including the
+        // vanished operator's own client, so no latency bars/icon remain visible.
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             for (Player target : Bukkit.getOnlinePlayers()) {
-                if (viewer.equals(target)) continue;
                 if (profile(target).vanished) {
-                    viewer.hidePlayer(this, target);
+                    if (viewer != target) {
+                        viewer.hidePlayer(this, target);
+                        viewer.sendEquipmentChange(target, EquipmentSlot.HAND, null);
+                        viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, null);
+                    }
                     try { viewer.unlistPlayer(target); } catch (IllegalStateException ignored) { }
-                    viewer.sendEquipmentChange(target, EquipmentSlot.HAND, null);
-                    viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, null);
                 } else {
-                    refreshPlayerListName(target);
-                    viewer.showPlayer(this, target);
+                    if (viewer != target) {
+                        viewer.showPlayer(this, target);
+                        viewer.sendEquipmentChange(target, EquipmentSlot.HAND, target.getInventory().getItemInMainHand());
+                        viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, target.getInventory().getItemInOffHand());
+                    }
                     try { viewer.listPlayer(target); } catch (IllegalStateException ignored) { }
-                    viewer.sendEquipmentChange(target, EquipmentSlot.HAND, target.getInventory().getItemInMainHand());
-                    viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, target.getInventory().getItemInOffHand());
                 }
             }
         }
-        // Paper may rebuild player-info entries during list/unlist. Reapply the custom
-        // Adventure component after reconciliation and once more on the next tick.
-        for (Player online : Bukkit.getOnlinePlayers()) refreshPlayerListName(online);
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (!profile(online).vanished) refreshPlayerListName(online);
+            renderHud(online);
+        }
+        // Final unlist after HUD/name refresh, in case a player-info update recreated the row.
         Bukkit.getScheduler().runTaskLater(this, () -> {
             if (!isEnabled()) return;
-            for (Player online : Bukkit.getOnlinePlayers()) {
-                refreshPlayerListName(online);
-                if (profile(online).vanished) {
-                    for (Player viewer : Bukkit.getOnlinePlayers()) {
-                        if (viewer == online) continue;
-                        viewer.hidePlayer(this, online);
-                        try { viewer.unlistPlayer(online); } catch (IllegalStateException ignored) { }
-                    }
+            for (Player target : Bukkit.getOnlinePlayers()) {
+                if (!profile(target).vanished) continue;
+                for (Player viewer : Bukkit.getOnlinePlayers()) {
+                    if (viewer != target) viewer.hidePlayer(this, target);
+                    try { viewer.unlistPlayer(target); } catch (IllegalStateException ignored) { }
                 }
-                renderHud(online);
             }
         }, 1L);
     }
@@ -1050,7 +920,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         lastActivityAt.put(id, System.currentTimeMillis());
         // OPs with an existing account skip password entry, but never the staff 2FA stage.
         if (p.isOp() && pr.passwordHash != null) passwordVerified.add(id);
-        performancePlayerDefaults.put(id, new PlayerDistanceBaseline(p.getViewDistance(), p.getSimulationDistance(), p.getSendViewDistance()));
         loginStarted.put(id, System.currentTimeMillis());
         Location atJoin = p.getLocation().clone();
         lockedLocations.put(id, atJoin);
@@ -1123,12 +992,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         guiTargets.remove(id);
         savedVanish.remove(id);
         antiCheatStates.remove(id);
-        performancePlayerDefaults.remove(id);
-        highLatencyPlayers.remove(id);
-        highLatencyTier.remove(id);
-        smoothedPlayerPing.remove(id);
-        highPingHudRefreshAt.remove(id);
-        pendingKnockbackCompensation.remove(id);
         lastActivityAt.remove(id);
         for (BountyContract bounty : bounties.values()) {
             if (id.equals(bounty.hunter)) bounty.hunter = null;
@@ -1418,31 +1281,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (auditLog != null) auditLog.record("PROGRESSION", killer.getName(),
                 "elite-mob=" + type.name() + ";rubis=" + rubis + ";xp=" + xp);
         saveData();
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void markCombatKnockback(EntityDamageByEntityEvent event) {
-        if (!(event.getEntity() instanceof Player victim) || !(event.getDamager() instanceof Player attacker)) return;
-        if (!isAuthed(victim) || !isAuthed(attacker) || profile(victim).afk || profile(attacker).afk) return;
-        double ping = smoothedPlayerPing.getOrDefault(victim.getUniqueId(), (double) victim.getPing());
-        if (ping >= 160) pendingKnockbackCompensation.put(victim.getUniqueId(), System.currentTimeMillis() + 500L);
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void compensateHighPingKnockback(PlayerVelocityEvent event) {
-        Player player = event.getPlayer();
-        Long expires = pendingKnockbackCompensation.remove(player.getUniqueId());
-        if (expires == null || expires < System.currentTimeMillis() || !isAuthed(player)) return;
-        double ping = Math.max(0.0, smoothedPlayerPing.getOrDefault(player.getUniqueId(), (double) player.getPing()));
-        if (ping < 160 || profile(player).afk) return;
-        // Conservative server-side impulse compensation; it cannot erase physical route latency.
-        double horizontalScale = Math.min(1.18, 1.0 + (ping - 150.0) / 1_800.0);
-        double verticalScale = Math.min(1.08, 1.0 + (ping - 150.0) / 5_000.0);
-        Vector velocity = event.getVelocity().clone();
-        velocity.setX(Math.max(-3.9, Math.min(3.9, velocity.getX() * horizontalScale)));
-        velocity.setZ(Math.max(-3.9, Math.min(3.9, velocity.getZ() * horizontalScale)));
-        velocity.setY(Math.max(-1.5, Math.min(1.5, velocity.getY() * verticalScale)));
-        event.setVelocity(velocity);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -1879,16 +1717,31 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         var maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
         if (maxHealth != null) {
             double desired = 20.0 + RANK_EXTRA_HEALTH[rank];
-            maxHealth.setBaseValue(desired);
+            if (Math.abs(maxHealth.getBaseValue() - desired) > 0.01) maxHealth.setBaseValue(desired);
             if (player.getHealth() > desired) player.setHealth(desired);
         }
-        if (rank == RANKS.length - 1) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, Integer.MAX_VALUE, 1, false, false, true));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, Integer.MAX_VALUE, 1, false, false, true));
-        } else {
+        if (rank == RANKS.length - 1) ensureCrownRoyalEffects(player);
+        else {
             player.removePotionEffect(PotionEffectType.STRENGTH);
             player.removePotionEffect(PotionEffectType.RESISTANCE);
         }
+    }
+
+    private void ensureCrownRoyalEffects(Player player) {
+        PotionEffect strength = player.getPotionEffect(PotionEffectType.STRENGTH);
+        if (strength == null || strength.getAmplifier() < 1 || strength.getDuration() < 40)
+            player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 1_200, 1, false, false, true), true);
+        PotionEffect resistance = player.getPotionEffect(PotionEffectType.RESISTANCE);
+        if (resistance == null || resistance.getAmplifier() < 1 || resistance.getDuration() < 40)
+            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 1_200, 1, false, false, true), true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void restoreRankPerksAfterRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTask(this, () -> {
+            if (player.isOnline()) applyRankPerks(player);
+        });
     }
 
     static int requiredRankForOffer(int index) {
@@ -2427,7 +2280,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private static int rankIndex(String rank) {
-        for (int i = 0; i < RANKS.length; i++) if (RANKS[i].equalsIgnoreCase(rank)) return i;
+        String normalized = rank == null ? "" : rank.trim().replaceAll("\\s+", " ");
+        for (int i = 0; i < RANKS.length; i++) if (RANKS[i].equalsIgnoreCase(normalized)) return i;
         return 0;
     }
 
@@ -2622,7 +2476,6 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
     }
 
-    private record PlayerDistanceBaseline(int viewDistance, int simulationDistance, int sendViewDistance) {}
 
     private static final class AntiCheatState {
         Location sample;
