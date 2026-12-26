@@ -92,7 +92,7 @@ final class AutoChunkEngine {
                 if (!plugin.isEnabled()) return;
                 try {
                     Bukkit.getScheduler().runTask(plugin, () -> complete(world, state, x, z, failure));
-                } catch (IllegalPluginAccessException ignored) {
+                } catch (RuntimeException ignored) {
                     // Server shutdown may race with an asynchronous chunk completion.
                 }
             });
