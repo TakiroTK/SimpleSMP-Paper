@@ -784,28 +784,53 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void adaptHighLatencyPlayers() {
+        if (!getConfig().getBoolean("performance.network.adaptive-ping.enabled", true)) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                PlayerDistanceBaseline base = performancePlayerDefaults.get(player.getUniqueId());
+                if (base == null) continue;
+                if (base.viewDistance >= 2) player.setViewDistance(base.viewDistance);
+                if (base.simulationDistance >= 2) player.setSimulationDistance(base.simulationDistance);
+                if (base.sendViewDistance >= 2) player.setSendViewDistance(base.sendViewDistance);
+            }
+            highLatencyPlayers.clear();
+            highLatencyTier.clear();
+            smoothedPlayerPing.clear();
+            return;
+        }
         for (Player player : Bukkit.getOnlinePlayers()) {
             UUID id = player.getUniqueId();
             performancePlayerDefaults.computeIfAbsent(id, ignored -> new PlayerDistanceBaseline(
                     player.getViewDistance(), player.getSimulationDistance(), player.getSendViewDistance()));
             double sample = Math.max(0, player.getPing());
-            double average = smoothedPlayerPing.merge(id, sample, (previous, current) -> previous * 0.65 + current * 0.35);
+            // EWMA suppresses isolated spikes while reacting quickly to sustained congestion.
+            double average = smoothedPlayerPing.merge(id, sample, (previous, current) -> previous * 0.72 + current * 0.28);
             int previousTier = highLatencyTier.getOrDefault(id, 0);
-            // Three stable tiers avoid reacting to a single ping spike; recovery uses hysteresis.
+            int baseThreshold = Math.max(130, configCache == null ? 150 : configCache.highPingThreshold);
+            int recoveryThreshold = Math.max(90, configCache == null ? 105 : configCache.highPingRecoveryThreshold);
             int tier;
-            if (previousTier >= 3 && average >= 420) tier = 3;
-            else if (average >= 450) tier = 3;
-            else if (previousTier >= 2 && average >= 250) tier = 2;
-            else if (average >= 280) tier = 2;
-            else if (previousTier >= 1 && average >= Math.max(100, configCache.highPingRecoveryThreshold)) tier = 1;
-            else if (average >= configCache.highPingThreshold) tier = 1;
+            if (previousTier >= 4 && average >= 420) tier = 4;
+            else if (average >= 500) tier = 4;
+            else if (previousTier >= 3 && average >= 310) tier = 3;
+            else if (average >= 360) tier = 3;
+            else if (previousTier >= 2 && average >= 205) tier = 2;
+            else if (average >= 240) tier = 2;
+            else if (previousTier >= 1 && average >= recoveryThreshold) tier = 1;
+            else if (average >= baseThreshold) tier = 1;
             else tier = 0;
+
             PlayerDistanceBaseline base = performancePlayerDefaults.get(id);
             if (tier > 0) {
                 highLatencyPlayers.add(id);
                 highLatencyTier.put(id, tier);
-                int view = tier >= 3 ? 3 : tier == 2 ? 4 : configCache.highPingViewDistance;
-                int simulation = tier >= 2 ? 2 : configCache.highPingSimulationDistance;
+                int view = switch (tier) {
+                    case 1 -> configCache == null ? 6 : configCache.highPingViewDistance;
+                    case 2 -> 4;
+                    case 3 -> 3;
+                    default -> 2;
+                };
+                int simulation = tier == 1
+                        ? (configCache == null ? 4 : configCache.highPingSimulationDistance)
+                        : tier == 2 ? 3 : 2;
                 if (base.viewDistance >= 2) {
                     int target = Math.max(2, Math.min(base.viewDistance, view));
                     if (player.getViewDistance() != target) player.setViewDistance(target);
@@ -1218,7 +1243,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void markCombatKnockback(EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof Player victim) || !(event.getDamager() instanceof Player attacker)) return;
         if (!isAuthed(victim) || !isAuthed(attacker) || profile(victim).afk || profile(attacker).afk) return;
-        if (victim.getPing() >= 180) pendingKnockbackCompensation.put(victim.getUniqueId(), System.currentTimeMillis() + 350L);
+        double ping = smoothedPlayerPing.getOrDefault(victim.getUniqueId(), (double) victim.getPing());
+        if (ping >= 160) pendingKnockbackCompensation.put(victim.getUniqueId(), System.currentTimeMillis() + 500L);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -1226,10 +1252,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Player player = event.getPlayer();
         Long expires = pendingKnockbackCompensation.remove(player.getUniqueId());
         if (expires == null || expires < System.currentTimeMillis() || !isAuthed(player)) return;
-        int ping = Math.max(0, player.getPing());
-        if (ping < 180 || profile(player).afk) return;
-        double horizontalScale = Math.min(1.14, 1.0 + (ping - 150) / 2_500.0);
-        double verticalScale = Math.min(1.07, 1.0 + (ping - 150) / 5_000.0);
+        double ping = Math.max(0.0, smoothedPlayerPing.getOrDefault(player.getUniqueId(), (double) player.getPing()));
+        if (ping < 160 || profile(player).afk) return;
+        // Conservative server-side impulse compensation; it cannot erase physical route latency.
+        double horizontalScale = Math.min(1.18, 1.0 + (ping - 150.0) / 1_800.0);
+        double verticalScale = Math.min(1.08, 1.0 + (ping - 150.0) / 5_000.0);
         Vector velocity = event.getVelocity().clone();
         velocity.setX(Math.max(-3.9, Math.min(3.9, velocity.getX() * horizontalScale)));
         velocity.setZ(Math.max(-3.9, Math.min(3.9, velocity.getZ() * horizontalScale)));
