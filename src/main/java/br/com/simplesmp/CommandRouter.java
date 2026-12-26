@@ -460,7 +460,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "theme" -> n == 1 ? combined(List.of("auto", "obsidian", "scarlet", "gold", "amethyst",
                     "ash", "royal", "eclipse", "ocean", "forest", "rose", "midnight", "ice", "custom"),
                     plugin.configCache == null ? List.of() : new ArrayList<>(plugin.configCache.customThemes.keySet())) : List.of();
-            case "themes" -> combined(List.of("obsidian", "scarlet", "gold", "amethyst", "ash", "auto"),\n                    plugin.configCache == null ? List.of() : new ArrayList<>(plugin.configCache.customThemes.keySet()));
+            case "themes" -> combined(List.of("obsidian", "scarlet", "gold", "amethyst", "ash", "auto"),
+                    plugin.configCache == null ? List.of() : new ArrayList<>(plugin.configCache.customThemes.keySet()));
             case "font" -> n == 1 ? List.of("auto", "smallcaps", "serif", "runic", "clean", "bold", "italic", "double", "mono") : List.of();
             case "logo" -> n == 1 ? List.of("simple", "eclipse", "arcane") : List.of();
             case "nick", "tag" -> n == 1 ? List.of("off") : List.of();
