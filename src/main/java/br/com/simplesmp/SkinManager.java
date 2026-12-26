@@ -56,8 +56,8 @@ final class SkinManager {
                     apply(target, args[1], true, true);
                 } else if (args.length == 3) {
                     requireStaff(sender);
-                    Player target = online(args[1]);
-                    apply(target, args[2], true, true);
+                    Player target = online(args[2]);
+                    apply(target, args[1], true, true);
                 } else throw new IllegalArgumentException("Uso: /skin set <nick-da-skin> [jogador]");
             }
             case "reset" -> {
