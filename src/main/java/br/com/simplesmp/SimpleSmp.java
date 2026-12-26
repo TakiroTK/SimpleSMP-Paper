@@ -1766,7 +1766,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         broadcastStyled(prefix() + "§cEvento iniciado: " + eventName + " (" + eventSeconds + "s)");
         if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
         if ("eclipse".equals(preset) || "lua".equals(preset) || "bloodmoon".equals(preset)) {
-            for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(gradientLegacy(eventName, "eclipse"),
+            for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(visuals.component(gradientLegacy(eventName, "eclipse")),
                     visuals.component(stylizeLegacy("§6" + eventPhase + " • " + eventSeconds + "s • " + eventMultiplier + "x XP/Rubis")), 10, 65, 15);
         }
     }
