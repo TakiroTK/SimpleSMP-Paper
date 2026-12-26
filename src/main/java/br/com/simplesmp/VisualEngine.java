@@ -49,7 +49,7 @@ final class VisualEngine {
 
     void renderLogin(Player player) {
         core.run("login", () -> login.render(player),
-            () -> player.sendTitle(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦"), plugin.stylizeLegacy("§eUse /login <senha>"), 0, 40, 0));
+            () -> player.sendTitle("§5✦ SIMPLESMP ✦", "§eUse /login <senha>", 0, 40, 0));
     }
 
     void ambient3d(Player player, long tick) { effects.render(player, tick); }
