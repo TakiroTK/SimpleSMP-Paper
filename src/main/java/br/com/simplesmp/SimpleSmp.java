@@ -40,6 +40,9 @@ import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.event.inventory.InventoryPickupItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -996,6 +999,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         smoothedPlayerPing.remove(id);
         highPingHudRefreshAt.remove(id);
         pendingKnockbackCompensation.remove(id);
+        for (BountyContract bounty : bounties.values()) {
+            if (id.equals(bounty.hunter)) bounty.hunter = null;
+        }
         saveData();
     }
 
@@ -1236,6 +1242,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void blockAfkInventoryDrag(InventoryDragEvent event) {
         if (event.getWhoClicked() instanceof Player player && profile(player).afk) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void blockAfkEntityInteract(PlayerInteractEntityEvent event) {
+        if (profile(event.getPlayer()).afk) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void blockAfkHandSwap(PlayerSwapHandItemsEvent event) {
+        if (profile(event.getPlayer()).afk) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void blockAfkHotbar(PlayerItemHeldEvent event) {
+        if (profile(event.getPlayer()).afk) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
