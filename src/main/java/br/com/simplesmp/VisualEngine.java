@@ -43,7 +43,7 @@ final class VisualEngine {
         core.run("scorebar", () -> scorebar.render(player),
             () -> player.sendActionBar(plugin.stylizeLegacy("SimpleSMP")));
         core.run("tab", () -> tab.render(player),
-            () -> player.sendPlayerListHeaderAndFooter(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦"), plugin.stylizeLegacy("§7SMP • Clãs • Economia")));
+            () -> player.sendPlayerListHeaderAndFooter(component(plugin.stylizeLegacy("§5✦ SIMPLESMP ✦")), component(plugin.stylizeLegacy("§7SMP • Clãs • Economia"))));
     }
 
 
