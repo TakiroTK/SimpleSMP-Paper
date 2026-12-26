@@ -52,6 +52,7 @@ final class ServerSystems implements Listener {
         plugin.getConfig().addDefault("security.operator-bypass.enabled", true);
         plugin.getConfig().addDefault("items.totem.enabled", true);
         plugin.getConfig().addDefault("items.totem.default-limit", 2);
+        plugin.getConfig().addDefault("items.totem.operator-bypass.enabled", true);
         plugin.getConfig().addDefault("items.mace.enabled", true);
         plugin.getConfig().addDefault("items.mace.server-limit", 3);
         plugin.getConfig().addDefault("cleanup.interval-seconds", 600);
@@ -68,7 +69,12 @@ final class ServerSystems implements Listener {
     }
 
     private boolean bypass(Player player) {
-        return plugin.operatorBypass(player);
+        return plugin.operatorBypass(player); // Existing global OP bypass remains for other systems.
+    }
+
+    private boolean totemBypass(Player player) {
+        return player != null && player.isOp()
+                && plugin.getConfig().getBoolean("items.totem.operator-bypass.enabled", true);
     }
 
     private boolean staff(CommandSender sender) {
@@ -126,10 +132,32 @@ final class ServerSystems implements Listener {
             sendStyled(sender, "§c/totemlimit set <n> §8— §fDefinir limite padrão por jogador.");
             sendStyled(sender, "§c/totemlimit player <nick> <n> §8— §fDefinir limite individual.");
             sendStyled(sender, "§c/totemlimit clear <nick> §8— §fRemover limite individual.");
-            sendStyled(sender, "§7OP ignora o limitador. Limites aceitos: 0–64.");
+            sendStyled(sender, "§c/totemlimit bypass on|off|status §8— §fControlar bypass exclusivo de OP.");
+            sendStyled(sender, "§7Bypass de Totem separado do bypass global. Limites: 0–64.");
             return;
         }
         switch (args[1].toLowerCase(Locale.ROOT)) {
+            case "bypass" -> {
+                if (sender instanceof Player player && !player.isOp())
+                    throw new IllegalArgumentException("Somente OP pode alterar o bypass exclusivo do Totem.");
+                if (args.length < 3 || args[2].equalsIgnoreCase("status")) {
+                    sendStyled(sender, "§6Bypass OP do Totem: "
+                            + (plugin.getConfig().getBoolean("items.totem.operator-bypass.enabled", true) ? "§aATIVADO" : "§cDESATIVADO"));
+                    sendStyled(sender, "§7Use /totemlimit bypass on|off.");
+                    return;
+                }
+                boolean enabled = switch (args[2].toLowerCase(Locale.ROOT)) {
+                    case "on", "ligar", "ativar" -> true;
+                    case "off", "desligar", "desativar" -> false;
+                    default -> throw new IllegalArgumentException("Use /totemlimit bypass on|off|status.");
+                };
+                plugin.getConfig().set("items.totem.operator-bypass.enabled", enabled);
+                plugin.saveConfig();
+                sendStyled(sender, "§6Bypass exclusivo do Totem para OP "
+                        + (enabled ? "§aATIVADO" : "§cDESATIVADO") + "§6.");
+                if (plugin.auditLog != null) plugin.auditLog.record("SECURITY", sender.getName(),
+                        "totem-op-bypass=" + (enabled ? "on" : "off"));
+            }
             case "on", "off" -> {
                 boolean enabled = args[1].equalsIgnoreCase("on");
                 plugin.getConfig().set("items.totem.enabled", enabled);
@@ -141,6 +169,7 @@ final class ServerSystems implements Listener {
                 int overrides = section == null ? 0 : section.getKeys(false).size();
                 sendStyled(sender, "§6Totem: " + (plugin.getConfig().getBoolean("items.totem.enabled", true) ? "§aON" : "§cOFF")
                         + " §7• padrão: " + plugin.getConfig().getInt("items.totem.default-limit", 2)
+                        + " §7• bypass OP: " + (plugin.getConfig().getBoolean("items.totem.operator-bypass.enabled", true) ? "§aON" : "§cOFF")
                         + " §7• jogadores com limite individual: " + overrides);
             }
             case "set" -> {
@@ -240,7 +269,7 @@ final class ServerSystems implements Listener {
     }
 
     private void enforceTotems(Player player) {
-        if (bypass(player) || !plugin.getConfig().getBoolean("items.totem.enabled", true)) return;
+        if (totemBypass(player) || !plugin.getConfig().getBoolean("items.totem.enabled", true)) return;
         int excess = count(player, Material.TOTEM_OF_UNDYING) - totemLimit(player);
         if (excess <= 0) return;
         for (int slot = player.getInventory().getSize() - 1; slot >= 0 && excess > 0; slot--) {
@@ -308,32 +337,33 @@ final class ServerSystems implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void pickup(EntityPickupItemEvent event) {
-        if (!(event.getEntity() instanceof Player player) || bypass(player)) return;
+        if (!(event.getEntity() instanceof Player player)) return;
         Material type = event.getItem().getItemStack().getType();
-        if (type == Material.TOTEM_OF_UNDYING && plugin.getConfig().getBoolean("items.totem.enabled", true)
+        if (type == Material.TOTEM_OF_UNDYING && !totemBypass(player)
+                && plugin.getConfig().getBoolean("items.totem.enabled", true)
                 && count(player, type) >= totemLimit(player)) {
             event.setCancelled(true);
             return;
         }
-        if (type == Material.MACE && !mayAcquireMace(player)) {
+        if (type == Material.MACE && !bypass(player) && !mayAcquireMace(player)) {
             event.setCancelled(true);
             sendStyled(player, "§cO limite global de Maces já foi atingido.");
             return;
         }
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (type == Material.MACE) reconcileMace(player);
-            if (type == Material.TOTEM_OF_UNDYING) enforceTotems(player);
+            if (type == Material.MACE && !bypass(player)) reconcileMace(player);
+            if (type == Material.TOTEM_OF_UNDYING && !totemBypass(player)) enforceTotems(player);
         });
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void craft(CraftItemEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player) || bypass(player)) return;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
         ItemStack result = event.getRecipe().getResult();
-        if (result.getType() == Material.MACE && !mayAcquireMace(player)) {
+        if (result.getType() == Material.MACE && !bypass(player) && !mayAcquireMace(player)) {
             event.setCancelled(true);
             sendStyled(player, "§cO limite global de Maces já foi atingido.");
-        } else if (result.getType() == Material.TOTEM_OF_UNDYING
+        } else if (result.getType() == Material.TOTEM_OF_UNDYING && !totemBypass(player)
                 && plugin.getConfig().getBoolean("items.totem.enabled", true)
                 && count(player, result.getType()) + result.getAmount() > totemLimit(player)) {
             event.setCancelled(true);
@@ -343,21 +373,21 @@ final class ServerSystems implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void click(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player) || bypass(player)) return;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!player.isOnline()) return;
-            enforceTotems(player);
-            reconcileMace(player);
+            if (!totemBypass(player)) enforceTotems(player);
+            if (!bypass(player)) reconcileMace(player);
         });
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void drag(InventoryDragEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player) || bypass(player)) return;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!player.isOnline()) return;
-            enforceTotems(player);
-            reconcileMace(player);
+            if (!totemBypass(player)) enforceTotems(player);
+            if (!bypass(player)) reconcileMace(player);
         });
     }
 
