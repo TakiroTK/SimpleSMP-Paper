@@ -983,8 +983,15 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player p = authed(sender);
         PlayerProfile pr = plugin.profile(p);
         int i = rankIndex(pr.rank);
-        if (i == SimpleSmp.RANKS.length - 1) sendStyled(sender, "§6Rank " + pr.rank + " • nível máximo • " + pr.xp + " XP");
-        else sendStyled(sender, "§6" + pr.rank + " → " + SimpleSmp.RANKS[i + 1] + " • " + pr.xp + "/" + SimpleSmp.RANK_XP[i + 1] + " XP • $" + SimpleSmp.RANK_COST[i + 1]);
+        if (i == SimpleSmp.RANKS.length - 1) {
+            sendStyled(sender, "§6♛ " + pr.rank + " • RANK MÁXIMO • " + pr.xp + " XP");
+            sendStyled(sender, "§cBônus: 40 HP (2 barras), Força II e Resistência II.");
+        } else {
+            sendStyled(sender, "§6♛ " + pr.rank + " → " + SimpleSmp.RANKS[i + 1]);
+            sendStyled(sender, "§bXP: " + pr.xp + "/" + SimpleSmp.RANK_XP[i + 1] + " • §eCusto: " + SimpleSmp.RANK_COST[i + 1] + " Rubis");
+            sendStyled(sender, "§7Use /rankup para evoluir. A evolução não é automática.");
+        }
+        sendStyled(sender, "§aVida extra do rank atual: +" + (int) SimpleSmp.RANK_EXTRA_HEALTH[i] + " HP • Multiplicador de venda: " + SimpleSmp.RANK_MULTIPLIER[i] + "x");
     }
 
     private void setRank(CommandSender sender, String[] args) {
@@ -998,7 +1005,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         pr.rank = SimpleSmp.RANKS[index];
         plugin.saveData();
         Player onlineTarget = Bukkit.getPlayer(target.getUniqueId());
-        if (onlineTarget != null) plugin.refreshPlayerListName(onlineTarget);
+        if (onlineTarget != null) { plugin.applyRankPerks(onlineTarget); plugin.refreshPlayerListName(onlineTarget); }
         sendStyled(sender, "§a" + args[0] + " → " + pr.rank);
     }
 
@@ -1217,11 +1224,13 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             sendStyled(p, "§cSaldo insuficiente: $" + pr.balance + "/$" + SimpleSmp.RANK_COST[i + 1] + ".");
             return;
         }
+        String previousRank = pr.rank;
         pr.balance -= SimpleSmp.RANK_COST[i + 1];
         pr.rank = SimpleSmp.RANKS[i + 1];
-        pr.xp = Math.max(pr.xp, SimpleSmp.RANK_XP[i + 1]);
+        plugin.applyRankPerks(p);
         plugin.saveData();
-        plugin.broadcastStyled(plugin.prefix() + p.getName() + " evoluiu para " + pr.rank + "!");
+        p.sendTitle("§6§l♛ " + pr.rank, "§eVida e vantagens do rank atualizadas!", 5, 50, 15);
+        plugin.broadcastStyled(plugin.prefix() + p.getName() + " evoluiu de " + previousRank + " para " + pr.rank + "!");
     }
 
 
