@@ -16,14 +16,17 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
 
 /**
  * Conservative, fully automatic chunk pre-generation.
- * It only works while the server is empty and healthy, generates one chunk
- * asynchronously at a time, persists its cursor and stops when all worlds finish.
+ * It runs while players are online, but only pre-generates chunks outside their
+ * configurable safety radius. Work is throttled by TPS and memory pressure.
  */
 final class AutoChunkEngine implements Listener {
     private final SimpleSmp plugin;
@@ -46,6 +49,7 @@ final class AutoChunkEngine implements Listener {
         plugin.getConfig().addDefault("performance.chunks.auto-pregen.radius-chunks", 64);
         plugin.getConfig().addDefault("performance.chunks.auto-pregen.minimum-tps", 19.0);
         plugin.getConfig().addDefault("performance.chunks.auto-pregen.maximum-memory-ratio", 0.86);
+        plugin.getConfig().addDefault("performance.chunks.auto-pregen.skip-player-radius-chunks", 8);
         plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
         if (!plugin.getConfig().getBoolean("performance.chunks.auto-pregen.enabled", true)) return;
@@ -68,12 +72,13 @@ final class AutoChunkEngine implements Listener {
 
     private void pulse() {
         if (task == null || inFlight || !plugin.isEnabled()) return;
-        if (!Bukkit.getOnlinePlayers().isEmpty()) return;
         double tps = Bukkit.getTPS()[0];
         Runtime runtime = Runtime.getRuntime();
         long used = runtime.totalMemory() - runtime.freeMemory();
         double memoryRatio = runtime.maxMemory() <= 0 ? 0.0 : (double) used / runtime.maxMemory();
-        if (tps < plugin.getConfig().getDouble("performance.chunks.auto-pregen.minimum-tps", 19.0)
+        double minimumTps = plugin.getConfig().getDouble("performance.chunks.auto-pregen.minimum-tps", 19.0);
+        if (!Bukkit.getOnlinePlayers().isEmpty()) minimumTps = Math.max(minimumTps, 19.2);
+        if (tps < minimumTps
                 || memoryRatio > plugin.getConfig().getDouble("performance.chunks.auto-pregen.maximum-memory-ratio", 0.86)) return;
 
         for (World world : Bukkit.getWorlds()) {
@@ -105,33 +110,78 @@ final class AutoChunkEngine implements Listener {
                 state.cursor++;
                 continue;
             }
-            inFlight = true;
-            world.getChunkAtAsync(x, z, true).whenComplete((chunk, failure) -> {
-                if (!plugin.isEnabled()) return;
-                try {
-                    Bukkit.getScheduler().runTask(plugin, () -> complete(world, state, x, z, failure));
-                } catch (RuntimeException ignored) {
-                    // Server shutdown may race with an asynchronous chunk completion.
-                }
-            });
+            if (nearOnlinePlayer(world, x, z)) {
+                state.deferred.add(index);
+                state.cursor++;
+                continue;
+            }
+            launch(world, state, x, z, index, false);
             return;
         }
         if (state.cursor < total) { saveProgress(); return; }
-        state.complete = true;
-        saveProgress();
+
+        // Revisit skipped chunks as soon as players move away; one occupied spawn chunk
+        // can never block the rest of the world's pre-generation.
+        for (int index : List.copyOf(state.deferred)) {
+            int x = state.centerX + (index % diameter) - state.radius;
+            int z = state.centerZ + (index / diameter) - state.radius;
+            if (world.isChunkGenerated(x, z)) {
+                state.deferred.remove(index);
+                continue;
+            }
+            if (nearOnlinePlayer(world, x, z)) continue;
+            launch(world, state, x, z, index, true);
+            return;
+        }
+        if (state.deferred.isEmpty()) {
+            state.complete = true;
+            saveProgress();
+        } else {
+            saveProgress();
+        }
     }
 
+    private boolean nearOnlinePlayer(World world, int chunkX, int chunkZ) {
+        int radius = Math.max(2, Math.min(32,
+                plugin.getConfig().getInt("performance.chunks.auto-pregen.skip-player-radius-chunks", 8)));
+        int radiusSquared = radius * radius;
+        for (org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
+            if (player.getWorld() != world) continue;
+            int dx = player.getLocation().getBlockX() >> 4;
+            int dz = player.getLocation().getBlockZ() >> 4;
+            int x = dx - chunkX, z = dz - chunkZ;
+            if (x * x + z * z <= radiusSquared) return true;
+        }
+        return false;
+    }
+
+    private void launch(World world, WorldProgress state, int x, int z, int index, boolean deferred) {
+        inFlight = true;
+        state.inFlightIndex = index;
+        state.inFlightDeferred = deferred;
+        world.getChunkAtAsync(x, z, true).whenComplete((chunk, failure) -> {
+            if (!plugin.isEnabled()) return;
+            try {
+                Bukkit.getScheduler().runTask(plugin, () -> complete(world, state, x, z, failure));
+            } catch (RuntimeException ignored) {
+                // Server shutdown may race with an asynchronous chunk completion.
+            }
+        });
+    }
     private void complete(World world, WorldProgress state, int x, int z, Throwable failure) {
         inFlight = false;
         if (!plugin.isEnabled()) return;
+        int index = state.inFlightIndex;
+        boolean deferred = state.inFlightDeferred;
         if (failure == null) {
-            state.cursor++;
-            if (state.cursor % 16 == 0) saveProgress();
-            // The server is empty while this engine runs; release the generated chunk promptly.
-            world.unloadChunkRequest(x, z);
+            if (deferred) state.deferred.remove(index);
+            else state.cursor++;
+            if ((deferred ? state.deferred.size() : state.cursor) % 16 == 0) saveProgress();
+            if (!nearOnlinePlayer(world, x, z)) world.unloadChunkRequest(x, z);
         } else {
             Throwable cause = failure instanceof CompletionException && failure.getCause() != null
                     ? failure.getCause() : failure;
+            if (deferred) state.deferred.add(index);
             plugin.getLogger().fine("Pré-geração de chunk adiada em " + world.getName()
                     + " [" + x + "," + z + "]: " + cause.getClass().getSimpleName());
         }
@@ -162,7 +212,9 @@ final class AutoChunkEngine implements Listener {
                 && progress.getInt(key + ".radius", -1) == radius;
         int cursor = compatible ? Math.max(0, progress.getInt(key + ".cursor", 0)) : 0;
         boolean complete = compatible && progress.getBoolean(key + ".complete", false);
-        return new WorldProgress(world.getUID(), centerX, centerZ, radius, cursor, complete);
+        WorldProgress state = new WorldProgress(world.getUID(), centerX, centerZ, radius, cursor, complete);
+        if (compatible) state.deferred.addAll(progress.getIntegerList(key + ".deferred"));
+        return state;
     }
 
     private void saveProgress() {
@@ -172,6 +224,7 @@ final class AutoChunkEngine implements Listener {
             progress.set(key + ".center-z", state.centerZ);
             progress.set(key + ".radius", state.radius);
             progress.set(key + ".cursor", state.cursor);
+            progress.set(key + ".deferred", new java.util.ArrayList<>(state.deferred));
             progress.set(key + ".complete", state.complete);
         }
         try {
@@ -194,6 +247,9 @@ final class AutoChunkEngine implements Listener {
         final int centerZ;
         final int radius;
         int cursor;
+        int inFlightIndex;
+        boolean inFlightDeferred;
+        final Set<Integer> deferred = new LinkedHashSet<>();
         boolean complete;
 
         WorldProgress(UUID worldId, int centerX, int centerZ, int radius, int cursor, boolean complete) {
