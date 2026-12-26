@@ -261,6 +261,18 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
     }
 
+    /** Adds recommended Xray defaults to existing installations without overriding administrator choices. */
+    private void configureXrayDefaults() {
+        getConfig().addDefault("anticheat.xray.enabled", true);
+        getConfig().addDefault("anticheat.xray.minimum-stone-blocks", 64);
+        getConfig().addDefault("anticheat.xray.minimum-ores", 10);
+        getConfig().addDefault("anticheat.xray.concealed-ratio", 0.85);
+        getConfig().addDefault("anticheat.xray.alert-cooldown-seconds", 600);
+        getConfig().addDefault("anticheat.xray.window-seconds", 600);
+        getConfig().options().copyDefaults(true);
+        saveConfig();
+    }
+
     /** One-time migration so existing servers receive the rebalance instead of retaining old payout values. */
     private void migrateProgressionConfig() {
         int version = getConfig().getInt("progression.balance-version", 0);

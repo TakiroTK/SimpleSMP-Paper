@@ -1,0 +1,50 @@
+# Paper Anti-Xray — valores aplicados pelo SimpleSMP
+
+O SimpleSMP aplica este bloco em `config/paper-world-defaults.yml`, sem substituir as outras configurações do servidor. É criado um backup antes da primeira alteração. O Paper carrega esta configuração antes dos plugins; por isso, a alteração passa a valer no próximo reinício completo.
+
+```yaml
+anticheat:
+  anti-xray:
+    enabled: true
+    engine-mode: 2
+    max-block-height: 320
+    update-radius: 2
+    lava-obscures: false
+    use-permission: false
+    hidden-blocks:
+      - copper_ore
+      - deepslate_copper_ore
+      - iron_ore
+      - deepslate_iron_ore
+      - gold_ore
+      - deepslate_gold_ore
+      - coal_ore
+      - deepslate_coal_ore
+      - lapis_ore
+      - deepslate_lapis_ore
+      - redstone_ore
+      - deepslate_redstone_ore
+      - diamond_ore
+      - deepslate_diamond_ore
+      - emerald_ore
+      - deepslate_emerald_ore
+      - nether_gold_ore
+      - nether_quartz_ore
+      - ancient_debris
+    replacement-blocks:
+      - stone
+      - deepslate
+      - tuff
+      - andesite
+      - diorite
+      - granite
+      - gravel
+      - netherrack
+      - blackstone
+      - basalt
+      - calcite
+      - smooth_basalt
+      - oak_planks
+```
+
+Referência oficial: https://docs.papermc.io/paper/anti-xray/

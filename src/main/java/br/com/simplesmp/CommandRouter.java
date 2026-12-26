@@ -475,6 +475,8 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "pay" -> n == 1 ? players
                     : n == 2 ? List.of("10", "50", "100", "250", "500", "1000", "5000", "10000") : List.of();
             case "afk" -> n == 1 ? List.of("on", "off", "toggle", "status") : List.of();
+            case "anticheat" -> n == 1 ? List.of("status", "xray")
+                    : n == 2 && sub.equals("xray") ? players : List.of();
             case "log" -> n == 1 ? List.of("security", "command", "chat", "transaction", "report", "economy", "login", "admin")
                     : n == 2 ? List.of("1", "2", "3", "4", "5", "10", "20") : List.of();
             case "slowchat" -> n == 1 ? List.of("0", "1", "2", "3", "5", "10", "15", "30", "60") : List.of();
