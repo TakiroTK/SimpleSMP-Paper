@@ -4,6 +4,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -22,7 +25,7 @@ import java.util.concurrent.CompletionException;
  * It only works while the server is empty and healthy, generates one chunk
  * asynchronously at a time, persists its cursor and stops when all worlds finish.
  */
-final class AutoChunkEngine {
+final class AutoChunkEngine implements Listener {
     private final SimpleSmp plugin;
     private final File progressFile;
     private final YamlConfiguration progress;
@@ -35,6 +38,7 @@ final class AutoChunkEngine {
         this.plugin = plugin;
         this.progressFile = new File(plugin.getDataFolder(), "chunk-prewarm.yml");
         this.progress = YamlConfiguration.loadConfiguration(progressFile);
+        plugin.getServer().getPluginManager().registerEvents(this, plugin);
     }
 
     void start() {
@@ -45,7 +49,21 @@ final class AutoChunkEngine {
         plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
         if (!plugin.getConfig().getBoolean("performance.chunks.auto-pregen.enabled", true)) return;
-        task = Bukkit.getScheduler().runTaskTimer(plugin, this::pulse, 60L, 10L);
+        startRunner();
+    }
+
+    private void startRunner() {
+        if (task == null && plugin.isEnabled())
+            task = Bukkit.getScheduler().runTaskTimer(plugin, this::pulse, 60L, 10L);
+    }
+
+    @EventHandler
+    public void onWorldLoad(WorldLoadEvent event) {
+        World world = event.getWorld();
+        WorldProgress state = loadProgress(world);
+        worlds.put(world.getUID(), state);
+        if (!state.complete && plugin.getConfig().getBoolean("performance.chunks.auto-pregen.enabled", true))
+            startRunner();
     }
 
     private void pulse() {
