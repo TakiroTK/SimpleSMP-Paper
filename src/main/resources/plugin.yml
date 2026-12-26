@@ -6,6 +6,61 @@ description: Suite SimpleSMP portada para Paper
 author: SimpleSMP
 commands:
   simplesmp: {aliases: [ss], description: Informações do SimpleSMP}
+  mc: {aliases: [vanilla, mcv], description: Executar e consultar comandos nativos do Minecraft}
+  gms: {description: Atalho para modo sobrevivência}
+  gmc: {description: Atalho para modo criativo}
+  gma: {description: Atalho para modo aventura}
+  gmsp: {description: Atalho para modo espectador}
+  give: {aliases: [i, itemgive], description: Comando nativo give com a sintaxe completa}
+  effect: {aliases: [eff, potion], description: Comando nativo effect}
+  clear: {aliases: [ci, clearinv], description: Comando nativo clear}
+  kill: {aliases: [matar], description: Comando nativo kill}
+  time: {aliases: [tempo], description: Comando nativo time}
+  weather: {aliases: [clima], description: Comando nativo weather}
+  gamerule: {aliases: [gr], description: Comando nativo gamerule}
+  summon: {aliases: [spawnmob], description: Comando nativo summon}
+  fill: {aliases: [preencher], description: Comando nativo fill}
+  clone: {aliases: [copiarblocos], description: Comando nativo clone}
+  setblock: {aliases: [setbloco], description: Comando nativo setblock}
+  locate: {aliases: [localizar], description: Comando nativo locate}
+  particle: {aliases: [particula], description: Comando nativo particle}
+  playsound: {aliases: [ps], description: Comando nativo playsound}
+  title: {aliases: [titulo], description: Comando nativo title}
+  tellraw: {aliases: [rawmsg], description: Comando nativo tellraw}
+  advancement: {description: Comando nativo advancement}
+  attribute: {description: Comando nativo attribute}
+  bossbar: {description: Comando nativo bossbar}
+  damage: {description: Comando nativo damage}
+  item: {description: Comando nativo item}
+  loot: {description: Comando nativo loot}
+  scoreboard: {aliases: [score], description: Comando nativo scoreboard}
+  team: {description: Comando nativo team}
+  worldborder: {aliases: [wb], description: Comando nativo worldborder}
+  experience: {aliases: [xp], description: Comando nativo experience}
+  forceload: {description: Comando nativo forceload}
+  recipe: {description: Comando nativo recipe}
+  ride: {description: Comando nativo ride}
+  spreadplayers: {description: Comando nativo spreadplayers}
+  spectate: {description: Comando nativo spectate}
+  spawnpoint: {description: Comando nativo spawnpoint}
+  setworldspawn: {description: Comando nativo setworldspawn}
+  difficulty: {aliases: [dif], description: Comando nativo difficulty}
+  seed: {description: Comando nativo seed}
+  list: {aliases: [online], description: Comando nativo list}
+  whitelist: {aliases: [wl], description: Comando nativo whitelist}
+  trigger: {description: Comando nativo trigger}
+  execute: {description: Comando nativo execute}
+  function: {description: Comando nativo function}
+  datapack: {description: Comando nativo datapack}
+  stopsound: {description: Comando nativo stopsound}
+  random: {description: Comando nativo random}
+  place: {description: Comando nativo place}
+  schedule: {description: Comando nativo schedule}
+  return: {description: Comando nativo return}
+  debug: {description: Comando nativo debug}
+  perf: {description: Comando nativo perf}
+  jfr: {description: Comando nativo jfr}
+  setidletimeout: {description: Comando nativo setidletimeout}
   ajuda: {aliases: [help, cmds], description: Ajuda do servidor}
   staffajuda: {aliases: [ahelp], description: Ajuda da equipe, permission: simplesmp.staff}
   menu: {aliases: [hub], description: Central SimpleSMP}
