@@ -613,8 +613,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.setGameMode(GameMode.ADVENTURE);
         p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 1_000_000, 1, false, false, false));
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 1_000_000, 127, false, false, false));
-        p.sendTitle("§6✦ " + stylize("SIMPLESMP", font) + " ✦", "§6" + stylize(authPrompt(p), font), 0, 40, 0);
-        p.sendActionBar("§6🔒 §8› " + stylize(authPrompt(p), font) + " §7• AUTENTICAÇÃO OBRIGATÓRIA");
+        p.sendTitle(visuals.component(stylizeLegacy("§6✦ SIMPLESMP ✦")), visuals.component(stylizeLegacy("§6" + authPrompt(p))), 0, 40, 0);
+        p.sendActionBar(visuals.component(stylizeLegacy("§6🔒 §8› " + authPrompt(p) + " §7• AUTENTICAÇÃO OBRIGATÓRIA")));
     }
 
     String authPrompt(Player p) { return authFlow.prompt(p); }
@@ -628,7 +628,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         p.removePotionEffect(PotionEffectType.SLOWNESS);
         GameMode previous = savedGameModes.remove(p.getUniqueId());
         if (previous != null) p.setGameMode(previous);
-        p.sendTitle(gradientLegacy("BEM-VINDO", theme), "§aSessão autenticada com sucesso!", 5, 45, 15);
+        p.sendTitle(visuals.component(gradientLegacy("BEM-VINDO", theme)), visuals.component(stylizeLegacy("§aSessão autenticada com sucesso!")), 5, 45, 15);
         sendStyled(p, prefix() + "Bem-vindo de volta!");
         sendStyled(p, prefix() + "Abra a Central com /menu ou veja /ajuda.");
     }
@@ -1767,7 +1767,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (sounds) Bukkit.getOnlinePlayers().forEach(p -> p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, .65f, 1f));
         if ("eclipse".equals(preset) || "lua".equals(preset) || "bloodmoon".equals(preset)) {
             for (Player p : Bukkit.getOnlinePlayers()) p.sendTitle(gradientLegacy(eventName, "eclipse"),
-                    "§6" + eventPhase + " • " + eventSeconds + "s • " + eventMultiplier + "x XP/Rubis", 10, 65, 15);
+                    visuals.component(stylizeLegacy("§6" + eventPhase + " • " + eventSeconds + "s • " + eventMultiplier + "x XP/Rubis")), 10, 65, 15);
         }
     }
 
@@ -1782,7 +1782,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             return;
         }
         broadcastStyled(prefix() + "§6" + eventName + " • Fase: " + eventPhase);
-        Bukkit.getOnlinePlayers().forEach(p -> p.sendTitle("§c" + eventName, "§6Fase: " + eventPhase, 8, 55, 15));
+        Bukkit.getOnlinePlayers().forEach(p -> p.sendTitle(visuals.component(stylizeLegacy("§c" + eventName)), visuals.component(stylizeLegacy("§6Fase: " + eventPhase)), 8, 55, 15));
     }
 
     void stopEvent() {
