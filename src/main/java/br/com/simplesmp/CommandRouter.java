@@ -1226,10 +1226,12 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         }
         String previousRank = pr.rank;
         pr.balance -= SimpleSmp.RANK_COST[i + 1];
+        long rankBonus = SimpleSmp.RANK_BONUS[i + 1];
+        pr.balance = SimpleSmp.saturatingAdd(pr.balance, rankBonus);
         pr.rank = SimpleSmp.RANKS[i + 1];
         plugin.applyRankPerks(p);
         plugin.saveData();
-        p.sendTitle("§6§l♛ " + pr.rank, "§eVida e vantagens do rank atualizadas!", 5, 50, 15);
+        p.sendTitle("§6§l♛ " + pr.rank, "§eBônus: +" + rankBonus + " Rubis • Vida e vantagens atualizadas!", 5, 50, 15);
         plugin.broadcastStyled(plugin.prefix() + p.getName() + " evoluiu de " + previousRank + " para " + pr.rank + "!");
     }
 
