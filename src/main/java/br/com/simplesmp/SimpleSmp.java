@@ -55,6 +55,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
@@ -79,6 +80,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import javax.crypto.Mac;
@@ -1390,6 +1392,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 case 14 -> teleport(p, eventSpawn != null ? eventSpawn : spawn);
                 case 15 -> p.performCommand("rankup");
                 case 16 -> p.performCommand("clan");
+                case 22 -> openBountyMenu(p);
                 default -> { }
             }
         } else if (menu.equals("shop")) {
@@ -1400,6 +1403,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 try { transactOffer(p, Integer.parseInt(itemKey), Boolean.parseBoolean(guiTargets.getOrDefault(p.getUniqueId(), "false"))); }
                 catch (NumberFormatException ignored) { }
             }
+        } else if (menu.equals("bounty")) {
+            handleBountyMenuClick(p, event, slot);
         } else if (menu.equals("kits")) {
             String kit = switch (slot) { case 10 -> "inicial"; case 12 -> "combate"; case 14 -> "minerador"; case 16 -> "fazendeiro"; default -> null; };
             if (kit != null) p.performCommand("kit " + kit);
@@ -1738,7 +1743,201 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         put(inv, 15, Material.EXPERIENCE_BOTTLE, "§6♛ Subir Rank (/rankup)");
         Guild clan = guildOf(p.getUniqueId());
         put(inv, 16, Material.SHIELD, clan == null ? "§5🛡 /clan criar <TAG> <Nome>" : "§5🛡 Clã [" + clan.tag + "]");
+        put(inv, 22, Material.TARGET, "§c♛ Recompensas & Caçadas");
         p.openInventory(inv);
+    }
+
+    void openBountyMenu(Player player) {
+        Inventory inv = createMenu(player, "bounty", 54,
+                "§4♛ §lMERCADO DE RECOMPENSAS §8• §cCaçadas", null);
+        decorate(inv);
+        PlayerProfile owner = profile(player);
+        put(inv, 4, Material.GOLD_INGOT, "§6Seu saldo: §f" + owner.balance + " Rubis");
+        put(inv, 49, Material.WRITABLE_BOOK, "§c♛ CONTRATOS ATIVOS §8• §7Clique para ver e aceitar");
+        put(inv, 50, Material.BARRIER, "§7Fechar menu");
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+        List<Player> targets = Bukkit.getOnlinePlayers().stream()
+                .filter(target -> !target.getUniqueId().equals(player.getUniqueId()))
+                .filter(this::isAuthed)
+                .sorted(Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        for (int i = 0; i < Math.min(slots.length, targets.size()); i++) {
+            Player target = targets.get(i);
+            BountyContract contract = bounties.get(target.getUniqueId());
+            String bountyText = contract == null ? "§7Sem recompensa ativa" : "§6Recompensa: §f" + contract.amount + " Rubis";
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            SkullMeta meta = (SkullMeta) head.getItemMeta();
+            meta.setOwningPlayer(target);
+            meta.displayName(visuals.component(stylizeLegacy("§c♛ §f" + target.getName())));
+            meta.lore(List.of(
+                    visuals.component(stylizeLegacy(bountyText)),
+                    visuals.component(stylizeLegacy("§7Clique para escolher o valor")),
+                    visuals.component(stylizeLegacy("§8Alvo: " + target.getName()))
+            ));
+            meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-target"),
+                    PersistentDataType.STRING, target.getUniqueId().toString());
+            head.setItemMeta(meta);
+            inv.setItem(slots[i], head);
+        }
+        if (targets.isEmpty()) put(inv, 22, Material.BARRIER, "§cNenhum jogador disponível no momento");
+        player.openInventory(inv);
+    }
+
+    private void openBountyAmountMenu(Player player, UUID targetId) {
+        Player target = Bukkit.getPlayer(targetId);
+        if (target == null || !isAuthed(target)) {
+            sendStyled(player, "§cEsse alvo não está mais disponível.");
+            openBountyMenu(player);
+            return;
+        }
+        Inventory inv = createMenu(player, "bounty", 27,
+                "§4♛ §lDEFINIR RECOMPENSA §8• §c" + target.getName(), targetId.toString());
+        decorate(inv);
+        put(inv, 4, Material.PLAYER_HEAD, "§cAlvo: §f" + target.getName());
+        long[] amounts = {100, 500, 1_000, 5_000, 10_000};
+        int[] slots = {10, 11, 13, 15, 16};
+        Material[] icons = {Material.COPPER_INGOT, Material.IRON_INGOT, Material.GOLD_INGOT,
+                Material.DIAMOND, Material.EMERALD};
+        for (int i = 0; i < amounts.length; i++) {
+            ItemStack item = new ItemStack(icons[i]);
+            ItemMeta meta = item.getItemMeta();
+            meta.displayName(visuals.component(stylizeLegacy("§6+" + amounts[i] + " Rubis")));
+            meta.lore(List.of(
+                    visuals.component(stylizeLegacy("§7Adicionar este valor à recompensa")),
+                    visuals.component(stylizeLegacy("§8Seu saldo: " + profile(player).balance + " Rubis"))
+            ));
+            meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-amount"),
+                    PersistentDataType.LONG, amounts[i]);
+            item.setItemMeta(meta);
+            inv.setItem(slots[i], item);
+        }
+        put(inv, 22, Material.ARROW, "§7Voltar aos jogadores");
+        player.openInventory(inv);
+    }
+
+    private void openBountyContracts(Player player) {
+        Inventory inv = createMenu(player, "bounty", 54,
+                "§4♛ §lQUADRO DE CAÇADAS §8• §cContratos", null);
+        decorate(inv);
+        put(inv, 4, Material.GOLD_INGOT, "§6Seu saldo: §f" + profile(player).balance + " Rubis");
+        put(inv, 49, Material.ARROW, "§7Voltar aos alvos");
+        put(inv, 50, Material.BARRIER, "§7Fechar menu");
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+        List<Map.Entry<UUID, BountyContract>> active = bounties.entrySet().stream()
+                .sorted(Map.Entry.<UUID, BountyContract>comparingByValue(
+                        Comparator.comparingLong((BountyContract bounty) -> bounty.amount).reversed()))
+                .toList();
+        int count = Math.min(slots.length, active.size());
+        for (int i = 0; i < count; i++) {
+            Map.Entry<UUID, BountyContract> entry = active.get(i);
+            OfflinePlayer target = Bukkit.getOfflinePlayer(entry.getKey());
+            BountyContract contract = entry.getValue();
+            String hunterName = contract.hunter == null ? "Livre" : Optional.ofNullable(Bukkit.getOfflinePlayer(contract.hunter).getName()).orElse("Caçador reservado");
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            SkullMeta meta = (SkullMeta) head.getItemMeta();
+            meta.setOwningPlayer(target);
+            meta.displayName(visuals.component(stylizeLegacy("§c♛ §f" + Optional.ofNullable(target.getName()).orElse("Jogador"))));
+            meta.lore(List.of(
+                    visuals.component(stylizeLegacy("§6Prêmio: §f" + contract.amount + " Rubis")),
+                    visuals.component(stylizeLegacy("§7Caçador: §f" + hunterName)),
+                    visuals.component(stylizeLegacy(contract.hunter == null ? "§aClique para aceitar a caçada" : "§8Contrato já reservado"))
+            ));
+            meta.getPersistentDataContainer().set(new NamespacedKey(this, "bounty-contract"),
+                    PersistentDataType.STRING, entry.getKey().toString());
+            head.setItemMeta(meta);
+            inv.setItem(slots[i], head);
+        }
+        if (active.isEmpty()) put(inv, 22, Material.BARRIER, "§7Nenhum contrato ativo");
+        player.openInventory(inv);
+    }
+
+    private void handleBountyMenuClick(Player player, InventoryClickEvent event, int slot) {
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || clicked.getType().isAir()) return;
+        ItemMeta meta = clicked.getItemMeta();
+        if (meta == null) return;
+        var data = meta.getPersistentDataContainer();
+        String targetRaw = data.get(new NamespacedKey(this, "bounty-target"), PersistentDataType.STRING);
+        String contractRaw = data.get(new NamespacedKey(this, "bounty-contract"), PersistentDataType.STRING);
+        Long amount = data.get(new NamespacedKey(this, "bounty-amount"), PersistentDataType.LONG);
+        if (slot == 50) { player.closeInventory(); return; }
+        if (slot == 49 && guiTargets.getOrDefault(player.getUniqueId(), "").isEmpty()) {
+            openBountyContracts(player);
+            return;
+        }
+        if (slot == 49 && guiTargets.getOrDefault(player.getUniqueId(), "").isEmpty()) {
+            openBountyMenu(player);
+            return;
+        }
+        if (slot == 22 && guiTargets.containsKey(player.getUniqueId())) {
+            openBountyMenu(player);
+            return;
+        }
+        if (targetRaw != null) {
+            try { openBountyAmountMenu(player, UUID.fromString(targetRaw)); }
+            catch (IllegalArgumentException ignored) { sendStyled(player, "§cAlvo inválido."); }
+            return;
+        }
+        if (amount != null) {
+            String rawTarget = guiTargets.get(player.getUniqueId());
+            UUID targetId;
+            try { targetId = UUID.fromString(rawTarget); }
+            catch (RuntimeException ex) { sendStyled(player, "§cSeleção expirada."); openBountyMenu(player); return; }
+            PlayerProfile payer = profile(player);
+            if (payer.balance < amount) {
+                sendStyled(player, "§cSaldo insuficiente para essa recompensa.");
+                return;
+            }
+            Player target = Bukkit.getPlayer(targetId);
+            if (target == null || !isAuthed(target) || targetId.equals(player.getUniqueId())) {
+                sendStyled(player, "§cO alvo não está mais disponível.");
+                openBountyMenu(player);
+                return;
+            }
+            payer.balance -= amount;
+            BountyContract existing = bounties.get(targetId);
+            if (existing == null) bounties.put(targetId, new BountyContract(amount, null));
+            else existing.amount = saturatingAdd(existing.amount, amount);
+            saveData();
+            broadcastStyled("§4♛ RECOMPENSA ATUALIZADA §8» §f" + target.getName()
+                    + " §cvale agora §f" + bounties.get(targetId).amount + " Rubis§c!");
+            sendStyled(player, "§aRecompensa adicionada. Saldo restante: " + payer.balance + " Rubis.");
+            openBountyMenu(player);
+            return;
+        }
+        if (contractRaw != null) {
+            UUID targetId;
+            try { targetId = UUID.fromString(contractRaw); }
+            catch (IllegalArgumentException ex) { return; }
+            BountyContract contract = bounties.get(targetId);
+            if (contract == null) { sendStyled(player, "§cEste contrato não está mais ativo."); openBountyContracts(player); return; }
+            if (contract.hunter != null && !contract.hunter.equals(player.getUniqueId())) {
+                sendStyled(player, "§cEsta caçada já foi aceita por outro jogador.");
+                return;
+            }
+            if (targetId.equals(player.getUniqueId())) {
+                sendStyled(player, "§cVocê não pode aceitar uma recompensa sobre si mesmo.");
+                return;
+            }
+            for (Map.Entry<UUID, BountyContract> entry : bounties.entrySet()) {
+                if (player.getUniqueId().equals(entry.getValue().hunter) && !entry.getKey().equals(targetId)) {
+                    sendStyled(player, "§cVocê já possui outra caçada ativa.");
+                    return;
+                }
+            }
+            if (contract.hunter != null) {
+                sendStyled(player, "§eVocê já aceitou esta caçada.");
+                return;
+            }
+            contract.hunter = player.getUniqueId();
+            saveData();
+            sendStyled(player, "§6Caçada aceita! Elimine o alvo para receber " + contract.amount + " Rubis.");
+            Player target = Bukkit.getPlayer(targetId);
+            if (target != null) sendStyled(target, "§cUm caçador aceitou sua recompensa.");
+            if (auditLog != null) auditLog.record("SECURITY", player.getName(),
+                    "bounty-accepted target=" + targetId + ";amount=" + contract.amount);
+            openBountyContracts(player);
+        }
     }
 
     void openShop(Player p, boolean sell) {
