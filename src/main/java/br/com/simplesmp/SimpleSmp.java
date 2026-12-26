@@ -610,6 +610,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         return p != null && p.isOp() && getConfig().getBoolean("security.operator-bypass.enabled", true);
     }
 
+    /** OP bypass dedicated to Totem only; independent from the global staff bypass. */
+    boolean totemOperatorBypass(Player p) {
+        return p != null && p.isOp() && getConfig().getBoolean("items.totem.operator-bypass.enabled", true);
+    }
+
     void lock(Player p) {
         p.playerListName(visuals.component(" "));
         p.setPlayerListHeader(themeFrameColor() + "\n✦ ◈ ❖  " + gradientLegacy(stylize("SIMPLESMP", font), theme) + "  ❖ ◈ ✦\n"
@@ -1265,9 +1270,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (!(event.getEntity() instanceof Player player)) return;
         if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
         if (isBlocked(player) || profile(player).afk) { event.setCancelled(true); return; }
-        if (operatorBypass(player)) return;
         ItemStack stack = event.getItem().getItemStack();
-        if (isBannedItem(stack.getType()) || wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
+        if ((!operatorBypass(player) && isBannedItem(stack.getType())) || wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
             event.setCancelled(true);
             sendStyled(player, "§cEste item está banido ou excede o limite permitido.");
         }
@@ -1572,16 +1576,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         if (isBlocked(p)) { event.setCancelled(true); return; }
-        if (!operatorBypass(p)) {
-            ItemStack current = event.getCurrentItem();
-            ItemStack cursor = event.getCursor();
-            if ((current != null && isBannedItem(current.getType())) || (cursor != null && isBannedItem(cursor.getType()))) {
-                event.setCancelled(true);
-                sendStyled(p, "§cEste item está banido neste servidor.");
-                return;
-            }
-            Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
+        ItemStack current = event.getCurrentItem();
+        ItemStack cursor = event.getCursor();
+        if (!operatorBypass(p) && ((current != null && isBannedItem(current.getType())) || (cursor != null && isBannedItem(cursor.getType())))) {
+            event.setCancelled(true);
+            sendStyled(p, "§cEste item está banido neste servidor.");
+            return;
         }
+        Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
         String menu = guiTypes.get(p.getUniqueId());
         if (menu == null || guiInventories.get(p.getUniqueId()) != event.getView().getTopInventory()) return;
         if (menu.equals("vault")) {
@@ -1661,15 +1663,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onInventoryDrag(InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player p)) return;
         if (isBlocked(p)) { event.setCancelled(true); return; }
-        if (!operatorBypass(p)) {
-            ItemStack cursor = event.getOldCursor();
-            if (cursor != null && isBannedItem(cursor.getType())) {
-                event.setCancelled(true);
-                sendStyled(p, "§cEste item está banido neste servidor.");
-                return;
-            }
-            Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
+        ItemStack cursor = event.getOldCursor();
+        if (!operatorBypass(p) && cursor != null && isBannedItem(cursor.getType())) {
+            event.setCancelled(true);
+            sendStyled(p, "§cEste item está banido neste servidor.");
+            return;
         }
+        Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
         Inventory tracked = guiInventories.get(p.getUniqueId());
         if (tracked != null && tracked == event.getView().getTopInventory()) event.setCancelled(true);
     }
@@ -1677,10 +1677,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBannedCraft(CraftItemEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player) || operatorBypass(player)) return;
+        if (!(event.getWhoClicked() instanceof Player player)) return;
         ItemStack result = event.getCurrentItem();
         if (result == null || result.getType().isAir()) return;
-        if (isBannedItem(result.getType()) || wouldExceedItemLimit(player, result.getType(), result.getAmount())) {
+        if ((!operatorBypass(player) && isBannedItem(result.getType())) || wouldExceedItemLimit(player, result.getType(), result.getAmount())) {
             event.setCancelled(true);
             sendStyled(player, "§cReceita bloqueada: item banido ou limite atingido.");
         }
@@ -1698,9 +1698,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerItemPickup(EntityPickupItemEvent event) {
-        if (!(event.getEntity() instanceof Player player) || operatorBypass(player)) return;
+        if (!(event.getEntity() instanceof Player player)) return;
         ItemStack stack = event.getItem().getItemStack();
-        if (isBannedItem(stack.getType())) {
+        if (!operatorBypass(player) && isBannedItem(stack.getType())) {
             event.setCancelled(true);
             event.getItem().remove();
             sendStyled(player, "§cEste item está banido neste servidor.");
@@ -1752,22 +1752,26 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     boolean wouldExceedItemLimit(Player player, Material material, int incoming) {
+        if (material == Material.TOTEM_OF_UNDYING && totemOperatorBypass(player)) return false;
+        if (material == Material.MACE && operatorBypass(player)) return false;
         int limit = itemLimit(material);
         return limit != Integer.MAX_VALUE && countItem(player, material) + incoming > limit;
     }
 
     void enforceItemRules(Player player) {
-        if (player == null || !player.isOnline() || operatorBypass(player)) return;
+        if (player == null || !player.isOnline()) return;
         org.bukkit.inventory.PlayerInventory inventory = player.getInventory();
         Map<Material, Integer> counts = new EnumMap<>(Material.class);
         for (int slot = 0; slot < inventory.getSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
             if (stack == null || stack.getType().isAir()) continue;
             Material material = stack.getType();
-            if (isBannedItem(material)) {
+            if (isBannedItem(material) && !operatorBypass(player)) {
                 inventory.setItem(slot, null);
                 continue;
             }
+            if ((material == Material.TOTEM_OF_UNDYING && totemOperatorBypass(player))
+                    || (material == Material.MACE && operatorBypass(player))) continue;
             int previous = counts.getOrDefault(material, 0);
             int limit = itemLimit(material);
             if (limit == Integer.MAX_VALUE) continue;
