@@ -43,6 +43,7 @@ import java.util.UUID;
 final class ServerSystems implements Listener {
     private final SimpleSmp plugin;
     private BukkitTask cleanupTask;
+    private final AutoChunkEngine chunkEngine;
     private static final String OWNER_PATH = "items.mace.owners";
 
     ServerSystems(SimpleSmp plugin) {
@@ -58,6 +59,8 @@ final class ServerSystems implements Listener {
         plugin.saveConfig();
         for (Player player : Bukkit.getOnlinePlayers()) reconcileMace(player);
         scheduleCleanup();
+        chunkEngine = new AutoChunkEngine(plugin);
+        chunkEngine.start();
     }
 
     private void sendStyled(CommandSender sender, String message) {
