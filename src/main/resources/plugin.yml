@@ -72,7 +72,8 @@ commands:
   back: {description: Voltar ao local anterior}
   msg: {aliases: [tell, w], description: Enviar mensagem privada}
   reply: {aliases: [r], description: Responder mensagem privada}
-  afk: {description: Alternar status AFK}
+  afk: {description: Ativar proteção AFK até se mover}
+  bounty: {aliases: [recompensa, bountyhunt], description: Colocar e aceitar recompensas em Rubis}
   ping: {description: Ver latência}
   fastping: {description: Testar latência TCP de destinos configurados, permission: simplesmp.staff}
   resources: {description: Ver perfil adaptativo e consumo de recursos, permission: simplesmp.staff}
