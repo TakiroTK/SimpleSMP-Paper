@@ -133,6 +133,7 @@ final class ServerSystems implements Listener {
             sendStyled(sender, "§c/totemlimit player <nick> <n> §8— §fDefinir limite individual.");
             sendStyled(sender, "§c/totemlimit clear <nick> §8— §fRemover limite individual.");
             sendStyled(sender, "§c/totemlimit bypass on|off|status §8— §fControlar bypass exclusivo de OP.");
+            sendStyled(sender, "§7Este bypass afeta somente Totens; não libera Maces nem itens banidos.");
             sendStyled(sender, "§7Bypass de Totem separado do bypass global. Limites: 0–64.");
             return;
         }
