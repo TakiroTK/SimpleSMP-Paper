@@ -414,7 +414,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
 
     private List<String> itemMaterialNames() {
         return Arrays.stream(Material.values()).filter(Material::isItem).filter(m -> !m.isAir())
-                .map(Material::name).toList();
+                .map(material -> material.getKey().toString()).toList();
     }
 
     private List<String> combined(List<String> first, List<String> second) {
