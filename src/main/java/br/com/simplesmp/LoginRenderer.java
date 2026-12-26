@@ -19,14 +19,16 @@ final class LoginRenderer {
         var c=themes.palette();
         String prompt=plugin.authPrompt(player);
         player.setPlayerListName(" ");
-        String title=c.primary()+icons.get("brand")+" "+themes.gradient(fonts.transform("SIMPLESMP"))+" "+icons.get("brand");
-        String header="\n"+title+"\n"+c.accent()+fonts.transform("ACESSO PROTEGIDO")
-            +"\n"+c.muted()+"━━━━━━━━━━━━━━━━━━━━━━━━";
-        String footer="\n"+c.accent()+fonts.transform("AUTENTICAÇÃO OBRIGATÓRIA")
-            +"\n"+c.text()+fonts.transform(prompt)+"\n"+c.muted()+"Sua conta está protegida";
+        String gold="§6";
+        String brightGold="§e";
+        String title=gold+icons.get("brand")+" "+fonts.transform("SIMPLESMP")+" "+icons.get("brand");
+        String header="\n"+title+"\n"+brightGold+fonts.transform("ACESSO PROTEGIDO")
+            +"\n"+gold+"━━━━━━━━━━━━━━━━━━━━━━━━";
+        String footer="\n"+brightGold+fonts.transform("AUTENTICAÇÃO OBRIGATÓRIA")
+            +"\n"+gold+fonts.transform(prompt)+"\n"+gold+"Sua conta está protegida";
         player.sendPlayerListHeaderAndFooter(fonts.component(header),fonts.component(footer));
-        player.sendActionBar(fonts.component(c.accent()+icons.get("security")+" "+fonts.transform(prompt)+" "+c.muted()+"• LOGIN"));
-        player.showTitle(Title.title(fonts.component(title),fonts.component(c.accent()+fonts.transform(prompt)),
+        player.sendActionBar(fonts.component(gold+icons.get("security")+" "+fonts.transform(prompt)+" "+brightGold+"• LOGIN"));
+        player.showTitle(Title.title(fonts.component(title),fonts.component(gold+fonts.transform(prompt)),
             Title.Times.times(Duration.ZERO,Duration.ofSeconds(4),Duration.ofMillis(500))));
     }
 }
