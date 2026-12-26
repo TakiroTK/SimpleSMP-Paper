@@ -67,7 +67,7 @@ final class ServerSystems implements Listener {
     }
 
     private void sendStyled(CommandSender sender, String message) {
-        sender.sendMessage(plugin.visuals.component(plugin.stylizeLegacy(message)));
+        plugin.sendStyled(sender, message);
     }
 
     private boolean bypass(Player player) {
