@@ -32,6 +32,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.Particle;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -213,6 +215,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     final Map<UUID, Integer> highLatencyTier = new HashMap<>();
     final Map<UUID, Long> highPingHudRefreshAt = new HashMap<>();
     final Map<UUID, Long> pendingKnockbackCompensation = new HashMap<>();
+    final Map<UUID, Long> lastActivityAt = new HashMap<>();
+    final Map<String, Long> pvpRewardCooldowns = new HashMap<>();
     final Map<UUID, BountyContract> bounties = new HashMap<>();
     String logo = "simple";
     boolean maintenance;
@@ -655,6 +659,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             UUID id = p.getUniqueId();
+            if (isAuthed(p) && !profile(p).afk) {
+                long idleMs = Math.max(0L, getConfig().getLong("afk.auto-after-seconds", 300L)) * 1_000L;
+                long last = lastActivityAt.getOrDefault(id, now);
+                if (idleMs > 0L && now - last >= idleMs) setAfk(p, true, true);
+            }
             if (!isAuthed(p) && now % 2_000L < 1_000L) visuals.ambient3d(p, now / 50L);
             if (profile(p).vanished) {
                 PotionEffect invisibility = p.getPotionEffect(PotionEffectType.INVISIBILITY);
@@ -930,6 +939,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                     viewer.sendEquipmentChange(target, EquipmentSlot.HAND, null);
                     viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, null);
                 } else {
+                    refreshPlayerListName(target);
                     viewer.showPlayer(this, target);
                     try { viewer.listPlayer(target); } catch (IllegalStateException ignored) { }
                     viewer.sendEquipmentChange(target, EquipmentSlot.HAND, target.getInventory().getItemInMainHand());
@@ -937,6 +947,23 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 }
             }
         }
+        // Paper may rebuild player-info entries during list/unlist. Reapply the custom
+        // Adventure component after reconciliation and once more on the next tick.
+        for (Player online : Bukkit.getOnlinePlayers()) refreshPlayerListName(online);
+        Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (!isEnabled()) return;
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                refreshPlayerListName(online);
+                if (profile(online).vanished) {
+                    for (Player viewer : Bukkit.getOnlinePlayers()) {
+                        if (viewer == online) continue;
+                        viewer.hidePlayer(this, online);
+                        try { viewer.unlistPlayer(online); } catch (IllegalStateException ignored) { }
+                    }
+                }
+                renderHud(online);
+            }
+        }, 1L);
     }
 
     void renderHud(Player p) { visuals.render(p); }
@@ -961,6 +988,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         PlayerProfile pr = profile(p);
         authFlow.begin(p);
         pr.afk = false;
+        lastActivityAt.put(id, System.currentTimeMillis());
         // OPs with an existing account skip password entry, but never the staff 2FA stage.
         if (p.isOp() && pr.passwordHash != null) passwordVerified.add(id);
         performancePlayerDefaults.put(id, new PlayerDistanceBaseline(p.getViewDistance(), p.getSimulationDistance(), p.getSendViewDistance()));
@@ -1039,8 +1067,32 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         smoothedPlayerPing.remove(id);
         highPingHudRefreshAt.remove(id);
         pendingKnockbackCompensation.remove(id);
+        lastActivityAt.remove(id);
         for (BountyContract bounty : bounties.values()) {
             if (id.equals(bounty.hunter)) bounty.hunter = null;
+        }
+        saveData();
+    }
+
+    void markActivity(Player player) {
+        if (player == null || !player.isOnline()) return;
+        lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+        if (profile(player).afk) setAfk(player, false, false);
+    }
+
+    void setAfk(Player player, boolean enabled, boolean automatic) {
+        PlayerProfile state = profile(player);
+        if (state.afk == enabled) return;
+        state.afk = enabled;
+        if (enabled) {
+            player.setVelocity(new Vector(0, 0, 0));
+            player.setFallDistance(0.0f);
+            sendStyled(player, "§6☾ MODO AFK ATIVADO §8» §fProteção contra dano e bloqueio de ações ativos.");
+            if (!automatic) broadcastStyled("§8[AFK] §6" + player.getName() + " está ausente.");
+        } else {
+            lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
+            sendStyled(player, automatic ? "§aAtividade detectada. Você saiu do modo AFK." : "§aVocê saiu do modo AFK.");
+            broadcastStyled("§8[AFK] §f" + player.getName() + " voltou.");
         }
         saveData();
     }
@@ -1053,12 +1105,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 || event.getFrom().getX() != to.getX() || event.getFrom().getY() != to.getY()
                 || event.getFrom().getZ() != to.getZ());
         if (profile(p).afk) {
-            if (moved) {
-                profile(p).afk = false;
-                sendStyled(p, "§6Você saiu do modo AFK ao se mover.");
-                saveData();
-            } else return;
+            if (moved) setAfk(p, false, true);
+            else return;
         }
+        if (moved) lastActivityAt.put(p.getUniqueId(), System.currentTimeMillis());
         if (isBlocked(p)) {
             if (event.getTo() != null && (event.getFrom().getX() != event.getTo().getX()
                     || event.getFrom().getY() != event.getTo().getY() || event.getFrom().getZ() != event.getTo().getZ())) {
@@ -1177,6 +1227,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onInteract(PlayerInteractEvent event) {
         Player player = event.getPlayer();
+        if (!profile(player).afk) lastActivityAt.put(player.getUniqueId(), System.currentTimeMillis());
         if (isBlocked(player) || profile(player).afk) { event.setCancelled(true); return; }
         ItemStack item = event.getItem();
         if (item != null && !operatorBypass(player) && isBannedItem(item.getType())) {
@@ -1189,6 +1240,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onBreak(BlockBreakEvent event) {
         Player p = event.getPlayer();
         if (isBlocked(p) || profile(p).afk) { event.setCancelled(true); return; }
+        lastActivityAt.put(p.getUniqueId(), System.currentTimeMillis());
         PlayerProfile pr = profile(p);
         pr.blocksMined++;
         Material type = event.getBlock().getType();
@@ -1213,6 +1265,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onPlace(BlockPlaceEvent event) {
         Player p = event.getPlayer();
         if (isBlocked(p) || profile(p).afk) { event.setCancelled(true); return; }
+        lastActivityAt.put(p.getUniqueId(), System.currentTimeMillis());
         if (!operatorBypass(p) && isBannedItem(event.getItemInHand().getType())) {
             event.setCancelled(true);
             sendStyled(p, "§cEste item está banido neste servidor.");
@@ -1302,6 +1355,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventHostileTargetingAfk(EntityTargetLivingEntityEvent event) {
+        if (event.getTarget() instanceof Player player && profile(player).afk) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedDamage(EntityDamageEvent event) {
         if (event.getEntity() instanceof Player player && (!isAuthed(player) || profile(player).afk)) event.setCancelled(true);
     }
@@ -1309,6 +1367,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onUnauthenticatedAttack(EntityDamageByEntityEvent event) {
         Entity damager = event.getDamager();
+        if (event.getEntity() instanceof Player victim && profile(victim).afk) { event.setCancelled(true); return; }
         if (damager instanceof Player player && (!isAuthed(player) || profile(player).afk)) {
             event.setCancelled(true);
             return;
@@ -1326,6 +1385,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void handleChat(Player p, String message) {
+        markActivity(p);
         if (isBlocked(p)) { sendStyled(p, "§cFaça login antes de falar."); return; }
         PlayerProfile pr = profile(p);
         if (pr.muted) { sendStyled(p, "§cVocê está silenciado."); return; }
