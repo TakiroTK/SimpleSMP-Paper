@@ -74,7 +74,24 @@ final class ThemeEngine {
     private static int blend(int a,int b,double w){return (int)Math.round(a+(b-a)*w);}
     private static String hex(int r,int g,int b){return String.format(Locale.ROOT,"§x§%x§%x§%x§%x§%x§%x",(r>>4)&15,r&15,(g>>4)&15,g&15,(b>>4)&15,b&15);}
     private static VisualEngine.Palette p(String a,String b,String c,String d,String e){return new VisualEngine.Palette(a,b,c,d,e);}
-    private static String color(String v,String fallback){if(v==null||v.isBlank())return fallback;String x=v.replace('&','§');return x.matches("§[0-9a-fk-or]")?x:fallback;}
+    private static String color(String v, String fallback) {
+        if (v == null || v.isBlank()) return fallback;
+        String raw = v.trim();
+        if (raw.matches("#[0-9a-fA-F]{6}")) return rgb(raw.substring(1));
+        if (raw.matches("(?i)&#[0-9a-f]{6}")) return rgb(raw.substring(2));
+        String x = raw.replace('&', '§');
+        if (x.matches("(?i)§#[0-9a-f]{6}")) return rgb(x.substring(2));
+        if (x.matches("(?i)§[0-9a-fk-or]")) return x;
+        if (x.matches("(?i)§x(§[0-9a-f]){6}")) return x;
+        return fallback;
+    }
+
+    private static String rgb(String hex) {
+        String value = hex.toLowerCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder("§x");
+        for (int i = 0; i < value.length(); i++) out.append('§').append(value.charAt(i));
+        return out.toString();
+    }
 
     private record RgbPalette(int ar,int ag,int ab,int br,int bg,int bb,int gr,int gg,int gb,int fr,int fg,int fb) {
         VisualEngine.Palette legacy(){return p(hex(ar,ag,ab),hex(br,bg,bb),hex(gr,gg,gb),"§f",hex(fr,fg,fb));}
