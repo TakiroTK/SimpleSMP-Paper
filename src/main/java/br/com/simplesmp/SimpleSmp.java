@@ -557,8 +557,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         GameMode previous = savedGameModes.remove(p.getUniqueId());
         if (previous != null) p.setGameMode(previous);
         p.sendTitle(gradientLegacy("BEM-VINDO", theme), "§aSessão autenticada com sucesso!", 5, 45, 15);
-        p.sendMessage(prefix() + "Bem-vindo de volta!");
-        p.sendMessage(prefix() + "Abra a Central com /menu ou veja /ajuda.");
+        sendStyled(p, prefix() + "Bem-vindo de volta!");
+        sendStyled(p, prefix() + "Abra a Central com /menu ou veja /ajuda.");
     }
 
     boolean isBlocked(Player p) { return authFlow.blocked(p); }
@@ -1026,7 +1026,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         getLogger().warning(message);
         for (Player staff : Bukkit.getOnlinePlayers()) {
             if (staff.hasPermission("simplesmp.staff") || staff.isOp())
-                staff.sendMessage("§c⚠ §f" + message);
+                sendStyled(staff, "§c⚠ §f" + message);
         }
     }
 
@@ -1041,7 +1041,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (isBlocked(player)) { event.setCancelled(true); return; }
         if (!operatorBypass(player) && isBannedItem(event.getItem().getType())) {
             event.setCancelled(true);
-            player.sendMessage("§cEste item está banido neste servidor.");
+            sendStyled(player, "§cEste item está banido neste servidor.");
         }
     }
 
@@ -1053,7 +1053,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         ItemStack stack = event.getItem().getItemStack();
         if (isBannedItem(stack.getType()) || wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
             event.setCancelled(true);
-            player.sendMessage("§cEste item está banido ou excede o limite permitido.");
+            sendStyled(player, "§cEste item está banido ou excede o limite permitido.");
         }
     }
 
@@ -1064,7 +1064,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         ItemStack item = event.getItem();
         if (item != null && !operatorBypass(player) && isBannedItem(item.getType())) {
             event.setCancelled(true);
-            player.sendMessage("§cEste item está banido neste servidor.");
+            sendStyled(player, "§cEste item está banido neste servidor.");
         }
     }
 
@@ -1098,7 +1098,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (isBlocked(p)) { event.setCancelled(true); return; }
         if (!operatorBypass(p) && isBannedItem(event.getItemInHand().getType())) {
             event.setCancelled(true);
-            p.sendMessage("§cEste item está banido neste servidor.");
+            sendStyled(p, "§cEste item está banido neste servidor.");
             return;
         }
         Material m = event.getBlockPlaced().getType();
@@ -1138,23 +1138,23 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     private void handleChat(Player p, String message) {
-        if (isBlocked(p)) { p.sendMessage("§cFaça login antes de falar."); return; }
+        if (isBlocked(p)) { sendStyled(p, "§cFaça login antes de falar."); return; }
         PlayerProfile pr = profile(p);
-        if (pr.muted) { p.sendMessage("§cVocê está silenciado."); return; }
-        if (chatLocked && !p.hasPermission("simplesmp.staff")) { p.sendMessage("§cChat travado pela equipe."); return; }
-        if (message.isBlank() || message.length() > 220) { p.sendMessage("§cMensagem vazia ou maior que 220 caracteres."); return; }
+        if (pr.muted) { sendStyled(p, "§cVocê está silenciado."); return; }
+        if (chatLocked && !p.hasPermission("simplesmp.staff")) { sendStyled(p, "§cChat travado pela equipe."); return; }
+        if (message.isBlank() || message.length() > 220) { sendStyled(p, "§cMensagem vazia ou maior que 220 caracteres."); return; }
         long now = System.currentTimeMillis();
         long gap = Math.max(0, slowChat) * 1_000L;
         if (gap > 0 && now - lastChat.getOrDefault(p.getUniqueId(), 0L) < gap) {
-            p.sendMessage("§cAguarde antes de falar novamente.");
+            sendStyled(p, "§cAguarde antes de falar novamente.");
             return;
         }
         if (message.trim().equalsIgnoreCase(lastMessage.get(p.getUniqueId())) && message.trim().length() >= 6) {
-            p.sendMessage("§cNão repita a mesma mensagem."); return;
+            sendStyled(p, "§cNão repita a mesma mensagem."); return;
         }
         long letters = message.chars().filter(Character::isLetter).count();
         long upper = message.chars().filter(Character::isUpperCase).count();
-        if (letters >= 10 && upper * 100 / letters >= 85) { p.sendMessage("§cEvite escrever tudo em maiúsculas."); return; }
+        if (letters >= 10 && upper * 100 / letters >= 85) { sendStyled(p, "§cEvite escrever tudo em maiúsculas."); return; }
         lastChat.put(p.getUniqueId(), now);
         lastMessage.put(p.getUniqueId(), message.trim());
         String prefix = (pr.rank == null ? "Viajante" : pr.rank);
@@ -1166,7 +1166,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         String line = chatPalette.muted() + rankTag + " §8│ " + customTag + clan
                 + (p.hasPermission("simplesmp.staff") ? chatPalette.accent() : chatPalette.text())
                 + nick + " " + chatPalette.highlight() + "› " + chatPalette.text() + stylizeLegacy(message);
-        Bukkit.getOnlinePlayers().forEach(viewer -> viewer.sendMessage(line));
+        Bukkit.getOnlinePlayers().forEach(viewer -> sendStyled(viewer, line));
         getLogger().info("[CHAT] [" + prefix + "] " + displayNick(p) + ": " + message);
         if (auditLog != null) auditLog.record("CHAT", p.getName(), message);
     }
@@ -1203,7 +1203,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         String cmd = event.getMessage().split(" ", 2)[0].toLowerCase(Locale.ROOT);
         if (!Set.of("/register", "/reg", "/login", "/l", "/2fa", "/pin", "/help", "/ajuda").contains(cmd)) {
             event.setCancelled(true);
-            p.sendMessage("§cAutentique-se antes de usar comandos.");
+            sendStyled(p, "§cAutentique-se antes de usar comandos.");
         }
     }
 
@@ -1216,7 +1216,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             ItemStack cursor = event.getCursor();
             if ((current != null && isBannedItem(current.getType())) || (cursor != null && isBannedItem(cursor.getType()))) {
                 event.setCancelled(true);
-                p.sendMessage("§cEste item está banido neste servidor.");
+                sendStyled(p, "§cEste item está banido neste servidor.");
                 return;
             }
             Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
@@ -1258,7 +1258,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             String kit = switch (slot) { case 10 -> "inicial"; case 12 -> "combate"; case 14 -> "minerador"; case 16 -> "fazendeiro"; default -> null; };
             if (kit != null) p.performCommand("kit " + kit);
         } else if (menu.equals("admin")) {
-            if (!staffVerified(p)) { p.closeInventory(); p.sendMessage("§cConclua /2fa antes."); return; }
+            if (!staffVerified(p)) { p.closeInventory(); sendStyled(p, "§cConclua /2fa antes."); return; }
             switch (slot) {
                 case 10 -> maintenance = !maintenance;
                 case 11 -> chatLocked = !chatLocked;
@@ -1279,14 +1279,14 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
                 updateAutomaticAppearance();
                 saveData();
                 refreshAppearance();
-                p.sendMessage(prefix() + "Tema manual: " + picked);
+                sendStyled(p, prefix() + "Tema manual: " + picked);
             } else if (slot == 31) {
                 themeMode = "auto";
                 updateAutomaticAppearance();
                 saveData();
                 Bukkit.getOnlinePlayers().forEach(this::renderHud);
                 refreshOpenMenus();
-                p.sendMessage(prefix() + "Tema automático ativado.");
+                sendStyled(p, prefix() + "Tema automático ativado.");
             }
         } else if (menu.equals("invsee")) {
             handleInvseeClick(p, event, slot);
@@ -1301,7 +1301,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             ItemStack cursor = event.getOldCursor();
             if (cursor != null && isBannedItem(cursor.getType())) {
                 event.setCancelled(true);
-                p.sendMessage("§cEste item está banido neste servidor.");
+                sendStyled(p, "§cEste item está banido neste servidor.");
                 return;
             }
             Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) enforceItemRules(p); });
@@ -1318,7 +1318,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (result == null || result.getType().isAir()) return;
         if (isBannedItem(result.getType()) || wouldExceedItemLimit(player, result.getType(), result.getAmount())) {
             event.setCancelled(true);
-            player.sendMessage("§cReceita bloqueada: item banido ou limite atingido.");
+            sendStyled(player, "§cReceita bloqueada: item banido ou limite atingido.");
         }
     }
 
@@ -1339,12 +1339,12 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         if (isBannedItem(stack.getType())) {
             event.setCancelled(true);
             event.getItem().remove();
-            player.sendMessage("§cEste item está banido neste servidor.");
+            sendStyled(player, "§cEste item está banido neste servidor.");
             return;
         }
         if (wouldExceedItemLimit(player, stack.getType(), stack.getAmount())) {
             event.setCancelled(true);
-            player.sendMessage("§cLimite atingido para " + stack.getType().name() + ".");
+            sendStyled(player, "§cLimite atingido para " + stack.getType().name() + ".");
         }
     }
 
@@ -1355,7 +1355,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         ItemStack stack = event.getItem();
         if (stack != null && isBannedItem(stack.getType())) {
             event.setCancelled(true);
-            player.sendMessage("§cEste item está banido neste servidor.");
+            sendStyled(player, "§cEste item está banido neste servidor.");
         }
     }
 
@@ -1364,7 +1364,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         Player player = event.getPlayer();
         if (!operatorBypass(player) && isBannedItem(event.getItemDrop().getItemStack().getType())) {
             event.setCancelled(true);
-            player.sendMessage("§cEste item está banido neste servidor.");
+            sendStyled(player, "§cEste item está banido neste servidor.");
         }
     }
 
@@ -1462,7 +1462,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         ItemStack item = viewer.getInventory().getItem(playerSlot);
         if (item == null || item.getType().isAir()) return;
         if (!VAULT_ITEMS.contains(item.getType().name())) {
-            viewer.sendMessage("§cItem não catalogado no Baú do Fim.");
+            sendStyled(viewer, "§cItem não catalogado no Baú do Fim.");
             return;
         }
         PlayerProfile ownerProfile = profile(owner);
@@ -1474,7 +1474,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         if (freeSlot < 0) {
-            viewer.sendMessage("§cBaú cheio (27/27)!");
+            sendStyled(viewer, "§cBaú cheio (27/27)!");
             return;
         }
         ownerProfile.vault[freeSlot] = new ItemStack(item.getType(), item.getAmount());
@@ -1572,11 +1572,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void teleport(Player p, Location location) {
-        if (location == null || location.getWorld() == null) { p.sendMessage("§cDestino ainda não foi definido."); return; }
+        if (location == null || location.getWorld() == null) { sendStyled(p, "§cDestino ainda não foi definido."); return; }
         lastLocations.put(p.getUniqueId(), p.getLocation().clone());
         p.teleportAsync(location).thenAccept(ok -> {
-            if (ok) p.sendMessage(prefix() + "Teleportado.");
-            else p.sendMessage("§cFalha no teleporte.");
+            if (ok) sendStyled(p, prefix() + "Teleportado.");
+            else sendStyled(p, "§cFalha no teleporte.");
         });
     }
 
@@ -1746,16 +1746,16 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         long price = Long.parseLong(sell ? offer[3] : offer[2]);
         PlayerProfile pr = profile(p);
         if (sell) {
-            if (!removeItems(p, material, quantity)) { p.sendMessage("§cVocê não tem " + offer[4] + " suficiente."); return; }
+            if (!removeItems(p, material, quantity)) { sendStyled(p, "§cVocê não tem " + offer[4] + " suficiente."); return; }
             pr.balance = saturatingAdd(pr.balance, price);
         } else {
-            if (pr.balance < price) { p.sendMessage("§cSaldo insuficiente. Custa $" + price + "."); return; }
-            if (!canFit(p, material, quantity)) { p.sendMessage("§cInventário sem espaço suficiente."); return; }
+            if (pr.balance < price) { sendStyled(p, "§cSaldo insuficiente. Custa $" + price + "."); return; }
+            if (!canFit(p, material, quantity)) { sendStyled(p, "§cInventário sem espaço suficiente."); return; }
             p.getInventory().addItem(new ItemStack(material, quantity));
             pr.balance -= price;
         }
         saveData();
-        p.sendMessage(prefix() + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
+        sendStyled(p, prefix() + (sell ? "Vendido por +$" : "Comprado por -$") + price + ". Saldo: $" + pr.balance);
         openShop(p, sell);
     }
 
@@ -1787,7 +1787,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     private void handleInvseeClick(Player staff, InventoryClickEvent event, int slot) {
         String target = guiTargets.get(staff.getUniqueId());
         Player victim = target == null ? null : Bukkit.getPlayerExact(target);
-        if (victim == null) { staff.sendMessage("§cJogador desconectou."); staff.closeInventory(); return; }
+        if (victim == null) { sendStyled(staff, "§cJogador desconectou."); staff.closeInventory(); return; }
         if (slot == 44) {
             victim.getInventory().clear();
             victim.getInventory().setArmorContents(new ItemStack[4]);
