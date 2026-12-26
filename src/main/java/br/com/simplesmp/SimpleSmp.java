@@ -260,6 +260,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
         }
         saveDefaultConfig();
+        migrateProgressionConfig();
         configCache = new ConfigCache(this);
         captureAdaptiveDefaults();
         startFastPingMonitor();
@@ -267,6 +268,31 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         ticker = Bukkit.getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
         hudTicker = Bukkit.getScheduler().runTaskTimer(this, this::refreshHudFrame, 5L, 5L);
         getLogger().info("SimpleSMP Paper ativado: autenticação, economia, clãs, eventos e moderação.");
+    }
+
+    /** One-time migration so existing servers receive the rebalance instead of retaining old payout values. */
+    private void migrateProgressionConfig() {
+        int version = getConfig().getInt("progression.balance-version", 0);
+        if (version >= 2) return;
+        getConfig().set("progression.balance-version", 2);
+        getConfig().set("progression.rewards.pvp.rubis", 80);
+        getConfig().set("progression.rewards.pvp.xp", 250);
+        getConfig().set("progression.rewards.pvp.anti-farm-cooldown-seconds", 1800);
+        String[][] rewards = {
+                {"ender_dragon", "350", "1200"}, {"warden", "180", "650"},
+                {"wither", "150", "500"}, {"elder_guardian", "65", "220"},
+                {"ravager", "35", "120"}, {"evoker", "25", "90"},
+                {"piglin_brute", "15", "55"}, {"vindicator", "12", "45"},
+                {"breeze", "12", "40"}, {"guardian", "6", "20"},
+                {"hoglin", "8", "28"}, {"zoglin", "8", "28"}
+        };
+        for (String[] reward : rewards) {
+            String root = "progression.rewards.mobs." + reward[0];
+            getConfig().set(root + ".rubis", Long.parseLong(reward[1]));
+            getConfig().set(root + ".xp", Long.parseLong(reward[2]));
+        }
+        saveConfig();
+        getLogger().info("Progressão econômica migrada para o balanceamento v2.");
     }
 
     @Override
