@@ -1,4 +1,17 @@
+commands:
+  enchant:
+    # Níveis inseguros são limitados pela configuração, pela API e pelo cliente.
+    max-level: 32767
+
 items:
+  totem:
+    enabled: true
+    default-limit: 2
+    operator-bypass:
+      enabled: true
+  mace:
+    enabled: true
+    server-limit: 3
   limits:
     totem: 2
     mace: 1
