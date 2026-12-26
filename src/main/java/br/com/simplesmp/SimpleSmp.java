@@ -1222,7 +1222,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void compensateHighPingKnockback(PlayerVelocityEvent event) {
         Player player = event.getPlayer();
         Long expires = pendingKnockbackCompensation.remove(player.getUniqueId());
-        if (expires == null || expires < System.currentTimeMillis() || !isAuthed(player) || player.isOp()) return;
+        if (expires == null || expires < System.currentTimeMillis() || !isAuthed(player)) return;
         int ping = Math.max(0, player.getPing());
         if (ping < 180 || profile(player).afk) return;
         double horizontalScale = Math.min(1.14, 1.0 + (ping - 150) / 2_500.0);
