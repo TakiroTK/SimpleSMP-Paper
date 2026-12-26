@@ -2,6 +2,7 @@ package br.com.simplesmp;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
 import org.bukkit.World;
 import org.bukkit.entity.AreaEffectCloud;
 import org.bukkit.entity.Entity;
@@ -28,6 +29,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -58,21 +60,18 @@ final class ServerSystems implements Listener {
         scheduleCleanup();
     }
 
-    private void sendStyled(Player player, String message) {
-        player.sendMessage(plugin.visuals.component(plugin.stylizeLegacy(message)));
+    private void sendStyled(CommandSender sender, String message) {
+        sender.sendMessage(plugin.visuals.component(plugin.stylizeLegacy(message)));
     }
 
     private boolean bypass(Player player) {
         return plugin.operatorBypass(player);
     }
 
-    private boolean staff(CommandSenderView sender) {
-        if (sender.player == null) return true;
-        return (sender.player.isOp() || sender.player.hasPermission("simplesmp.staff"))
-                && plugin.staffVerified(sender.player);
+    private boolean staff(CommandSender sender) {
+        if (!(sender.isOp() || sender.hasPermission("simplesmp.staff"))) return false;
+        return !(sender instanceof Player player) || plugin.staffVerified(player);
     }
-
-    private record CommandSenderView(Player player) {}
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void command(PlayerCommandPreprocessEvent event) {
@@ -91,24 +90,32 @@ final class ServerSystems implements Listener {
         if (!Set.of("totemlimit", "macelimit", "mobclean", "groundclean", "entityclean").contains(command)) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
-        if (!staff(new CommandSenderView(player))) {
-            sendStyled(player, "§cConclua a autenticação e o 2FA para usar este comando.");
+        execute(player, command, Arrays.copyOfRange(args, 1, args.length));
+    }
+
+    void execute(CommandSender sender, String command, String[] args) {
+        plugin.commandCount++;
+        if (!staff(sender)) {
+            sendStyled(sender, "§cConclua a autenticação e o 2FA para usar este comando.");
             return;
         }
+        String[] fullArgs = new String[args.length + 1];
+        fullArgs[0] = command;
+        System.arraycopy(args, 0, fullArgs, 1, args.length);
         try {
             switch (command) {
-                case "totemlimit" -> totemCommand(player, args);
-                case "macelimit" -> maceCommand(player, args);
-                case "mobclean" -> sendStyled(player, "§aLimpeza concluída: " + cleanHostiles() + " mobs hostis removidos.");
-                case "groundclean" -> sendStyled(player, "§aLimpeza concluída: " + cleanGround() + " entidades de chão/projéteis removidas.");
-                case "entityclean" -> sendStyled(player, "§aLimpeza concluída: " + (cleanHostiles() + cleanGround()) + " entidades removidas.");
+                case "totemlimit" -> totemCommand(sender, fullArgs);
+                case "macelimit" -> maceCommand(sender, fullArgs);
+                case "mobclean" -> sendStyled(sender, "§aLimpeza concluída: " + cleanHostiles() + " mobs hostis removidos.");
+                case "groundclean" -> sendStyled(sender, "§aLimpeza concluída: " + cleanGround() + " entidades de chão/projéteis removidas.");
+                case "entityclean" -> sendStyled(sender, "§aLimpeza concluída: " + (cleanHostiles() + cleanGround()) + " entidades removidas.");
             }
         } catch (IllegalArgumentException ex) {
-            sendStyled(player, "§c" + ex.getMessage());
+            sendStyled(sender, "§c" + ex.getMessage());
         }
     }
 
-    private void totemCommand(Player sender, String[] args) {
+    private void totemCommand(CommandSender sender, String[] args) {
         if (args.length < 2 || args[1].equalsIgnoreCase("help")) {
             sendStyled(sender, "§4§lSIMPLESMP §8» §cLIMITADOR DE TOTEM");
             sendStyled(sender, "§c/totemlimit on|off §8— §fAtivar ou desativar o controle.");
@@ -164,7 +171,7 @@ final class ServerSystems implements Listener {
         }
     }
 
-    private void maceCommand(Player sender, String[] args) {
+    private void maceCommand(CommandSender sender, String[] args) {
         if (args.length < 2 || args[1].equalsIgnoreCase("help")) {
             sendStyled(sender, "§4§lSIMPLESMP §8» §cLIMITADOR DE MACE");
             sendStyled(sender, "§c/macelimit on|off §8— §fAtivar ou desativar o controle.");
