@@ -1345,7 +1345,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         long rubis = getConfig().getLong("progression.rewards.mobs."
                 + type.name().toLowerCase(Locale.ROOT) + ".rubis", reward[0]);
         long xp = getConfig().getLong("progression.rewards.mobs."
-                + event.getEntityType().name().toLowerCase(Locale.ROOT) + ".xp", reward[1]);
+                + type.name().toLowerCase(Locale.ROOT) + ".xp", reward[1]);
         grant(killer, rubis, xp, eventMultiplier("combate"));
         sendStyled(killer, "§6✦ CAÇADA CONCLUÍDA §8» §e+" + rubis + " Rubis §8• §b+" + xp + " XP"
                 + " §7(" + type.name() + ")");
@@ -1496,8 +1496,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     public void onCommand(PlayerCommandPreprocessEvent event) {
         if (event.isCancelled()) return;
         Player p = event.getPlayer();
-        if (isAuthed(p)) return;
         String cmd = event.getMessage().split(" ", 2)[0].toLowerCase(Locale.ROOT);
+        if (isAuthed(p)) {
+            if (!cmd.equals("/afk")) markActivity(p);
+            return;
+        }
         if (!Set.of("/register", "/reg", "/login", "/l", "/2fa", "/pin", "/help", "/ajuda").contains(cmd)) {
             event.setCancelled(true);
             sendStyled(p, "§cAutentique-se antes de usar comandos.");
