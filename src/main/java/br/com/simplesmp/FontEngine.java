@@ -5,7 +5,7 @@ import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import java.util.Locale;
 import java.text.Normalizer;
 
-/** Unicode typography ported from PumpkinMC; no client resource pack is required. */
+/** Native Unicode typography for the SimpleSMP interface; no client pack is required. */
 final class FontEngine {
     private final SimpleSmp plugin;
     FontEngine(SimpleSmp plugin) { this.plugin = plugin; }
