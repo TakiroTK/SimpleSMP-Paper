@@ -207,8 +207,13 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         Player target;
         String action = args.length == 0 ? "toggle" : args[0].toLowerCase(Locale.ROOT);
         if (Set.of("on", "off", "toggle", "ligar", "desligar").contains(action)) {
-            target = player(sender);
-            authed(sender);
+            if (args.length > 1) {
+                verifiedStaff(sender);
+                target = online(args[1]);
+            } else {
+                target = player(sender);
+                authed(sender);
+            }
         } else {
             verifiedStaff(sender);
             target = online(args[0]);
@@ -1342,7 +1347,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§cSOCIAL §8» §f/msg §7• §f/reply §7• §f/clan §7• §f/c §7• §f/report");
         sendStyled(sender, "§cECONOMIA §8» §f/bal §7• §f/pay §7• §f/shop §7• §f/sell §7• §f/rank");
         sendStyled(sender, "§cPERFIL §8» §f/nick §7• §f/tag §7• §f/font §7• §f/theme §7• §f/hud");
-        sendStyled(sender, "§cEXTRAS §8» §f/kit §7• §f/evento §7• §f/afk §7• §f/ping §7• §f/ajuda");
+        sendStyled(sender, "§cEXTRAS §8» §f/kit §7• §f/evento §7• §f/afk §7• §f/ping §7• §f/nightvision §7• §f/skin §7• §f/ajuda");
     }
 
     private void staffHelp(CommandSender sender) {
@@ -1354,6 +1359,7 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
         sendStyled(sender, "§cSERVIDOR §8» §f/maintenance §7• §f/lockchat §7• §f/clearchat §7• §f/eco");
         sendStyled(sender, "§cMUNDO §8» §f/day §7• §f/night §7• §f/sun §7• §f/rain §7• §f/thunder");
         sendStyled(sender, "§cITENS §8» §f/totemlimit help §7• §f/macelimit help §7• §f/itemban help");
+        sendStyled(sender, "§cSISTEMA §8» §f/opbypass §7• §f/nightvision §7• §f/log §7• §f/skin");
         sendStyled(sender, "§cCONFIG §8» §f/theme §7• §f/font §7• §f/logo §7• §f/opguard §7• §f/passe");
     }
 
@@ -1467,11 +1473,14 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
             case "anticheat" -> List.of("status");
             case "gm" -> List.of("survival", "creative", "adventure", "spectator");
             case "opbypass" -> List.of("on", "off", "status");
-            case "nightvision" -> args.length <= 1 ? List.of("on", "off", "toggle") : players;
+            case "nightvision" -> args.length <= 1 ? List.of("on", "off", "toggle")
+                    : Set.of("on", "off", "toggle").contains(args[0].toLowerCase(Locale.ROOT))
+                        ? players : List.of("on", "off", "toggle");
             case "log" -> args.length <= 1 ? List.of("all", "commands", "security", "chat") : List.of("1", "2", "3", "4", "5", "10");
             case "skin" -> args.length <= 1 ? List.of("help", "set", "reset", "update", "info")
                     : args[0].equalsIgnoreCase("set") && args.length == 3 ? players
-                    : Set.of("reset", "update", "info").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2 ? players : List.of();
+                    : Set.of("reset", "update", "info").contains(args[0].toLowerCase(Locale.ROOT)) && args.length == 2 ? players
+                    : args[0].equalsIgnoreCase("set") && args.length == 2 ? players : List.of();
             case "totemlimit" -> args.length <= 1
                     ? List.of("help", "on", "off", "status", "set", "player", "clear")
                     : switch (args[1].toLowerCase(Locale.ROOT)) {
