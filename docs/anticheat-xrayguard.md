@@ -4,10 +4,10 @@
 
 O SimpleSMP integra duas camadas:
 
-- **Paper Anti-Xray nativo:** o plugin mescla automaticamente uma configuração recomendada em `config/paper-world-defaults.yml`, preserva as demais chaves, cria um backup `paper-world-defaults.yml.simplesmp-backup` antes da primeira alteração e ativa `engine-mode: 2`.
+- **Paper Anti-Xray nativo:** mescla automaticamente a configuração recomendada em `config/paper-world-defaults.yml` e em arquivos `paper-world.yml` específicos que já existam para os mundos carregados. As demais chaves são preservadas e cada arquivo alterado recebe um backup `.simplesmp-backup`.
 - **XrayGuard:** telemetria de mineração por jogador, com janela e limites configuráveis, alertas para equipe e consulta por `/anticheat xray` ou `/anticheat xray <jogador>`.
 
-O Paper carrega a configuração de mundo antes dos plugins. Por isso, quando o SimpleSMP instala ou atualiza os valores, eles entram em vigor após o próximo reinício completo do servidor. Configurações específicas em arquivos `paper-world.yml` de um mundo podem sobrescrever os valores padrão.
+O Paper carrega as configurações de mundo antes dos plugins. Portanto, uma instalação ou atualização automática feita pelo SimpleSMP entra em vigor após o próximo reinício completo do servidor. O plugin não tenta reiniciar o servidor por conta própria.
 
 ## Padrão de detecção
 

@@ -1,6 +1,6 @@
-# Paper Anti-Xray — valores aplicados pelo SimpleSMP
+# Paper Anti-Xray — valores aplicados automaticamente pelo SimpleSMP
 
-O SimpleSMP aplica este bloco em `config/paper-world-defaults.yml`, sem substituir as outras configurações do servidor. É criado um backup antes da primeira alteração. O Paper carrega esta configuração antes dos plugins; por isso, a alteração passa a valer no próximo reinício completo.
+O plugin mescla este bloco em `config/paper-world-defaults.yml` e atualiza arquivos `paper-world.yml` de mundo existentes. As outras opções são preservadas. Cada arquivo alterado recebe um backup com sufixo `.simplesmp-backup`. As alterações entram em vigor no próximo reinício completo.
 
 ```yaml
 anticheat:
@@ -14,8 +14,10 @@ anticheat:
     hidden-blocks:
       - copper_ore
       - deepslate_copper_ore
+      - raw_copper_block
       - iron_ore
       - deepslate_iron_ore
+      - raw_iron_block
       - gold_ore
       - deepslate_gold_ore
       - coal_ore
@@ -32,19 +34,30 @@ anticheat:
       - nether_quartz_ore
       - ancient_debris
     replacement-blocks:
-      - stone
-      - deepslate
-      - tuff
+      - chest
+      - ender_chest
+      - amethyst_block
       - andesite
+      - budding_amethyst
+      - calcite
+      - coal_ore
+      - deepslate_coal_ore
+      - deepslate
       - diorite
+      - dirt
+      - emerald_ore
+      - deepslate_emerald_ore
       - granite
       - gravel
+      - oak_planks
+      - smooth_basalt
+      - stone
+      - tuff
       - netherrack
       - blackstone
       - basalt
-      - calcite
-      - smooth_basalt
-      - oak_planks
 ```
+
+O bloco `air` foi omitido para evitar os buracos artificiais e possíveis quedas de FPS citados pela documentação do Paper.
 
 Referência oficial: https://docs.papermc.io/paper/anti-xray/

@@ -82,3 +82,11 @@ Dados persistidos ficam em `plugins/SimpleSMP/data.yml`. Faça backup antes de a
 ## Licença
 
 GPL-3.0-or-later.
+
+
+## Proteção contra X-ray e TAB nativo
+
+- Paper Anti-Xray engine-mode 2 configurado automaticamente pelo plugin, incluindo os arquivos de mundo existentes; os arquivos originais são preservados em backups `.simplesmp-backup`.
+- A configuração do Paper entra em vigor no próximo reinício completo, pois o Paper carrega as opções de mundo antes dos plugins.
+- XrayGuard monitora padrões de mineração e alerta a equipe sem banimentos automáticos. Use `/anticheat xray` e `/anticheat xray <jogador>`.
+- O `/give` completa os materiais disponíveis no registry Bukkit/Paper após selecionar o alvo, sem misturar nomes de jogadores à lista de itens.
