@@ -6,7 +6,7 @@ description: Suite SimpleSMP portada para Paper
 author: SimpleSMP
 commands:
   simplesmp: {aliases: [ss], description: Informações do SimpleSMP}
-  mc: {aliases: [vanilla, mcv], description: Executar e consultar comandos nativos do Minecraft}
+  mc: {aliases: [vanilla, mcv, minecraft], description: Executar e consultar comandos nativos do Minecraft}
   gms: {description: Atalho para modo sobrevivência}
   gmc: {description: Atalho para modo criativo}
   gma: {description: Atalho para modo aventura}
@@ -61,6 +61,24 @@ commands:
   perf: {description: Comando nativo perf}
   jfr: {description: Comando nativo jfr}
   setidletimeout: {description: Comando nativo setidletimeout}
+  say: {aliases: [broadcastmsg], description: Comando nativo say}
+  me: {aliases: [action], description: Comando nativo me}
+  teammsg: {aliases: [tm], description: Comando nativo teammsg}
+  op: {aliases: [operator], description: Comando nativo op}
+  deop: {aliases: [deoperator], description: Comando nativo deop}
+  ban-ip: {aliases: [ipban], description: Comando nativo ban-ip}
+  pardon-ip: {aliases: [unbanip], description: Comando nativo pardon-ip}
+  save-all: {aliases: [save], description: Comando nativo save-all}
+  reload: {aliases: [rl], description: Comando nativo reload}
+  stop: {aliases: [shutdown], description: Comando nativo stop}
+  tick: {aliases: [ticks], description: Comando nativo tick}
+  transfer: {aliases: [connect], description: Comando nativo transfer}
+  rotate: {aliases: [rotation], description: Comando nativo rotate}
+  test: {aliases: [testcmd], description: Comando nativo test}
+  gm0: {description: Atalho para modo sobrevivência}
+  gm1: {description: Atalho para modo criativo}
+  gm2: {description: Atalho para modo aventura}
+  gm3: {description: Atalho para modo espectador}
   ajuda: {aliases: [help, cmds], description: Ajuda do servidor}
   staffajuda: {aliases: [ahelp], description: Ajuda da equipe, permission: simplesmp.staff}
   menu: {aliases: [hub], description: Central SimpleSMP}
