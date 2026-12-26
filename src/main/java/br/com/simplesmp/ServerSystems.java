@@ -372,7 +372,6 @@ final class ServerSystems implements Listener {
     void shutdown() {
         totemLimiter.shutdown();
         if (cleanupTask != null) cleanupTask.cancel();
-        if (chunkEngine != null) chunkEngine.stop();
     }
 
     private void scheduleCleanup() {
