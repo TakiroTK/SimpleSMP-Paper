@@ -34,12 +34,12 @@ final class LoginRenderer {
                 + "\n" + highlight + fonts.transform("GATE DE ACESSO")
                 + "\n" + muted + "━━━━━━━━━━━━━━━━━━━━━━━━";
         String footer = "\n" + accent + fonts.transform("IDENTIDADE PROTEGIDA")
-                + "\n" + primary + fonts.transform(prompt)
+                + "\n" + primary + prompt
                 + "\n" + muted + fonts.transform("SENHA • VERIFICAÇÃO • SEGURANÇA");
 
         player.sendPlayerListHeaderAndFooter(fonts.component(header), fonts.component(footer));
         player.sendActionBar(fonts.component(primary + icons.get("security") + " "
-                + fonts.transform(prompt) + " " + highlight + "• " + fonts.transform("SIMPLESMP")));
+                + prompt + " " + highlight + "• " + fonts.transform("SIMPLESMP")));
         player.showTitle(Title.title(
                 fonts.component(brand),
                 fonts.component(primary + fonts.transform(prompt)),
