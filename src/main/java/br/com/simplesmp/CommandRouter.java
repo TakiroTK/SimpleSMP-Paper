@@ -53,6 +53,12 @@ final class CommandRouter implements CommandExecutor, TabCompleter {
                 case "opbypass" -> operatorBypass(sender, args);
                 case "nightvision" -> nightVision(sender, args);
                 case "skin" -> { if (sender instanceof Player) authed(sender); plugin.skinManager.command(sender, args); }
+                case "totemlimit", "totems", "macelimit", "macectrl", "mobclean", "groundclean", "entityclean" ->
+                        plugin.serverSystems.execute(sender, switch (name) {
+                            case "totems" -> "totemlimit";
+                            case "macectrl" -> "macelimit";
+                            default -> name;
+                        }, args);
                 case "anticheat" -> { verifiedStaff(sender); sendStyled(sender, "§aAntiCheat SimpleSMP ativo: SPEED + FLY (detecção conservadora, sem punição automática). Operadores têm bypass apenas destas verificações. Alertas ficam em /seclog."); }
                 case "passe" -> pass(sender, args);
                 case "menu" -> plugin.openHub(authed(sender));
