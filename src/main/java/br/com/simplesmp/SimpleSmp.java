@@ -1841,8 +1841,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             if (player.getHealth() > desired) player.setHealth(desired);
         }
         if (rank == RANKS.length - 1) {
-            player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 1_000_000, 1, false, false, true));
-            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 1_000_000, 1, false, false, true));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, Integer.MAX_VALUE, 1, false, false, true));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, Integer.MAX_VALUE, 1, false, false, true));
         } else {
             player.removePotionEffect(PotionEffectType.STRENGTH);
             player.removePotionEffect(PotionEffectType.RESISTANCE);
@@ -2158,9 +2158,10 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             boolean locked = !sell && playerRank < requiredRank;
             long basePrice = Long.parseLong(OFFERS[i][2]);
             long rankPrice = Math.max(1L, Math.round(basePrice * (1.0 - Math.min(0.10, playerRank * 0.02))));
+            long sellPrice = Math.round(Long.parseLong(OFFERS[i][3]) * RANK_MULTIPLIER[playerRank]);
             meta.displayName(visuals.component(stylizeLegacy(locked
                     ? "§c🔒 " + OFFERS[i][4] + " — BLOQUEADO"
-                    : sell ? "§a💰 " + OFFERS[i][4] + " — +$" + OFFERS[i][3]
+                    : sell ? "§a💰 " + OFFERS[i][4] + " — +$" + sellPrice
                     : "§6🛒 " + OFFERS[i][4] + " — $" + rankPrice)));
             if (requiredRank > 0) {
                 String rankName = RANKS[Math.min(requiredRank, RANKS.length - 1)];
@@ -2304,6 +2305,7 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         int quantity = Integer.parseInt(offer[1]);
         long price = Long.parseLong(sell ? offer[3] : offer[2]);
         PlayerProfile pr = profile(p);
+        if (sell) price = Math.round(price * RANK_MULTIPLIER[rankIndex(pr.rank)]);
         if (!sell) {
             int requiredRank = requiredRankForOffer(index);
             int currentRank = rankIndex(pr.rank);
