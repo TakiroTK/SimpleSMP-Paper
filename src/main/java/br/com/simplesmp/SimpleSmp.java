@@ -752,7 +752,9 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         highPingHudRefreshAt.clear();
     }
 
-    private void applyWorldPerformance(boolean pressured, boolean critical) {
+    private void applyWorldPerformance(int pressureLevel) {
+        boolean pressured = pressureLevel >= 2;
+        boolean critical = pressureLevel >= 3;
         for (World world : Bukkit.getWorlds()) {
             WorldPerformanceBaseline base = performanceWorldDefaults.get(world.getUID());
             if (base == null) {
@@ -762,19 +764,27 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             }
             int minView = Math.max(2, Math.min(base.viewDistance, configCache.minimumViewDistance));
             int minSimulation = Math.max(2, Math.min(base.simulationDistance, configCache.minimumSimulationDistance));
-            int targetView = pressured ? minView : base.viewDistance;
-            int targetSimulation = pressured ? minSimulation : base.simulationDistance;
-            int targetSend = pressured ? Math.max(2, Math.min(base.sendViewDistance, minView)) : base.sendViewDistance;
+            int targetView = pressureLevel >= 2 ? minView
+                    : pressureLevel == 1 ? Math.max(minView, base.viewDistance - 1) : base.viewDistance;
+            int targetSimulation = pressureLevel >= 2 ? minSimulation
+                    : pressureLevel == 1 ? Math.max(minSimulation, base.simulationDistance - 1) : base.simulationDistance;
+            int targetSend = base.sendViewDistance < 2 ? base.sendViewDistance
+                    : pressureLevel >= 2 ? Math.max(2, Math.min(base.sendViewDistance, minView))
+                    : pressureLevel == 1 ? Math.max(2, Math.min(base.sendViewDistance, targetView))
+                    : base.sendViewDistance;
             if (world.getViewDistance() != targetView) world.setViewDistance(targetView);
             if (world.getSimulationDistance() != targetSimulation) world.setSimulationDistance(targetSimulation);
             if (base.sendViewDistance >= 2 && world.getSendViewDistance() != targetSend) world.setSendViewDistance(targetSend);
             for (SpawnCategory category : base.spawnLimits.keySet()) {
                 int originalLimit = base.spawnLimits.get(category);
                 long originalTicks = base.spawnIntervals.getOrDefault(category, 1L);
-                double capScale = critical ? configCache.criticalMobCapScale : pressured ? configCache.pressuredMobCapScale : 1.0;
-                double tickScale = critical ? configCache.criticalMobIntervalScale : pressured ? configCache.pressuredMobIntervalScale : 1.0;
+                double capScale = critical ? configCache.criticalMobCapScale
+                        : pressured ? configCache.pressuredMobCapScale : 1.0;
+                double tickScale = critical ? configCache.criticalMobIntervalScale
+                        : pressured ? configCache.pressuredMobIntervalScale : 1.0;
                 int limit = originalLimit <= 0 ? originalLimit : Math.max(1, (int) Math.floor(originalLimit * capScale));
-                int ticks = originalTicks <= 0 ? (int) originalTicks : (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(originalTicks * tickScale)));
+                int ticks = originalTicks <= 0 ? (int) originalTicks
+                        : (int) Math.max(1, Math.min(Integer.MAX_VALUE, Math.round(originalTicks * tickScale)));
                 int targetLimit = pressured ? limit : originalLimit;
                 int targetTicks = pressured ? ticks : (int) Math.min(Integer.MAX_VALUE, originalTicks);
                 if (world.getSpawnLimit(category) != targetLimit) world.setSpawnLimit(category, targetLimit);
@@ -878,11 +888,13 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         }
         boolean critical = tps < 16.5 || performanceMemoryRatio >= 0.92 || performanceCpuLoad >= 0.92;
         boolean pressured = critical || tps < 18.5 || performanceMemoryRatio >= 0.84 || performanceCpuLoad >= 0.80;
-        performanceProfile = critical ? "emergency" : pressured ? "protected" :
-                tps >= 19.5 && performanceMemoryRatio < 0.75 && (performanceCpuLoad < 0 || performanceCpuLoad < 0.70)
-                        ? "boost" : "balanced";
+        boolean lightlyPressured = pressured || tps < 19.2 || performanceMemoryRatio >= 0.78 || performanceCpuLoad >= 0.75;
+        int pressureLevel = critical ? 3 : pressured ? 2 : lightlyPressured ? 1 : 0;
+        performanceProfile = critical ? "emergency" : pressured ? "protected"
+                : lightlyPressured ? "light" : tps >= 19.5 && performanceMemoryRatio < 0.75
+                && (performanceCpuLoad < 0 || performanceCpuLoad < 0.70) ? "boost" : "balanced";
         hudRefreshIntervalMs = pressured ? 750L : 500L;
-        applyWorldPerformance(pressured, critical);
+        applyWorldPerformance(pressureLevel);
     }
 
     String resourceStatus() {
