@@ -82,6 +82,11 @@ final class ServerSystems implements Listener {
         String command = args[0].toLowerCase(Locale.ROOT);
         int namespace = command.indexOf(':');
         if (namespace >= 0) command = command.substring(namespace + 1);
+        command = switch (command) {
+            case "totems" -> "totemlimit";
+            case "macectrl" -> "macelimit";
+            default -> command;
+        };
         if (!Set.of("totemlimit", "macelimit", "mobclean", "groundclean", "entityclean").contains(command)) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
