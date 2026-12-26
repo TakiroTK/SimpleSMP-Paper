@@ -45,6 +45,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.EquipmentSlot;
@@ -55,6 +56,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Vector;
 
 import java.io.File;
 import java.io.IOException;
@@ -203,6 +205,8 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     final Map<UUID, Double> smoothedPlayerPing = new HashMap<>();
     final Map<UUID, Integer> highLatencyTier = new HashMap<>();
     final Map<UUID, Long> highPingHudRefreshAt = new HashMap<>();
+    final Map<UUID, Long> pendingKnockbackCompensation = new HashMap<>();
+    final Map<UUID, BountyContract> bounties = new HashMap<>();
     String logo = "simple";
     boolean maintenance;
     boolean chatLocked;
@@ -333,6 +337,21 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
             Location loc = readLocation(ws.getConfigurationSection(key));
             if (loc != null) warps.put(key.toLowerCase(Locale.ROOT), loc);
         }
+        ConfigurationSection bs = data.getConfigurationSection("bounties");
+        if (bs != null) for (String key : bs.getKeys(false)) {
+            try {
+                UUID target = UUID.fromString(key);
+                ConfigurationSection section = bs.getConfigurationSection(key);
+                if (section == null) continue;
+                long amount = section.getLong("amount", 0L);
+                if (amount <= 0L) continue;
+                String hunterRaw = section.getString("hunter");
+                UUID hunter = hunterRaw == null || hunterRaw.isBlank() ? null : UUID.fromString(hunterRaw);
+                bounties.put(target, new BountyContract(amount, hunter));
+            } catch (IllegalArgumentException ex) {
+                getLogger().warning("Ignorando recompensa com UUID inválido: " + key);
+            }
+        }
         ConfigurationSection gs = data.getConfigurationSection("guilds");
         if (gs != null) for (String key : gs.getKeys(false)) {
             ConfigurationSection sec = gs.getConfigurationSection(key);
@@ -415,6 +434,11 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
         writeLocation(out, "spawn", spawn);
         writeLocation(out, "event-spawn", eventSpawn);
         warps.forEach((name, loc) -> writeLocation(out, "warps." + name, loc));
+        bounties.forEach((target, bounty) -> {
+            String root = "bounties." + target;
+            out.set(root + ".amount", bounty.amount);
+            out.set(root + ".hunter", bounty.hunter == null ? null : bounty.hunter.toString());
+        });
         guilds.forEach((key, g) -> {
             String root = "guilds." + key;
             out.set(root + ".name", g.name);
@@ -845,37 +869,27 @@ public final class SimpleSmp extends JavaPlugin implements Listener {
     }
 
     void applyVanish(Player p, boolean enabled) {
+        profile(p).vanished = enabled;
         if (enabled) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.INVISIBILITY, Integer.MAX_VALUE, 1, false, false, false));
-            p.playerListName(visuals.component(""));
-            for (Player viewer : Bukkit.getOnlinePlayers()) {
-                // Unlist is separate from hidePlayer: it removes the actual TAB row.
-                try { viewer.unlistPlayer(p); } catch (IllegalStateException ignored) { }
-                if (viewer != p) {
-                    viewer.hidePlayer(this, p);
-                    viewer.sendEquipmentChange(p, EquipmentSlot.HAND, null);
-                    viewer.sendEquipmentChange(p, EquipmentSlot.OFF_HAND, null);
-                    if (profile(viewer).vanished) {
-                        p.hidePlayer(this, viewer);
-                        try { p.unlistPlayer(viewer); } catch (IllegalStateException ignored) { }
-                    }
-                }
-            }
         } else {
             p.removePotionEffect(PotionEffectType.INVISIBILITY);
             refreshPlayerListName(p);
-            for (Player viewer : Bukkit.getOnlinePlayers()) {
-                if (viewer != p) {
-                    viewer.showPlayer(this, p);
-                    try { viewer.listPlayer(p); } catch (IllegalStateException ignored) { }
-                    viewer.sendEquipmentChange(p, EquipmentSlot.HAND, p.getInventory().getItemInMainHand());
-                    viewer.sendEquipmentChange(p, EquipmentSlot.OFF_HAND, p.getInventory().getItemInOffHand());
-                    if (profile(viewer).vanished) {
-                        p.hidePlayer(this, viewer);
-                        try { p.unlistPlayer(viewer); } catch (IllegalStateException ignored) { }
-                    }
+        }
+        // Reconcile visibility independently for every viewer/target pair.
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            for (Player target : Bukkit.getOnlinePlayers()) {
+                if (viewer.equals(target)) continue;
+                if (profile(target).vanished) {
+                    viewer.hidePlayer(this, target);
+                    try { viewer.unlistPlayer(target); } catch (IllegalStateException ignored) { }
+                    viewer.sendEquipmentChange(target, EquipmentSlot.HAND, null);
+                    viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, null);
                 } else {
-                    try { viewer.listPlayer(p); } catch (IllegalStateException ignored) { }
+                    viewer.showPlayer(this, target);
+                    try { viewer.listPlayer(target); } catch (IllegalStateException ignored) { }
+                    viewer.sendEquipmentChange(target, EquipmentSlot.HAND, target.getInventory().getItemInMainHand());
+                    viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, target.getInventory().getItemInOffHand());
                 }
             }
         }
